@@ -1,5 +1,6 @@
 package com.example.coinidentifier
 
+import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -31,14 +32,14 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.Adjust
 import androidx.compose.material.icons.filled.CenterFocusWeak
 import androidx.compose.material.icons.filled.Circle
 import androidx.compose.material.icons.filled.MonetizationOn
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Toll
-import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -61,6 +62,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -82,6 +84,7 @@ val SubtitleStyle = TextStyle(
 @Composable
 fun HomeScreenContent(onStartScan: () -> Unit) {
     val cs = MaterialTheme.colorScheme
+    val context = LocalContext.current
 
     var isVisible by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { isVisible = true }
@@ -122,6 +125,7 @@ fun HomeScreenContent(onStartScan: () -> Unit) {
 @Composable
 private fun HomeHeader() {
     val cs = MaterialTheme.colorScheme
+    val context = LocalContext.current
 
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -161,15 +165,25 @@ private fun HomeHeader() {
         }
 
         Row {
-            GlassyIconButton(Icons.Outlined.Notifications)
+            GlassyIconButton(
+                icon = Icons.Outlined.Notifications,
+                onClick = {
+                    Toast.makeText(context, "No new notifications", Toast.LENGTH_SHORT).show()
+                }
+            )
             Spacer(modifier = Modifier.width(8.dp))
-            GlassyIconButton(Icons.Filled.Search)
+            GlassyIconButton(
+                icon = Icons.Filled.Search,
+                onClick = {
+                    Toast.makeText(context, "Search feature coming soon!", Toast.LENGTH_SHORT).show()
+                }
+            )
         }
     }
 }
 
 @Composable
-private fun GlassyIconButton(icon: ImageVector) {
+private fun GlassyIconButton(icon: ImageVector, onClick: () -> Unit) {
     val cs = MaterialTheme.colorScheme
 
     Box(
@@ -177,7 +191,7 @@ private fun GlassyIconButton(icon: ImageVector) {
             .size(44.dp)
             .clip(CircleShape)
             .background(cs.onBackground.copy(alpha = 0.08f))
-            .clickable { },
+            .clickable { onClick() },
         contentAlignment = Alignment.Center
     ) {
         Icon(icon, contentDescription = null, tint = cs.onBackground)
@@ -187,6 +201,7 @@ private fun GlassyIconButton(icon: ImageVector) {
 @Composable
 private fun StatsSection() {
     val cs = MaterialTheme.colorScheme
+    val context = LocalContext.current
 
     Row(
         modifier = Modifier
@@ -194,6 +209,9 @@ private fun StatsSection() {
             .clip(RoundedCornerShape(16.dp))
             .background(cs.surface.copy(alpha = 0.85f))
             .border(1.dp, cs.outline.copy(alpha = 0.35f), RoundedCornerShape(16.dp))
+            .clickable {
+                Toast.makeText(context, "View detailed statistics", Toast.LENGTH_SHORT).show()
+            }
             .padding(16.dp),
         horizontalArrangement = Arrangement.SpaceEvenly
     ) {
@@ -348,18 +366,39 @@ private fun HeroSection(onStartScan: () -> Unit) {
 @Composable
 private fun ActionButtons() {
     Row(modifier = Modifier.fillMaxWidth()) {
-        DashboardButton("Grading", Icons.Filled.Star, Modifier.weight(1f))
+        DashboardButton("Bangko Sentral", Icons.Filled.AccountBalance, Modifier.weight(1f))
         Spacer(modifier = Modifier.width(16.dp))
-        DashboardButton("Mint Error", Icons.Filled.Warning, Modifier.weight(1f))
+        DashboardButton("Authenticate", Icons.Filled.VerifiedUser, Modifier.weight(1f))
     }
 }
 
 @Composable
 private fun DashboardButton(text: String, icon: ImageVector, modifier: Modifier = Modifier) {
     val cs = MaterialTheme.colorScheme
+    val context = LocalContext.current
 
     Button(
-        onClick = { },
+        onClick = {
+            when (text) {
+                "Bangko Sentral" -> {
+                    Toast.makeText(
+                        context,
+                        "Opening BSP official coin information...",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+                "Authenticate" -> {
+                    Toast.makeText(
+                        context,
+                        "Learn how to verify authentic coins...",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+                else -> {
+                    Toast.makeText(context, "$text feature coming soon!", Toast.LENGTH_SHORT).show()
+                }
+            }
+        },
         colors = ButtonDefaults.buttonColors(containerColor = cs.surface),
         shape = RoundedCornerShape(20.dp),
         modifier = modifier.height(80.dp),
@@ -368,7 +407,12 @@ private fun DashboardButton(text: String, icon: ImageVector, modifier: Modifier 
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Icon(icon, contentDescription = null, tint = cs.primary, modifier = Modifier.size(28.dp))
             Spacer(modifier = Modifier.height(4.dp))
-            Text(text, color = cs.onSurface, fontWeight = FontWeight.SemiBold)
+            Text(
+                text = text,
+                color = cs.onSurface,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 13.sp
+            )
         }
     }
 }
@@ -376,6 +420,7 @@ private fun DashboardButton(text: String, icon: ImageVector, modifier: Modifier 
 @Composable
 private fun HistorySection() {
     val cs = MaterialTheme.colorScheme
+    val context = LocalContext.current
 
     Column {
         Row(
@@ -391,7 +436,10 @@ private fun HistorySection() {
                 text = "View All ->",
                 color = cs.primary,
                 fontSize = 14.sp,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.clickable {
+                    Toast.makeText(context, "Opening scan history...", Toast.LENGTH_SHORT).show()
+                }
             )
         }
 
@@ -409,11 +457,15 @@ private fun HistorySection() {
 @Composable
 private fun HistoryCard(name: String, icon: ImageVector, iconColor: Color) {
     val cs = MaterialTheme.colorScheme
+    val context = LocalContext.current
 
     Card(
         modifier = Modifier
             .width(130.dp)
-            .height(150.dp),
+            .height(150.dp)
+            .clickable {
+                Toast.makeText(context, "Opening $name details...", Toast.LENGTH_SHORT).show()
+            },
         shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(containerColor = cs.surface),
         border = androidx.compose.foundation.BorderStroke(1.dp, cs.outline.copy(alpha = 0.30f))

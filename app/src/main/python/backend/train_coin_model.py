@@ -1,0 +1,87 @@
+import tensorflow as tf
+from tensorflow.keras import layers, models
+import pathlib
+
+# ------------------- CONFIG -------------------
+DATASET_PATH = "app/src/main/java/com/example/coinidentifier/backend/coinsdataset"     # folder that contains coin1peso/, coin5peso/, etc.
+IMAGE_SIZE = (224, 224)
+BATCH_SIZE = 16
+EPOCHS = 15
+MODEL_NAME = "coin_model"
+
+# ----------------------------------------------
+data_dir = pathlib.Path(DATASET_PATH)
+
+# Load dataset
+train_ds = tf.keras.utils.image_dataset_from_directory(
+    data_dir,
+    validation_split=0.2,
+    subset="training",
+    seed=123,
+    image_size=IMAGE_SIZE,
+    batch_size=BATCH_SIZE
+)
+
+val_ds = tf.keras.utils.image_dataset_from_directory(
+    data_dir,
+    validation_split=0.2,
+    subset="validation",
+    seed=123,
+    image_size=IMAGE_SIZE,
+    batch_size=BATCH_SIZE
+)
+
+class_names = train_ds.class_names
+print("Detected Classes:", class_names)
+
+# Improve performance
+train_ds = train_ds.prefetch(buffer_size=tf.data.AUTOTUNE)
+val_ds = val_ds.prefetch(buffer_size=tf.data.AUTOTUNE)
+
+# ------------------- MODEL -------------------
+model = models.Sequential([
+    layers.Rescaling(1./255, input_shape=(IMAGE_SIZE[0], IMAGE_SIZE[1], 3)),
+
+    layers.Conv2D(32, 3, activation='relu'),
+    layers.MaxPooling2D(),
+
+    layers.Conv2D(64, 3, activation='relu'),
+    layers.MaxPooling2D(),
+
+    layers.Conv2D(128, 3, activation='relu'),
+    layers.MaxPooling2D(),
+
+    layers.Flatten(),
+    layers.Dense(128, activation='relu'),
+    layers.Dropout(0.3),
+
+    layers.Dense(len(class_names), activation='softmax')
+])
+
+model.compile(
+    optimizer="adam",
+    loss="sparse_categorical_crossentropy",
+    metrics=["accuracy"]
+)
+
+model.summary()
+
+# ------------------- TRAIN -------------------
+history = model.fit(
+    train_ds,
+    validation_data=val_ds,
+    epochs=EPOCHS
+)
+
+# ------------------- SAVE MODEL -------------------
+model.save(MODEL_NAME)
+print(f"Saved TensorFlow model as {MODEL_NAME}")
+
+# ------------------- OPTIONAL: EXPORT TFLITE -------------------
+converter = tf.lite.TFLiteConverter.from_saved_model(MODEL_NAME)
+tflite_model = converter.convert()
+
+with open("coin_model.tflite", "wb") as f:
+    f.write(tflite_model)
+
+print("Saved TensorFlow Lite model as coin_model.tflite")

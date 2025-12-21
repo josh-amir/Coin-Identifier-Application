@@ -1,5 +1,6 @@
 package com.example.coinidentifier
 
+import android.content.Context
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -32,7 +33,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,34 +40,50 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 
-// --- IMPORTS FOR YOUR NEW FOLDER STRUCTURE ---
-// If any of these are red, delete them and press Alt+Enter on the errors below
+// --- CORRECTED IMPORTS (Capital T and S) ---
 import com.example.coinidentifier.FrontEndUIUX.Theme.CoinIdentifierTheme
 import com.example.coinidentifier.FrontEndUIUX.Screens.auth.AuthScreen
 import com.example.coinidentifier.FrontEndUIUX.Screens.collection.CollectionScreen
 import com.example.coinidentifier.FrontEndUIUX.Screens.explore.CoinDetailScreen
 import com.example.coinidentifier.FrontEndUIUX.Screens.explore.ExploreScreen
-// Note: CoinEntry is likely inside ExploreScreen.kt. If this import fails,
-// make sure CoinEntry is 'public' in that file.
+// Ensure CoinEntry is 'public' inside ExploreScreen.kt or its own file
 import com.example.coinidentifier.FrontEndUIUX.Screens.explore.CoinEntry
 import com.example.coinidentifier.FrontEndUIUX.Screens.home.HomeScreenContent
 import com.example.coinidentifier.FrontEndUIUX.Screens.scan.CameraScreen
 import com.example.coinidentifier.FrontEndUIUX.Screens.settings.DevelopersScreen
 import com.example.coinidentifier.FrontEndUIUX.Screens.settings.SettingsScreen
 import com.example.coinidentifier.FrontEndUIUX.Screens.splash.SplashScreen
-// If PlaceholderScreen was moved to screens, use this:
 import com.example.coinidentifier.FrontEndUIUX.Screens.PlaceholderScreen
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
+            val context = LocalContext.current
+
+            // 1. PERSISTENCE SETUP
+            val sharedPreferences = remember {
+                context.getSharedPreferences("app_settings", Context.MODE_PRIVATE)
+            }
+
+            // 2. CHECK SETTINGS
             val systemDark = isSystemInDarkTheme()
-            var darkTheme by rememberSaveable { mutableStateOf(systemDark) }
+            var darkTheme by remember {
+                mutableStateOf(sharedPreferences.getBoolean("dark_mode_key", systemDark))
+            }
 
             CoinIdentifierTheme(darkTheme = darkTheme, dynamicColor = false) {
                 Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                    MainAppScreen(darkTheme = darkTheme, onDarkThemeChange = { darkTheme = it })
+                    MainAppScreen(
+                        darkTheme = darkTheme,
+                        onDarkThemeChange = { newDetails ->
+                            // 3. SAVE SETTINGS
+                            darkTheme = newDetails
+                            sharedPreferences.edit()
+                                .putBoolean("dark_mode_key", newDetails)
+                                .apply()
+                        }
+                    )
                 }
             }
         }
@@ -80,13 +96,12 @@ fun MainAppScreen(darkTheme: Boolean, onDarkThemeChange: (Boolean) -> Unit) {
     var currentScreen by remember { mutableStateOf("Splash") }
     var selectedCoin by remember { mutableStateOf<CoinEntry?>(null) }
 
-    // --- HISTORY STACK: Remembers where you came from ---
+    // --- HISTORY STACK ---
     val navigationHistory = remember { mutableStateListOf<String>() }
 
-    // --- HELPER: Saves history before moving ---
+    // --- NAVIGATION HELPER ---
     fun navigateTo(destination: String) {
         if (currentScreen != destination) {
-            // We don't save Splash or Auth screens to history
             if (currentScreen != "Splash" && currentScreen != "Auth") {
                 navigationHistory.add(currentScreen)
             }
@@ -97,25 +112,14 @@ fun MainAppScreen(darkTheme: Boolean, onDarkThemeChange: (Boolean) -> Unit) {
     // --- BACK BUTTON LOGIC ---
     BackHandler(enabled = true) {
         when {
-            // 1. If a coin detail popup is open, close it
             selectedCoin != null -> selectedCoin = null
-
-            // 2. If we are in "Team" screen, go back to Settings manually
             currentScreen == "Team" -> currentScreen = "Settings"
-
-            // 3. If there is history, go back to the previous screen
             navigationHistory.isNotEmpty() -> {
                 val previousScreen = navigationHistory.removeLast()
                 currentScreen = previousScreen
             }
-
-            // 4. If no history left and NOT on Home, go Home
             currentScreen != "Home" -> currentScreen = "Home"
-
-            // 5. If on Home, let the system handle it (Closes App)
-            else -> {
-                // Do nothing, let Android close the app
-            }
+            else -> { /* Exit App */ }
         }
     }
 
@@ -129,20 +133,18 @@ fun MainAppScreen(darkTheme: Boolean, onDarkThemeChange: (Boolean) -> Unit) {
                     containerColor = MaterialTheme.colorScheme.surface,
                     contentColor = MaterialTheme.colorScheme.onSurface
                 ) {
-                    // Helper composable to make the code cleaner
                     @Composable fun NavItem(name: String, icon: androidx.compose.ui.graphics.vector.ImageVector) {
                         NavigationBarItem(
                             icon = { Icon(icon, contentDescription = name, tint = if (currentScreen == name) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant) },
                             label = { Text(name, color = if (currentScreen == name) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant) },
                             selected = currentScreen == name,
-                            onClick = { navigateTo(name) } // Use our new helper
+                            onClick = { navigateTo(name) }
                         )
                     }
 
                     NavItem("Home", Icons.Filled.Home)
                     NavItem("Collection", Icons.Filled.Collections)
 
-                    // Special Central Scan Button
                     NavigationBarItem(
                         icon = {
                             Box(modifier = Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.primary), contentAlignment = Alignment.Center) {
@@ -169,7 +171,7 @@ fun MainAppScreen(darkTheme: Boolean, onDarkThemeChange: (Boolean) -> Unit) {
                     onLoginSuccess = {
                         Toast.makeText(context, "Welcome back!", Toast.LENGTH_SHORT).show()
                         currentScreen = "Home"
-                        navigationHistory.clear() // Clear history so you can't go back to Login
+                        navigationHistory.clear()
                     },
                     onSkip = {
                         currentScreen = "Home"
@@ -180,7 +182,6 @@ fun MainAppScreen(darkTheme: Boolean, onDarkThemeChange: (Boolean) -> Unit) {
                 "Scan" -> CameraScreen()
                 "Settings" -> SettingsScreen(
                     onOpenTeam = {
-                        // We push "Settings" to history manually here since we are staying in the same "tab"
                         navigationHistory.add("Settings")
                         currentScreen = "Team"
                     },

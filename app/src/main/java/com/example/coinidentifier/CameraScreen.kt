@@ -21,6 +21,16 @@ import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.compose.ui.unit.dp // <--- THIS WAS MISSING!
+import androidx.camera.core.ImageCapture
+import androidx.camera.core.ImageCaptureException
+import androidx.camera.core.ImageCapture.FLASH_MODE_OFF
+import androidx.camera.core.ImageCapture.OutputFileOptions
+import java.io.File
+import android.graphics.BitmapFactory
+
+
+
+val imageCapture = remember { mutableStateOf<ImageCapture?>(null) }
 
 @Composable
 fun CameraScreen() {
@@ -54,6 +64,10 @@ fun CameraScreen() {
 
     // 4. UI: Show Camera OR Show "Permission Denied" text
     if (hasCameraPermission) {
+        LaunchedEffect(Unit) {
+            TFLiteHelper.loadModel(context)
+        }
+
         Box(modifier = Modifier.fillMaxSize()) {
             // This is the actual Camera View
             AndroidView(
@@ -76,11 +90,18 @@ fun CameraScreen() {
                             // Unbind any previous use cases
                             cameraProvider.unbindAll()
 
-                            // Bind the camera to the lifecycle
+                            val imageCaptureUseCase = ImageCapture.Builder()
+                                .setTargetResolution(Size(224, 224))
+                                .setFlashMode(FLASH_MODE_OFF)
+                                .build()
+
+                            imageCapture.value = imageCaptureUseCase
+
                             cameraProvider.bindToLifecycle(
                                 lifecycleOwner,
                                 cameraSelector,
-                                preview
+                                preview,
+                                imageCaptureUseCase
                             )
                         } catch (exc: Exception) {
                             // Handle errors (log them)
@@ -97,6 +118,44 @@ fun CameraScreen() {
                 color = Color.White,
                 modifier = Modifier.align(Alignment.TopCenter).padding(top = 50.dp)
             )
+
+            var predictionText by remember { mutableStateOf("Waiting...") }
+
+            Button(
+                onClick = {
+                    val photoFile = File(context.cacheDir, "coin.jpg")
+
+                    val outputOptions = ImageCapture.OutputFileOptions.Builder(photoFile).build()
+
+                    imageCapture.takePicture(
+                        outputOptions,
+                        ContextCompat.getMainExecutor(context),
+                        object : ImageCapture.OnImageSavedCallback {
+                            override fun onError(exc: ImageCaptureException) {
+                                predictionText = "Capture failed"
+                            }
+
+                            override fun onImageSaved(output: ImageCapture.OutputFileResults) {
+                                // Send to backend
+                                predictCoin(photoFile) { result ->
+                                    predictionText = result
+                                }
+                            }
+                        }
+                    )
+                },
+                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 40.dp)
+            ) {
+                Text("Identify Coin")
+            }
+
+            Text(
+                text = predictionText,
+                color = Color.White,
+                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 100.dp)
+            )
+
+
         }
     } else {
         // Fallback if they say "No" to permission

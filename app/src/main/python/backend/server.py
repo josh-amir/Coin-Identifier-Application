@@ -18,7 +18,7 @@ app.add_middleware(
 
 # ---------------- Load TensorFlow Model ----------------
 model = tf.keras.models.load_model("coin_model")   # <-- your trained model
-CLASS_NAMES = ["1 Peso", "5 Peso", "10 Peso", "Unknown"]
+CLASS_NAMES = ["1 Peso", "5 Peso", "10 Peso", "20 Peso", "Unknown"]
 
 
 def preprocess_image(image_bytes):

@@ -38,23 +38,29 @@ print("Detected Classes:", class_names)
 train_ds = train_ds.prefetch(buffer_size=tf.data.AUTOTUNE)
 val_ds = val_ds.prefetch(buffer_size=tf.data.AUTOTUNE)
 
-# ------------------- MODEL -------------------
+# ------------------- MODEL (Transfer Learning) -------------------
+data_augmentation = tf.keras.Sequential([
+    layers.RandomFlip("horizontal"),
+    layers.RandomRotation(0.2),
+    layers.RandomZoom(0.2),
+    layers.RandomContrast(0.2),
+])
+
+base_model = tf.keras.applications.MobileNetV2(
+    input_shape=(IMAGE_SIZE[0], IMAGE_SIZE[1], 3),
+    include_top=False,
+    weights="imagenet"
+)
+
+base_model.trainable = False  # freeze base weights
+
 model = models.Sequential([
-    layers.Rescaling(1./255, input_shape=(IMAGE_SIZE[0], IMAGE_SIZE[1], 3)),
-
-    layers.Conv2D(32, 3, activation='relu'),
-    layers.MaxPooling2D(),
-
-    layers.Conv2D(64, 3, activation='relu'),
-    layers.MaxPooling2D(),
-
-    layers.Conv2D(128, 3, activation='relu'),
-    layers.MaxPooling2D(),
-
-    layers.Flatten(),
+    layers.Rescaling(1./255),
+    data_augmentation,
+    base_model,
+    layers.GlobalAveragePooling2D(),
     layers.Dense(128, activation='relu'),
     layers.Dropout(0.3),
-
     layers.Dense(len(class_names), activation='softmax')
 ])
 

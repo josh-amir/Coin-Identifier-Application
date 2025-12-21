@@ -3,7 +3,7 @@ from tensorflow.keras import layers, models
 import pathlib
 
 # ------------------- CONFIG -------------------
-DATASET_PATH = "app/src/main/java/com/example/coinidentifier/backend/coinsdataset"     # folder that contains coin1peso/, coin5peso/, etc.
+DATASET_PATH = "coinsdataset"     # folder that contains coin1peso/, coin5peso/, etc.
 IMAGE_SIZE = (224, 224)
 BATCH_SIZE = 16
 EPOCHS = 15
@@ -80,8 +80,8 @@ history = model.fit(
 )
 
 # ------------------- SAVE MODEL -------------------
-model.save(MODEL_NAME)
-print(f"Saved TensorFlow model as {MODEL_NAME}")
+model.export(MODEL_NAME)
+print(f"Exported SavedModel to {MODEL_NAME}")
 
 # ------------------- OPTIONAL: EXPORT TFLITE -------------------
 converter = tf.lite.TFLiteConverter.from_saved_model(MODEL_NAME)

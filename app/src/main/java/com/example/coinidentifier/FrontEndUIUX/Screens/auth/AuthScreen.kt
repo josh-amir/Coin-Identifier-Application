@@ -1,8 +1,8 @@
-package com.example.coinidentifier
+package com.example.coinidentifier.FrontEndUIUX.Screens.auth
 
 import androidx.compose.animation.*
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -23,13 +23,18 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.coinidentifier.FrontEndUIUX.Theme.CoinDarkOlive
+import com.example.coinidentifier.FrontEndUIUX.Theme.CoinGold
+import com.example.coinidentifier.FrontEndUIUX.Theme.CoinTextDark
+import com.example.coinidentifier.FrontEndUIUX.Screens.home.SubtitleStyle
+import com.example.coinidentifier.FrontEndUIUX.Screens.home.TitleStyle
 
 @OptIn(ExperimentalAnimationApi::class)
 @Composable
@@ -142,7 +147,7 @@ fun AuthMenu(onLoginClick: () -> Unit, onSignUpClick: () -> Unit, onSkipClick: (
         OutlinedButton(
             onClick = onSignUpClick,
             colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
-            border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.5f)),
+            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.5f)),
             shape = RoundedCornerShape(16.dp),
             modifier = Modifier.fillMaxWidth().height(60.dp)
         ) {
@@ -326,7 +331,7 @@ fun DarkTextField(
     value: String,
     onValueChange: (String) -> Unit,
     label: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    icon: ImageVector,
     isPassword: Boolean = false,
     passwordVisible: Boolean = false,
     onPasswordToggle: (() -> Unit)? = null

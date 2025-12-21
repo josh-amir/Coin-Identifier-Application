@@ -1,4 +1,4 @@
-package com.example.coinidentifier
+package com.example.coinidentifier.FrontEndUIUX.Screens
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Construction
@@ -11,6 +11,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.coinidentifier.FrontEndUIUX.Theme.AppYellow
 
 @Composable
 fun PlaceholderScreen(screenName: String) {

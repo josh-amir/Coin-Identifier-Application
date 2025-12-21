@@ -1,4 +1,4 @@
-package com.example.coinidentifier
+package com.example.coinidentifier.FrontEndUIUX.Theme
 
 import androidx.compose.ui.graphics.Color
 

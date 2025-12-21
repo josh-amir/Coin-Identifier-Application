@@ -1,8 +1,7 @@
-package com.example.coinidentifier
+package com.example.coinidentifier.FrontEndUIUX.Screens.scan
 
 import android.Manifest
 import android.content.pm.PackageManager
-import android.util.Size
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.CameraSelector

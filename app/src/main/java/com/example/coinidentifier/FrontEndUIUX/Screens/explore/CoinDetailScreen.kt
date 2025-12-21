@@ -1,7 +1,7 @@
-package com.example.coinidentifier
+package com.example.coinidentifier.FrontEndUIUX.Screens.explore
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -37,6 +37,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.coinidentifier.FrontEndUIUX.Screens.home.SubtitleStyle
+import com.example.coinidentifier.FrontEndUIUX.Screens.home.TitleStyle
 
 @Composable
 fun CoinDetailScreen(coin: CoinEntry, onBack: () -> Unit) {
@@ -173,7 +175,7 @@ private fun SpecCard(label: String, value: String, icon: ImageVector, modifier: 
     Card(
         modifier = modifier.height(100.dp),
         colors = CardDefaults.cardColors(containerColor = cs.surface),
-        border = androidx.compose.foundation.BorderStroke(1.dp, cs.outline.copy(alpha = 0.30f))
+        border = BorderStroke(1.dp, cs.outline.copy(alpha = 0.30f))
     ) {
         Column(
             modifier = Modifier

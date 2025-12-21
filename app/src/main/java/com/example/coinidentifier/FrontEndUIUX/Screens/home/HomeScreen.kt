@@ -1,4 +1,4 @@
-package com.example.coinidentifier
+package com.example.coinidentifier.FrontEndUIUX.Screens.home
 
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
@@ -11,6 +11,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -402,7 +403,7 @@ private fun DashboardButton(text: String, icon: ImageVector, modifier: Modifier 
         colors = ButtonDefaults.buttonColors(containerColor = cs.surface),
         shape = RoundedCornerShape(20.dp),
         modifier = modifier.height(80.dp),
-        border = androidx.compose.foundation.BorderStroke(1.dp, cs.outline.copy(alpha = 0.35f))
+        border = BorderStroke(1.dp, cs.outline.copy(alpha = 0.35f))
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Icon(icon, contentDescription = null, tint = cs.primary, modifier = Modifier.size(28.dp))
@@ -468,7 +469,7 @@ private fun HistoryCard(name: String, icon: ImageVector, iconColor: Color) {
             },
         shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(containerColor = cs.surface),
-        border = androidx.compose.foundation.BorderStroke(1.dp, cs.outline.copy(alpha = 0.30f))
+        border = BorderStroke(1.dp, cs.outline.copy(alpha = 0.30f))
     ) {
         Column(
             modifier = Modifier

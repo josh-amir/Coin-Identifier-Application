@@ -1,4 +1,4 @@
-package com.example.coinidentifier
+package com.example.coinidentifier.FrontEndUIUX.Screens.settings
 
 import android.app.Activity
 import android.content.Intent
@@ -40,12 +40,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.coinidentifier.MainActivity
+import com.example.coinidentifier.utils.LocaleHelper
 
 @Composable
 fun SettingsScreen(

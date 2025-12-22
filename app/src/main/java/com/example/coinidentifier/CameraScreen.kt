@@ -6,34 +6,44 @@ import android.util.Size
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.CameraSelector
+import androidx.camera.core.ImageCapture
+import androidx.camera.core.ImageCapture.FLASH_MODE_OFF
+import androidx.camera.core.ImageCapture.OutputFileOptions
+import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
 import androidx.compose.material3.Text
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
-import androidx.compose.ui.unit.dp // <--- THIS WAS MISSING!
-import androidx.camera.core.ImageCapture
-import androidx.camera.core.ImageCaptureException
-import androidx.camera.core.ImageCapture.FLASH_MODE_OFF
-import androidx.camera.core.ImageCapture.OutputFileOptions
 import java.io.File
-import android.graphics.BitmapFactory
 
-
-
-val imageCapture = remember { mutableStateOf<ImageCapture?>(null) }
+private fun predictCoin(photoFile: File, onResult: (String) -> Unit) {
+    val imageData = photoFile.readBytes()
+    val result = PythonBackend.predict(imageData)
+    onResult(result)
+}
 
 @Composable
 fun CameraScreen() {
+    val imageCapture = remember { mutableStateOf<ImageCapture?>(null) }
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
 
@@ -64,10 +74,6 @@ fun CameraScreen() {
 
     // 4. UI: Show Camera OR Show "Permission Denied" text
     if (hasCameraPermission) {
-        LaunchedEffect(Unit) {
-            TFLiteHelper.loadModel(context)
-        }
-
         Box(modifier = Modifier.fillMaxSize()) {
             // This is the actual Camera View
             AndroidView(
@@ -125,9 +131,9 @@ fun CameraScreen() {
                 onClick = {
                     val photoFile = File(context.cacheDir, "coin.jpg")
 
-                    val outputOptions = ImageCapture.OutputFileOptions.Builder(photoFile).build()
+                    val outputOptions = OutputFileOptions.Builder(photoFile).build()
 
-                    imageCapture.takePicture(
+                    imageCapture.value?.takePicture(
                         outputOptions,
                         ContextCompat.getMainExecutor(context),
                         object : ImageCapture.OnImageSavedCallback {

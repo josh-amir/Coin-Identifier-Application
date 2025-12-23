@@ -2,29 +2,16 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
-    id("com.chaquo.python")
-}
-
-chaquopy {
-    sourceSets {
-        getByName("main") {
-            srcDir("src/main/python")
-        }
-    }
-    defaultConfig {
-        version = "3.8"
-        // pip block removed to isolate the build issue
-    }
 }
 
 android {
     namespace = "com.example.coinidentifier"
-    compileSdk = 34
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.example.coinidentifier"
         minSdk = 24
-        targetSdk = 34
+        targetSdk = 36
         versionCode = 1
         versionName = "1.0"
 

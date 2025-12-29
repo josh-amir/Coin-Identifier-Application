@@ -52,7 +52,7 @@ fun ExploreScreen(
         ) {
             Text(
                 "Explore",
-                fontSize = 28.sp,
+                fontSize = 32.sp, // Consistent with other screens
                 fontWeight = FontWeight.Bold,
                 color = cs.onBackground
             )

@@ -35,7 +35,10 @@ data class Collection(
 )
 
 @Composable
-fun CollectionScreen(onOpenScanner: () -> Unit) {
+fun CollectionScreen(
+    onOpenScanner: () -> Unit,
+    onOpenCollectionDetail: (Collection) -> Unit  // ADD THIS LINE
+) {
     val cs = MaterialTheme.colorScheme
 
     var selectedTab by remember { mutableStateOf(0) }
@@ -53,6 +56,8 @@ fun CollectionScreen(onOpenScanner: () -> Unit) {
     // Mock data for total vault value (backend will calculate)
     val totalVaultValue = 371.55
     val totalCoins = 6
+
+    var showHelpDialog by remember { mutableStateOf(false) }  // ADD THIS LINE
 
     Column(
         modifier = Modifier
@@ -74,10 +79,10 @@ fun CollectionScreen(onOpenScanner: () -> Unit) {
                 color = cs.onBackground
             )
 
-            IconButton(onClick = { /* Navigate to settings */ }) {
+            IconButton(onClick = { showHelpDialog = true }) {  // CHANGE THIS LINE
                 Icon(
-                    Icons.Filled.Settings,
-                    contentDescription = "Settings",
+                    Icons.Filled.Help,  // CHANGE FROM Settings TO Help
+                    contentDescription = "Help",  // CHANGE DESCRIPTION
                     tint = cs.onSurfaceVariant
                 )
             }
@@ -120,7 +125,8 @@ fun CollectionScreen(onOpenScanner: () -> Unit) {
                     collections = collections,
                     totalValue = totalVaultValue,
                     totalCoins = totalCoins,
-                    onAddCollection = { showCreateDialog = true }
+                    onAddCollection = { showCreateDialog = true },
+                    onCollectionClick = onOpenCollectionDetail  // ADD THIS LINE
                 )
                 1 -> SnapHistoryTabContent(onIdentify = onOpenScanner)
             }
@@ -145,14 +151,20 @@ fun CollectionScreen(onOpenScanner: () -> Unit) {
             }
         )
     }
-}
+
+    // HELP DIALOG - ADD THIS HERE
+    if (showHelpDialog) {
+        CollectionsHelpDialog(onDismiss = { showHelpDialog = false })
+    }
+}  // ← This is the END of CollectionScreen function
 
 @Composable
 private fun CollectionsTabContent(
     collections: List<Collection>,
     totalValue: Double,
     totalCoins: Int,
-    onAddCollection: () -> Unit
+    onAddCollection: () -> Unit,
+    onCollectionClick: (Collection) -> Unit // Add this parameter
 ) {
     val cs = MaterialTheme.colorScheme
 
@@ -183,10 +195,7 @@ private fun CollectionsTabContent(
                 items(collections) { collection ->
                     CollectionCard(
                         collection = collection,
-                        onClick = {
-                            // TODO: Backend will navigate to collection details
-                            // For now, just a placeholder
-                        }
+                        onClick = { onCollectionClick(collection) } // Now clickable!
                     )
                 }
             }
@@ -327,53 +336,57 @@ private fun CollectionCard(
     collection: Collection,
     onClick: () -> Unit
 ) {
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .aspectRatio(1f)
-            .clickable { onClick() },
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = collection.iconColor)
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Column(
+        Card(
             modifier = Modifier
-                .fillMaxSize()
-                .padding(16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.SpaceBetween
+                .fillMaxWidth()
+                .aspectRatio(1f)
+                .clickable { onClick() },
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = collection.iconColor)
         ) {
-            // Bookmark icon at top left
-            Icon(
-                Icons.Filled.Bookmark,
-                contentDescription = null,
-                tint = Color.White.copy(alpha = 0.9f),
+            Column(
                 modifier = Modifier
-                    .size(40.dp)
-                    .align(Alignment.Start)
-            )
+                    .fillMaxSize()
+                    .padding(16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.SpaceBetween
+            ) {
+                // Bookmark icon at top left
+                Icon(
+                    Icons.Filled.Bookmark,
+                    contentDescription = null,
+                    tint = Color.White.copy(alpha = 0.9f),
+                    modifier = Modifier
+                        .size(40.dp)
+                        .align(Alignment.Start)
+                )
 
-            Spacer(modifier = Modifier.weight(1f))
+                Spacer(modifier = Modifier.weight(1f))
 
-            // Coin count in center
-            Text(
-                "${collection.coinCount} coins",
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Bold,
-                color = Color.White,
-                textAlign = TextAlign.Center
-            )
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            // Collection name at bottom
-            Text(
-                collection.name,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Bold,
-                color = Color.White,
-                textAlign = TextAlign.Center
-            )
+                // Coin count in center
+                Text(
+                    "${collection.coinCount} coins",
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White,
+                    textAlign = TextAlign.Center
+                )
+            }
         }
+
+        // Collection name BELOW the card
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            collection.name,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onBackground,
+            textAlign = TextAlign.Center
+        )
     }
 }
 
@@ -446,4 +459,65 @@ private fun CreateCollectionDialog(
             }
         }
     }
+}
+
+@Composable
+private fun CollectionsHelpDialog(onDismiss: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = cs.surface,
+        icon = {
+            Icon(
+                Icons.Filled.CollectionsBookmark,
+                contentDescription = null,
+                tint = cs.primary,
+                modifier = Modifier.size(48.dp)
+            )
+        },
+        title = {
+            Text(
+                "About Collections",
+                fontWeight = FontWeight.Bold,
+                color = cs.onSurface
+            )
+        },
+        text = {
+            Column {
+                Text(
+                    "Organize your identified coins into custom collections!",
+                    fontSize = 15.sp,
+                    color = cs.onSurface,
+                    lineHeight = 22.sp
+                )
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                Text(
+                    "How to use:",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 14.sp,
+                    color = cs.primary
+                )
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Text(
+                    "• Tap '+Add collection' to create a new collection\n" +
+                            "• Click on any collection to view coins inside\n" +
+                            "• Add coins to collections after scanning them\n" +
+                            "• Track your total coin value in one place",
+                    fontSize = 14.sp,
+                    color = cs.onSurfaceVariant,
+                    lineHeight = 20.sp
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Got it!", color = cs.primary, fontWeight = FontWeight.Bold)
+            }
+        }
+    )
 }

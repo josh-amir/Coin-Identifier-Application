@@ -40,6 +40,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.example.coinidentifier.FrontEndUIUX.Screens.auth.AuthScreen
 import com.example.coinidentifier.FrontEndUIUX.Screens.collection.CollectionScreen
+import com.example.coinidentifier.FrontEndUIUX.Screens.collection.CollectionDetailScreen  // ADD THIS IMPORT
+import com.example.coinidentifier.FrontEndUIUX.Screens.collection.Collection  // ADD THIS IMPORT
 import com.example.coinidentifier.FrontEndUIUX.Screens.explore.CoinDetailScreen
 import com.example.coinidentifier.FrontEndUIUX.Screens.explore.ExploreScreen
 import com.example.coinidentifier.FrontEndUIUX.Screens.explore.GuideDetailScreen
@@ -101,9 +103,10 @@ fun MainAppScreen(darkTheme: Boolean, onDarkThemeChange: (Boolean) -> Unit) {
     var selectedGuide by remember { mutableStateOf<GuideArticle?>(null) }
     var selectedCoin by remember { mutableStateOf<CoinArticle?>(null) }
     var selectedTrivia by remember { mutableStateOf<TriviaArticle?>(null) }
+    var selectedCollection by remember { mutableStateOf<Collection?>(null) }  // ADD THIS LINE
 
     var exploreTabIndex by remember { mutableStateOf(0) }
-    var searchQuery by remember { mutableStateOf("") }  // ADD THIS LINE
+    var searchQuery by remember { mutableStateOf("") }
     var currentCurrency by remember { mutableStateOf("PHP") }
 
     val navigationHistory = remember { mutableStateListOf<String>() }
@@ -123,6 +126,7 @@ fun MainAppScreen(darkTheme: Boolean, onDarkThemeChange: (Boolean) -> Unit) {
 
     BackHandler(enabled = true) {
         when {
+            selectedCollection != null -> selectedCollection = null  // ADD THIS LINE
             selectedGuide != null -> selectedGuide = null
             selectedCoin != null -> selectedCoin = null
             selectedTrivia != null -> selectedTrivia = null
@@ -146,7 +150,7 @@ fun MainAppScreen(darkTheme: Boolean, onDarkThemeChange: (Boolean) -> Unit) {
 
     val context = LocalContext.current
     val showBottomBar = currentScreen !in listOf("Splash", "Auth", "Login", "SignUp", "ContactSupport", "Search") &&
-            selectedGuide == null && selectedCoin == null && selectedTrivia == null
+            selectedGuide == null && selectedCoin == null && selectedTrivia == null && selectedCollection == null  // ADD selectedCollection check
 
     Scaffold(
         bottomBar = {
@@ -214,6 +218,13 @@ fun MainAppScreen(darkTheme: Boolean, onDarkThemeChange: (Boolean) -> Unit) {
                 .background(MaterialTheme.colorScheme.background)
         ) {
             when {
+                selectedCollection != null -> {  // ADD THIS BLOCK
+                    CollectionDetailScreen(
+                        collection = selectedCollection!!,
+                        onBack = { selectedCollection = null },
+                        onAddCoin = { navigateTo("Scan") }
+                    )
+                }
                 selectedGuide != null -> {
                     GuideDetailScreen(
                         guide = selectedGuide!!,
@@ -266,7 +277,7 @@ fun MainAppScreen(darkTheme: Boolean, onDarkThemeChange: (Boolean) -> Unit) {
                                     AI-powered Philippine coin recognition app!
                                     Perfect for tourists, students, and visually impaired users.
                                     
-                                    📥 Coming Soon to Google Play Store!
+                                    🔥 Coming Soon to Google Play Store!
                                     
                                     Features:
                                     • Instant coin recognition
@@ -281,7 +292,7 @@ fun MainAppScreen(darkTheme: Boolean, onDarkThemeChange: (Boolean) -> Unit) {
                             onNavigateToHowToUse = { navigateTo("HowToUse") },
                             onNavigateToGuides = { navigateTo("Explore", 0) },
                             onNavigateToHistory = { navigateTo("Explore", 1) },
-                            onNavigateToTrivia = { navigateTo("Explore", 2) }, // ADD THIS LINE
+                            onNavigateToTrivia = { navigateTo("Explore", 2) },
                             onCoinClick = { coin ->
                                 selectedCoin = coin
                             },
@@ -363,7 +374,13 @@ fun MainAppScreen(darkTheme: Boolean, onDarkThemeChange: (Boolean) -> Unit) {
 
                         "Team" -> DevelopersScreen()
 
-                        "Collection" -> CollectionScreen(onOpenScanner = { navigateTo("Scan") })
+                        // REPLACE THIS ENTIRE "Collection" CASE
+                        "Collection" -> CollectionScreen(
+                            onOpenScanner = { navigateTo("Scan") },
+                            onOpenCollectionDetail = { collection ->
+                                selectedCollection = collection
+                            }
+                        )
 
                         "Search" -> {
                             SearchResultsScreen(

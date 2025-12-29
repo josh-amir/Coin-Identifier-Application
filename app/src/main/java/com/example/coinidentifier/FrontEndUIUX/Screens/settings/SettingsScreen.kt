@@ -15,6 +15,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowForwardIos
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Email
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Language
@@ -51,12 +52,16 @@ import com.example.coinidentifier.utils.LocaleHelper
 @Composable
 fun SettingsScreen(
     onOpenTeam: () -> Unit,
+    onOpenProfile: () -> Unit,
     darkThemeEnabled: Boolean,
-    onDarkThemeEnabledChange: (Boolean) -> Unit
+    onDarkThemeEnabledChange: (Boolean) -> Unit,
+    currentCurrency: String = "PHP", // ADD THIS
+    onCurrencyChange: (String) -> Unit = {}, // ADD THIS
+    onContactSupport: () -> Unit = {} // ADDED: New parameter
 ) {
     val context = LocalContext.current
 
-    var currentCurrency by remember { mutableStateOf("PHP (₱)") }
+    var displayCurrency by remember { mutableStateOf(currentCurrency) }
     var currentLanguage by remember { mutableStateOf("English") }
     var soundEnabled by remember { mutableStateOf(true) }
 
@@ -81,7 +86,7 @@ fun SettingsScreen(
         )
 
         Spacer(modifier = Modifier.height(24.dp))
-        ProfileSection()
+        ProfileSection(onOpenProfile = onOpenProfile)
         Spacer(modifier = Modifier.height(32.dp))
 
         // --- GENERAL ---
@@ -97,7 +102,12 @@ fun SettingsScreen(
         SettingsItem(
             icon = Icons.Outlined.Paid,
             title = "Currency",
-            value = currentCurrency,
+            value = when(displayCurrency) {
+                "USD" -> "USD ($)"
+                "EUR" -> "EUR (€)"
+                "JPY" -> "JPY (¥)"
+                else -> "PHP (₱)"
+            },
             onClick = { showCurrencyDialog = true }
         )
 
@@ -153,6 +163,12 @@ fun SettingsScreen(
 
         // --- SUPPORT ---
         SettingsSectionTitle("Support")
+        // ADDED: Contact Support option
+        SettingsItem(
+            icon = Icons.Outlined.Email,
+            title = "Contact Support",
+            onClick = onContactSupport
+        )
         SettingsItem(
             icon = Icons.Outlined.PrivacyTip,
             title = "Privacy Policy",
@@ -185,10 +201,18 @@ fun SettingsScreen(
     if (showCurrencyDialog) {
         SimpleOptionDialog(
             title = "Select Currency",
-            options = listOf("PHP (₱)", "USD ($)", "EUR (€)"),
-            onOptionSelected = {
-                currentCurrency = it
+            options = listOf("PHP (₱)", "USD ($)", "EUR (€)", "JPY (¥)"),
+            onOptionSelected = { selected ->
+                val currencyCode = when(selected) {
+                    "USD ($)" -> "USD"
+                    "EUR (€)" -> "EUR"
+                    "JPY (¥)" -> "JPY"
+                    else -> "PHP"
+                }
+                displayCurrency = currencyCode
+                onCurrencyChange(currencyCode) // UPDATE THE PARENT STATE
                 showCurrencyDialog = false
+                Toast.makeText(context, "Currency changed to $currencyCode", Toast.LENGTH_SHORT).show()
             },
             onDismiss = { showCurrencyDialog = false }
         )
@@ -271,6 +295,7 @@ fun SettingsScreen(
         )
     }
 }
+
 
 /* ---------------------------
    Helper composables
@@ -393,13 +418,13 @@ fun AboutDialog(
 }
 
 @Composable
-fun ProfileSection() {
+fun ProfileSection(onOpenProfile: () -> Unit) { // Add parameter
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
             .background(MaterialTheme.colorScheme.surface)
-            .clickable { }
+            .clickable { onOpenProfile() } // Make it clickable
             .padding(16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {

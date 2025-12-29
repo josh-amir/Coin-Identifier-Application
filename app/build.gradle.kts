@@ -41,6 +41,7 @@ android {
 
 dependencies {
     val cameraVersion = "1.3.1"
+    implementation("io.coil-kt:coil-compose:2.5.0")
     implementation("androidx.camera:camera-core:$cameraVersion")
     implementation("androidx.camera:camera-camera2:$cameraVersion")
     implementation("androidx.camera:camera-lifecycle:$cameraVersion")

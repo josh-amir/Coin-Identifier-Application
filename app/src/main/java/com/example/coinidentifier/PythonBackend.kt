@@ -1,24 +1,17 @@
 package com.example.coinidentifier
 
-import android.content.Context
-import com.chaquo.python.PyObject
-import com.chaquo.python.Python
-import com.chaquo.python.android.AndroidPlatform
+import retrofit2.Retrofit
+import retrofit2.converter.gson.GsonConverterFactory
 
 object PythonBackend {
 
-    private var pythonInstance: Python? = null
-    private var serverModule: PyObject? = null
+    private const val BASE_URL = "http://192.168.254.100:8000"   // <-- change to your PC IP
 
-    fun start(context: Context) {
-        if (!Python.isStarted()) {
-            Python.start(AndroidPlatform(context))
-        }
-        pythonInstance = Python.getInstance()
-        serverModule = pythonInstance?.getModule("server")
-    }
-
-    fun predict(imageData: ByteArray): String {
-        return serverModule?.callAttr("predict", imageData)?.toString() ?: "Error"
+    val api: PythonApi by lazy {
+        Retrofit.Builder()
+            .baseUrl(BASE_URL)
+            .addConverterFactory(GsonConverterFactory.create())
+            .build()
+            .create(PythonApi::class.java)
     }
 }

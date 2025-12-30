@@ -34,11 +34,34 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import java.io.File
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
+import okhttp3.MultipartBody
+import okhttp3.RequestBody.Companion.asRequestBody
+
 
 private fun predictCoin(photoFile: File, onResult: (String) -> Unit) {
-    val imageData = photoFile.readBytes()
-    val result = PythonBackend.predict(imageData)
-    onResult(result)
+    CoroutineScope(Dispatchers.IO).launch {
+        try {
+            val requestFile = photoFile
+                .asRequestBody("image/jpeg".toMediaTypeOrNull())
+
+            val body = MultipartBody.Part.createFormData(
+                "file",
+                photoFile.name,
+                requestFile
+            )
+
+            val response = PythonBackend.api.predictCoin(body)
+
+            onResult("${response.coin_type} (${String.format("%.2f", response.confidence)})")
+
+        } catch (e: Exception) {
+            onResult("Error: ${e.message}")
+        }
+    }
 }
 
 @Composable

@@ -1,7 +1,6 @@
 import tensorflow as tf
 import numpy as np
 from PIL import Image, ImageOps
-from io import BytesIO
 import pathlib
 
 # ---------------- CONFIG ----------------
@@ -10,9 +9,7 @@ CLASS_NAMES = ["coin1peso", "coin5peso", "coin10peso", "coin20peso"]  # replace 
 IMAGE_SIZE = (224, 224)
 
 # ---------------- LOAD MODEL ----------------
-# Keras 3 SavedModel format
 model = tf.keras.models.load_model(MODEL_PATH)
-
 print("Model loaded successfully!")
 
 # ---------------- IMAGE PREPROCESS FUNCTION ----------------
@@ -30,7 +27,7 @@ def preprocess_image(image_path):
 # ---------------- PREDICT FUNCTION ----------------
 def predict_coin(image_path):
     img = preprocess_image(image_path)
-    preds = model.predict(img)
+    preds = model.predict(img, verbose=0)
     class_id = np.argmax(preds[0])
     confidence = float(np.max(preds[0]))
     return {
@@ -40,8 +37,12 @@ def predict_coin(image_path):
 
 # ---------------- TESTING ----------------
 if __name__ == "__main__":
-    # Example test image path
-    test_image_path = "test_images/coin1.jpg"  # replace with your test image
+    test_folder = pathlib.Path("test_images")
 
-    result = predict_coin(test_image_path)
-    print(f"Predicted Coin: {result['coin_type']}, Confidence: {result['confidence']}")
+    # iterate through images in folder
+    for image_path in test_folder.glob("*.*"):
+        if image_path.suffix.lower() not in [".jpg", ".jpeg", ".png"]:
+            continue
+
+        result = predict_coin(str(image_path))
+        print(f"{image_path.name} -> Predicted: {result['coin_type']} | Confidence: {result['confidence']}")

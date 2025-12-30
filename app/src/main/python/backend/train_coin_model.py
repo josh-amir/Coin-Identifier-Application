@@ -7,7 +7,7 @@ import os
 DATASET_PATH = "coinsdataset"     # folder that contains coin1peso/, coin5peso/, etc.
 IMAGE_SIZE = (224, 224)
 BATCH_SIZE = 16
-EPOCHS = 15
+EPOCHS = 20
 MODEL_NAME = "coin_model.keras"
 TFLITE_NAME = "coin_model.tflite"
 
@@ -57,7 +57,7 @@ base_model = tf.keras.applications.MobileNetV2(
 base_model.trainable = False  # freeze base weights
 
 model = models.Sequential([
-    layers.Rescaling(1./255),
+    layers.Rescaling(1./127.5, offset=-1),
     data_augmentation,
     base_model,
     layers.GlobalAveragePooling2D(),
@@ -79,6 +79,30 @@ history = model.fit(
     train_ds,
     validation_data=val_ds,
     epochs=EPOCHS
+)
+
+# ------------------- FINE TUNE -------------------
+print("Unfreezing top layers for fine-tuning...")
+
+base_model.trainable = True  # allow training
+
+# (optional but recommended)
+# Freeze lower layers to avoid overfitting and speed training
+for layer in base_model.layers[:120]:
+    layer.trainable = False
+
+# Recompile with a smaller learning rate
+model.compile(
+    optimizer=tf.keras.optimizers.Adam(1e-4),
+    loss="sparse_categorical_crossentropy",
+    metrics=["accuracy"]
+)
+
+fine_tune_epochs = 10
+history_fine = model.fit(
+    train_ds,
+    validation_data=val_ds,
+    epochs=fine_tune_epochs
 )
 
 # ------------------- SAVE MODEL -------------------

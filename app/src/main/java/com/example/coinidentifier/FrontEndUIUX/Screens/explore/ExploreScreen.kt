@@ -1,13 +1,13 @@
 package com.example.coinidentifier.FrontEndUIUX.Screens.explore
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
@@ -27,7 +27,6 @@ fun ExploreScreen(
     onCoinClick: (CoinArticle) -> Unit,
     onGuideClick: (GuideArticle) -> Unit,
     onTriviaClick: (TriviaArticle) -> Unit,
-    onBack: () -> Unit,
     initialTabIndex: Int = 0
 ) {
     var selectedTab by remember { mutableStateOf(initialTabIndex) }
@@ -106,7 +105,7 @@ fun ExploreScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Icon(
-                        Icons.Filled.MenuBook,
+                        Icons.AutoMirrored.Filled.MenuBook,
                         contentDescription = null,
                         modifier = Modifier.size(20.dp),
                         tint = if (selectedTab == 0) cs.primary else cs.onSurfaceVariant.copy(alpha = 0.6f)
@@ -249,15 +248,28 @@ private fun GuideArticleCardLandscape(guide: GuideArticle, onClick: () -> Unit) 
         elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
-            // IMAGE PLACEHOLDER - NOW 65% HEIGHT
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .fillMaxHeight(0.65f) // INCREASED FROM 0.6f
-                    .background(Brush.verticalGradient(listOf(cs.primaryContainer, cs.primary.copy(alpha = 0.4f)))),
-                contentAlignment = Alignment.Center
+                    .fillMaxHeight(0.65f)
             ) {
-                Icon(Icons.Filled.MenuBook, contentDescription = null, tint = cs.primary, modifier = Modifier.size(56.dp))
+                if (guide.imageUrl != null) {
+                    androidx.compose.foundation.Image(
+                        painter = androidx.compose.ui.res.painterResource(id = guide.imageUrl),
+                        contentDescription = guide.title,
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = androidx.compose.ui.layout.ContentScale.Crop
+                    )
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(Brush.verticalGradient(listOf(cs.primaryContainer, cs.primary.copy(alpha = 0.4f)))),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.AutoMirrored.Filled.MenuBook, contentDescription = null, tint = cs.primary, modifier = Modifier.size(56.dp))
+                    }
+                }
             }
 
             // CONTENT AT BOTTOM
@@ -296,7 +308,7 @@ private fun GuideArticleCardLandscape(guide: GuideArticle, onClick: () -> Unit) 
                     ) {
                         Text("Read More", fontWeight = FontWeight.Bold, fontSize = 14.sp)
                         Spacer(modifier = Modifier.width(4.dp))
-                        Icon(Icons.Filled.ArrowForward, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, modifier = Modifier.size(16.dp))
                     }
                 }
             }
@@ -319,14 +331,25 @@ private fun CoinArticleCardEnhanced(coin: CoinArticle, onClick: () -> Unit) {
             modifier = Modifier.padding(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(
-                modifier = Modifier
-                    .size(100.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(Brush.radialGradient(listOf(Color(0xFFFFD700), Color(0xFFB8860B)))),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(Icons.Filled.MonetizationOn, contentDescription = null, tint = Color(0xFF705000), modifier = Modifier.size(60.dp))
+            if (coin.imageUrl != null) {
+                androidx.compose.foundation.Image(
+                    painter = androidx.compose.ui.res.painterResource(id = coin.imageUrl),
+                    contentDescription = coin.name,
+                    modifier = Modifier
+                        .size(100.dp)
+                        .clip(RoundedCornerShape(12.dp)),
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop
+                )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .size(100.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Brush.radialGradient(listOf(Color(0xFFFFD700), Color(0xFFB8860B)))),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Filled.MonetizationOn, contentDescription = null, tint = Color(0xFF705000), modifier = Modifier.size(60.dp))
+                }
             }
 
             Spacer(modifier = Modifier.width(16.dp))
@@ -359,7 +382,7 @@ private fun CoinArticleCardEnhanced(coin: CoinArticle, onClick: () -> Unit) {
                 ) {
                     Text("Read More", fontWeight = FontWeight.Bold, fontSize = 14.sp)
                     Spacer(modifier = Modifier.width(4.dp))
-                    Icon(Icons.Filled.ArrowForward, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, modifier = Modifier.size(16.dp))
                 }
             }
         }
@@ -378,14 +401,25 @@ private fun TriviaArticleCard(trivia: TriviaArticle, onClick: () -> Unit) {
         elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
     ) {
         Column {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(120.dp)
-                    .background(Brush.horizontalGradient(listOf(Color(0xFFFFA726), Color(0xFFFF7043)))),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(Icons.Filled.Lightbulb, contentDescription = null, tint = Color.White, modifier = Modifier.size(48.dp))
+            if (trivia.imageUrl != null) {
+                androidx.compose.foundation.Image(
+                    painter = androidx.compose.ui.res.painterResource(id = trivia.imageUrl),
+                    contentDescription = trivia.title,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(120.dp),
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop
+                )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(120.dp)
+                        .background(Brush.horizontalGradient(listOf(Color(0xFFFFA726), Color(0xFFFF7043)))),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Filled.Lightbulb, contentDescription = null, tint = Color.White, modifier = Modifier.size(48.dp))
+                }
             }
 
             Column(modifier = Modifier.padding(16.dp)) {
@@ -415,7 +449,7 @@ private fun TriviaArticleCard(trivia: TriviaArticle, onClick: () -> Unit) {
                 ) {
                     Text("Read More", fontWeight = FontWeight.Bold, fontSize = 14.sp)
                     Spacer(modifier = Modifier.width(4.dp))
-                    Icon(Icons.Filled.ArrowForward, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, modifier = Modifier.size(16.dp))
                 }
             }
         }

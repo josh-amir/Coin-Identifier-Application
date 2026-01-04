@@ -40,11 +40,18 @@ import kotlinx.coroutines.launch
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.MultipartBody
 import okhttp3.RequestBody.Companion.asRequestBody
+import kotlinx.coroutines.withContext
+import java.net.ConnectException
+import java.net.SocketTimeoutException
 
 
 private fun predictCoin(photoFile: File, onResult: (String) -> Unit) {
     CoroutineScope(Dispatchers.IO).launch {
         try {
+            if (!photoFile.exists()) {
+                throw Exception("Photo file not found")
+            }
+
             val requestFile = photoFile
                 .asRequestBody("image/jpeg".toMediaTypeOrNull())
 
@@ -56,10 +63,25 @@ private fun predictCoin(photoFile: File, onResult: (String) -> Unit) {
 
             val response = PythonBackend.api.predictCoin(body)
 
-            onResult("${response.coin_type} (${String.format("%.2f", response.confidence)})")
+            // Update UI on Main thread
+            withContext(Dispatchers.Main) {
+                // Format confidence as percentage
+                val confidencePercent = response.confidence * 100
+                onResult("${response.coin_type} (${String.format("%.1f", confidencePercent)}%)")
+            }
 
+        } catch (e: ConnectException) {
+            withContext(Dispatchers.Main) {
+                onResult("Error: Server not reachable")
+            }
+        } catch (e: SocketTimeoutException) {
+            withContext(Dispatchers.Main) {
+                onResult("Error: Request timeout")
+            }
         } catch (e: Exception) {
-            onResult("Error: ${e.message}")
+            withContext(Dispatchers.Main) {
+                onResult("Error: ${e.localizedMessage}")
+            }
         }
     }
 }
@@ -108,9 +130,12 @@ fun CameraScreen() {
                         val cameraProvider = cameraProviderFuture.get()
 
                         // Set up the preview
-                        val preview = Preview.Builder().build().also {
-                            it.setSurfaceProvider(previewView.surfaceProvider)
-                        }
+                        val preview = Preview.Builder()
+                            .setTargetAspectRatio(AspectRatio.RATIO_16_9)
+                            .build()
+                            .also {
+                                it.setSurfaceProvider(previewView.surfaceProvider)
+                            }
 
                         // Select the Back Camera
                         val cameraSelector = CameraSelector.DEFAULT_BACK_CAMERA

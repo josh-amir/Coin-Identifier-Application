@@ -30,7 +30,115 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.ktor.client.*
+import io.ktor.client.call.*
+import io.ktor.client.engine.okhttp.*
+import io.ktor.client.plugins.contentnegotiation.*
+import io.ktor.client.request.*
+import io.ktor.client.statement.*
+import io.ktor.http.*
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 
+object SupabaseAuthService {
+    private val SUPABASE_URL = BuildConfig.SUPABASE_URL
+    private val SUPABASE_KEY = BuildConfig.SUPABASE_ANON_KEY
+
+    private val client = HttpClient(OkHttp) {
+        install(ContentNegotiation) {
+            json(Json {
+                ignoreUnknownKeys = true
+                prettyPrint = true
+                isLenient = true
+            })
+        }
+        engine {
+            config {
+                connectTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
+                readTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
+                writeTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
+            }
+        }
+    }
+
+    private fun headers() = headersOf(
+        "apikey" to listOf(SUPABASE_KEY),
+        "Authorization" to listOf("Bearer $SUPABASE_KEY"),
+        "Content-Type" to listOf(ContentType.Application.Json.toString())
+    )
+
+    @Serializable
+    data class SignUpRequest(val email: String, val password: String)
+
+    @Serializable
+    data class SignInRequest(val email: String, val password: String)
+
+    @Serializable
+    data class SessionUser(val id: String? = null, val email: String? = null)
+
+    @Serializable
+    data class SessionData(
+        val access_token: String? = null,
+        val refresh_token: String? = null,
+        val user: SessionUser? = null
+    )
+
+    @Serializable
+    data class AuthResponse(
+        val data: SessionData? = null,
+        val error: AuthError? = null
+    )
+
+    @Serializable
+    data class AuthError(val message: String? = null, val status: Int? = null)
+
+    suspend fun signUp(email: String, password: String): Result<SessionData> {
+        return try {
+            val resp: HttpResponse = client.post("$SUPABASE_URL/auth/v1/signup") {
+                setBody(SignUpRequest(email, password))
+                headers.appendAll(headers())
+            }
+
+            val body = resp.body<AuthResponse>()
+
+            when {
+                body.error?.message != null -> {
+                    Result.failure(Exception(body.error.message))
+                }
+                body.data != null -> {
+                    Result.success(body.data)
+                }
+                else -> {
+                    // Email confirmation might be required
+                    Result.success(SessionData(null, null, SessionUser(null, email)))
+                }
+            }
+        } catch (e: Exception) {
+            Result.failure(Exception("Sign up failed: ${e.message}"))
+        }
+    }
+
+    suspend fun signIn(email: String, password: String): Result<SessionData> {
+        return try {
+            val resp: HttpResponse = client.post("$SUPABASE_URL/auth/v1/token?grant_type=password") {
+                setBody(SignInRequest(email, password))
+                headers.appendAll(headers())
+            }
+
+            val body = resp.body<AuthResponse>()
+
+            if (body.error?.message != null) {
+                Result.failure(Exception(body.error.message))
+            } else if (body.data != null) {
+                Result.success(body.data)
+            } else {
+                Result.failure(Exception("Sign in failed: No data returned"))
+            }
+        } catch (e: Exception) {
+            Result.failure(Exception("Sign in failed: ${e.message}"))
+        }
+    }
+}
 @OptIn(ExperimentalAnimationApi::class)
 @Composable
 fun AuthScreen(onLoginSuccess: () -> Unit, onSkip: () -> Unit) {
@@ -165,7 +273,10 @@ fun AuthMenu(onLoginClick: () -> Unit, onSignUpClick: () -> Unit, onSkipClick: (
 fun LoginForm(onBack: () -> Unit, onGoToSignUp: () -> Unit, onSubmit: () -> Unit) {
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
+    var loading by remember { mutableStateOf(false) }
+    var errorMsg by remember { mutableStateOf<String?>(null) }
     var passwordVisible by remember { mutableStateOf(false) }
+    val coroutineScope = rememberCoroutineScope()
 
     Column(horizontalAlignment = Alignment.Start) {
         IconButton(onClick = onBack, modifier = Modifier.offset(x = (-12).dp)) {
@@ -199,12 +310,30 @@ fun LoginForm(onBack: () -> Unit, onGoToSignUp: () -> Unit, onSubmit: () -> Unit
         Spacer(modifier = Modifier.height(32.dp))
 
         Button(
-            onClick = onSubmit,
-            colors = ButtonDefaults.buttonColors(containerColor = CoinGold),
-            shape = RoundedCornerShape(16.dp),
-            modifier = Modifier.fillMaxWidth().height(56.dp)
+            onClick = {
+                loading = true
+                errorMsg = null  // FIX: Add space or semicolon
+                coroutineScope.launch {
+                    val res = SupabaseAuthService.signIn(email.trim(), password)
+                    loading = false
+                    if (res.isSuccess) {
+                        onSubmit()
+                    } else {
+                        errorMsg = res.exceptionOrNull()?.message ?: "Sign in failed"
+                    }
+                }
+            },
+            enabled = !loading,
+            colors = ButtonDefaults.buttonColors(containerColor = CoinGold),  // ADD
+            shape = RoundedCornerShape(16.dp),  // ADD
+            modifier = Modifier.fillMaxWidth().height(60.dp)  // ADD
         ) {
-            Text("Sign In", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = CoinTextDark)
+            if (loading) CircularProgressIndicator(modifier = Modifier.size(20.dp), color = Color.Black)
+            else Text("Sign In", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = CoinTextDark)
+        }
+        if (errorMsg != null) {
+            Text(errorMsg!!, color = Color.Red, modifier = Modifier.padding(top = 8.dp))
+            }
         }
 
         Spacer(modifier = Modifier.height(24.dp))
@@ -220,7 +349,7 @@ fun LoginForm(onBack: () -> Unit, onGoToSignUp: () -> Unit, onSubmit: () -> Unit
             Text("Sign Up", color = CoinGold, fontWeight = FontWeight.Bold, fontSize = 14.sp, modifier = Modifier.clickable { onGoToSignUp() })
         }
     }
-}
+
 
 // --- 3. SIGN UP FORM ---
 @Composable
@@ -230,6 +359,9 @@ fun SignUpForm(onBack: () -> Unit, onGoToLogin: () -> Unit, onSubmit: () -> Unit
     var password by remember { mutableStateOf("") }
     var agreed by remember { mutableStateOf(false) }
     var passwordVisible by remember { mutableStateOf(false) }
+    var loading by remember { mutableStateOf(false) }
+    var errorMsg by remember { mutableStateOf<String?>(null) }
+    val coroutineScope = rememberCoroutineScope()
 
     Column(horizontalAlignment = Alignment.Start) {
         IconButton(onClick = onBack, modifier = Modifier.offset(x = (-12).dp)) {
@@ -271,13 +403,31 @@ fun SignUpForm(onBack: () -> Unit, onGoToLogin: () -> Unit, onSubmit: () -> Unit
         Spacer(modifier = Modifier.height(32.dp))
 
         Button(
-            onClick = onSubmit,
+            onClick = {
+                loading = true
+                coroutineScope.launch {
+                    val res = SupabaseAuthService.signUp(email.trim(), password)
+                    loading = false
+                    if (res.isSuccess) {
+                        onSubmit()
+                    } else {
+                        errorMsg = res.exceptionOrNull()?.message  // FIX: Use errorMsg
+                    }
+                }
+            },
+            enabled = !loading,
             colors = ButtonDefaults.buttonColors(containerColor = CoinGold),
             shape = RoundedCornerShape(16.dp),
-            modifier = Modifier.fillMaxWidth().height(56.dp)
+            modifier = Modifier.fillMaxWidth().height(60.dp)
         ) {
-            Text("Sign Up", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = CoinTextDark)
+            if (loading) CircularProgressIndicator(modifier = Modifier.size(20.dp), color = Color.Black)
+            else Text("Sign Up", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = CoinTextDark)
         }
+
+        if (errorMsg != null) {
+            Text(errorMsg!!, color = Color.Red, modifier = Modifier.padding(top = 8.dp))
+        }
+    }
 
         Spacer(modifier = Modifier.height(24.dp))
 
@@ -286,7 +436,7 @@ fun SignUpForm(onBack: () -> Unit, onGoToLogin: () -> Unit, onSubmit: () -> Unit
             Text("Log In", color = CoinGold, fontWeight = FontWeight.Bold, fontSize = 14.sp, modifier = Modifier.clickable { onGoToLogin() })
         }
     }
-}
+
 
 // --- HELPER COMPONENTS ---
 

@@ -96,6 +96,14 @@ dependencies {
     implementation("io.ktor:ktor-client-content-negotiation:2.3.7")
     implementation("io.ktor:ktor-serialization-kotlinx-json:2.3.7")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.6.2")
+    // Supabase
+    implementation("io.github.jan-tennert.supabase:gotrue-kt:2.2.3")
+    implementation("io.github.jan-tennert.supabase:storage-kt:2.2.3")
+    implementation("io.github.jan-tennert.supabase:realtime-kt:2.2.3")
+    implementation("io.ktor:ktor-client-android:2.3.7")
+
+    // For image compression
+    implementation("id.zelory:compressor:3.0.1")
 
 }
 }

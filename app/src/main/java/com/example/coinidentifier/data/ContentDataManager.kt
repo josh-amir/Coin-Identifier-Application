@@ -1,5 +1,6 @@
 package com.example.coinidentifier.data
 
+import com.example.coinidentifier.R
 /**
  * ═══════════════════════════════════════════════════════════════════
  * SINSILYO - CONTENT DATA MANAGER
@@ -68,9 +69,11 @@ object ContentDataManager {
             title = "How to Tell ₱1, ₱5, and ₱10 Apart",
             description = "Learn the size, weight, edge patterns, and color distinctions between similar-looking Philippine coins.",
             content = """
-                <h2>Introduction</h2>
-                <p>One of the most common challenges when handling Philippine peso coins is distinguishing between the ₱1, ₱5, and ₱10 coins. They all have a similar silver appearance due to their nickel-plated steel composition.</p>
-                
+                <h2>Identifying the Coins Apart!</h2>                
+                <p>₱1, ₱5, and ₱10 coins may look similar at first, but they have clear physical differences. The ₱1 coin is the smallest and lightest, while the ₱10 coin is the largest and heaviest. The ₱5 coin falls in between.</p>
+                <p>Edge patterns are the easiest way to identify them. The ₱1 coin has interrupted or segmented grooves, the ₱5 coin has a smooth edge and a slightly angled shape, and the ₱10 coin has fine, continuous grooves around its edge.</p>
+                <p>All three coins are silver in color due to their nickel-plated steel composition. Because of this, size and edge texture are more reliable than color when identifying coins.</p>
+
                 <h2>Size Comparison</h2>
                 <p>• ₱1 Coin: 24mm diameter (smallest)</p>
                 <p>• ₱5 Coin: 26mm diameter (medium)</p>
@@ -100,7 +103,7 @@ object ContentDataManager {
                 <p>4. Look at the back - each has a unique native plant</p>
             """.trimIndent(),
             readTime = "4 min read",
-            imageUrl = null // TODO: Add image path
+            imageUrl = R.drawable.guide_coin_id_1
         ),
 
         GuideArticle(
@@ -109,8 +112,10 @@ object ContentDataManager {
             description = "Understand what NGC is, why BSP redesigned coins, and the security features overview.",
             content = """
                 <h2>What is New Generation Currency (NGC)?</h2>
-                <p>The New Generation Currency (NGC) series was introduced by the Bangko Sentral ng Pilipinas (BSP) between 2017-2019 to modernize Philippine currency.</p>
-                
+                <p>The New Generation Currency (NGC) coins are the current coins used in the Philippines. They were introduced by the Bangko Sentral ng Pilipinas starting in 2017.</p>
+                <p>These coins were redesigned to last longer, resist counterfeiting, and reduce confusion between denominations. The designs are more consistent and easier for machines to read.</p>
+                <p>NGC coins feature national heroes and local plants, combining security with Philippine identity. Compared to older coins, they are more durable, modern, and secure for daily use.</p>
+
                 <h2>Why BSP Redesigned Coins</h2>
                 <p>• Old coins were too similar in appearance</p>
                 <p>• Accessibility issues for visually impaired individuals</p>
@@ -141,7 +146,8 @@ object ContentDataManager {
                 <p>• Features historical heroes (not just Rizal)</p>
                 <p>• Native plants replace old symbols</p>
             """.trimIndent(),
-            readTime = "5 min read"
+            readTime = "5 min read",
+            imageUrl = R.drawable.guide_coin_id_2
         ),
 
         GuideArticle(
@@ -150,8 +156,10 @@ object ContentDataManager {
             description = "Discover the design philosophy behind nickel-plated coins and how to quickly identify them.",
             content = """
                 <h2>The Silver Look: Why All Coins Appear Similar</h2>
-                <p>Most Philippine coins (₱1, ₱5, ₱10) are made from nickel-plated steel, giving them a uniform silver appearance.</p>
-                
+                <p>Most Philippine coins (₱1, ₱5, ₱10) are made from nickel-plated steel, giving them a uniform silver appearance.</p>              
+                <p>Their sizes increase gradually, making differences harder to notice without comparison. This design helps reduce production costs and improves durability.</p>
+                <p>To quickly identify coins, users should check the edge pattern, then compare the size, and finally read the value printed on the coin.</p>
+
                 <h2>Material Choice Reasons</h2>
                 <p><strong>Cost Efficiency:</strong> Nickel-plated steel is affordable for mass production</p>
                 <p><strong>Durability:</strong> Resistant to corrosion and wear</p>
@@ -177,7 +185,8 @@ object ContentDataManager {
                 <p>• Silver outer ring</p>
                 <p>• Larger size than ₱10</p>
             """.trimIndent(),
-            readTime = "3 min read"
+            readTime = "3 min read",
+            imageUrl = R.drawable.guide_coin_id_3
         ),
 
         GuideArticle(
@@ -185,6 +194,10 @@ object ContentDataManager {
             title = "Common Mistakes When Identifying Peso Coins",
             description = "Avoid confusing ₱1 and ₱5, mistaking ₱5 for ₱10, and other common identification errors.",
             content = """
+                <p>A common mistake is confusing the ₱1 coin with the ₱5 coin due to their similar color and size. Another frequent error is mistaking the ₱5 coin for the ₱10 coin.</p>
+                <p>Many people assume that a heavier coin always has a higher value, which is not always easy to judge by touch alone.</p>
+                <p>To avoid mistakes, always check the edge design and read the denomination printed on the coin.</p>
+
                 <h2>Mistake #1: Confusing ₱1 and ₱5 Coins</h2>
                 <p><strong>Why it happens:</strong> Both have smooth edges and similar color</p>
                 <p><strong>Solution:</strong> ₱5 is slightly larger (26mm vs 24mm). Check the hero - Rizal is on ₱1, Aguinaldo is on ₱5</p>
@@ -212,7 +225,8 @@ object ContentDataManager {
                 <p>✓ Keep ₱20 coins separate (they're bi-metallic)</p>
                 <p>✓ Use this app to verify when unsure!</p>
             """.trimIndent(),
-            readTime = "4 min read"
+            readTime = "4 min read",
+            imageUrl = R.drawable.guide_coin_id_4
         ),
 
         GuideArticle(
@@ -221,7 +235,9 @@ object ContentDataManager {
             description = "Explore security features in NGC coins, bi-metallic construction, and material choices.",
             content = """
                 <h2>Security Features Overview</h2>
-                <p>Philippine NGC coins incorporate multiple layers of anti-counterfeiting technology.</p>
+                <p>Philippine coins include features that help prevent counterfeiting. These include precise engravings, special edge designs, and standardized metal materials.</p>
+                <p>The ₱20 coin uses two different metals, making it easier to identify and harder to copy. Edge grooves and inscriptions also help users recognize genuine coins. These features protect the value of coins and maintain trust in daily transactions.</p>
+
                 
                 <h2>Bi-metallic Construction (₱20 Coin)</h2>
                 <p><strong>What it is:</strong> Two different metals bonded together</p>
@@ -255,7 +271,8 @@ object ContentDataManager {
                 <p>4. <strong>Edge Examination:</strong> Reeding should be uniform</p>
                 <p>5. <strong>Sound Test:</strong> Real coins have a distinct ring</p>
             """.trimIndent(),
-            readTime = "5 min read"
+            readTime = "5 min read",
+            imageUrl = R.drawable.guide_coin_id_5
         ),
 
         GuideArticle(
@@ -265,7 +282,9 @@ object ContentDataManager {
             content = """
                 <h2>Welcome to Philippine Coins!</h2>
                 <p>This comprehensive guide will help you understand and identify all Philippine peso coins currently in circulation.</p>
-                
+                <p>The most commonly used Philippine coins today are ₱1, ₱5, ₱10, and ₱20. Each coin has unique features such as size, weight, shape, and edge texture.</p>
+                <p>Proper care helps coins last longer. Keep them dry, avoid scratching, and store them properly when not in use. All Philippine coins are issued and minted under the authority of the Bangko Sentral ng Pilipinas, ensuring quality and security.</p>
+
                 <h2>Current Denominations</h2>
                 <p><strong>₱20 - Twenty Piso</strong></p>
                 <p>• Size: 28mm • Material: Bi-metallic • Edge: Reeded</p>
@@ -293,7 +312,7 @@ object ContentDataManager {
                 
                 <h2>Quick Identification Chart</h2>
                 <p>Biggest to Smallest:</p>
-                <p>₱20 (28mm) → ₱10 (27mm) → ₱5 (26mm) → ₱1 (24mm) → 25¢ (20mm) → 5¢ (16mm)</p>
+                <p>₱20 (28mm) > ₱10 (27mm) > ₱5 (26mm) > ₱1 (24mm) > 25¢ (20mm) > 5¢ (16mm)</p>
                 
                 <h2>Handling and Care Tips</h2>
                 <p>✓ Store coins in a dry place</p>
@@ -304,7 +323,8 @@ object ContentDataManager {
                 <h2>Where Philippine Coins Are Minted</h2>
                 <p>Philippine coins are minted at the Security Plant Complex (SPC) operated by the Bangko Sentral ng Pilipinas in Quezon City.</p>
             """.trimIndent(),
-            readTime = "6 min read"
+            readTime = "6 min read",
+            imageUrl = R.drawable.guide_coin_id_6
         )
     )
 
@@ -320,9 +340,12 @@ object ContentDataManager {
             description = "First Philippine circulation coin with advanced security features and Philippine eagle design.",
             content = """
                 <h2>Overview</h2>
-                <p>The ₱20 coin is the newest and most technologically advanced coin in Philippine circulation, introduced in 2019 as part of the New Generation Currency series.</p>
+                <p>The ₱20 coin is the highest-value coin currently issued by the Bangko Sentral ng Pilipinas (BSP). 
+                It was introduced to replace the ₱20 banknote, which wore out quickly due to frequent use. Coins last longer than paper bills, making the ₱20 coin more practical for daily transactions.</p>
                 
                 <h2>Design & Symbolism</h2>
+                <p>The obverse side features Manuel L. Quezon, the first President of the Commonwealth of the Philippines. His image represents leadership and the early development of Philippine self-governance. The reverse side displays the Philippine eagle, one of the strongest symbols of national pride, power, and freedom. The eagle also reflects the country’s rich wildlife.</p>
+
                 <p><strong>Obverse (Front):</strong></p>
                 <p>• Features Manuel L. Quezon, first president of the Philippine Commonwealth</p>
                 <p>• Quezon was instrumental in establishing Filipino as the national language</p>
@@ -334,6 +357,7 @@ object ContentDataManager {
                 <p>• Symbolizes strength, freedom, and Filipino pride</p>
                 
                 <h2>Material & Physical Specifications</h2>
+                <p>The ₱20 coin is bi-metallic, meaning it is made of two different metals. This gives the coin a silver outer ring and a gold-colored center. The two-metal design makes the coin durable and easy to recognize.</p>
                 <p>• Diameter: 28mm</p>
                 <p>• Weight: 9.2 grams</p>
                 <p>• Material: Bi-metallic (bronze center, nickel outer ring)</p>
@@ -351,16 +375,16 @@ object ContentDataManager {
                 <p>✓ Bronze center is non-magnetic, outer ring is magnetic</p>
                 
                 <h2>Fun Facts</h2>
-                <p>🦅 First Philippine coin to feature the Philippine Eagle</p>
-                <p>💰 Most valuable circulating coin in the Philippines</p>
-                <p>🔒 Bi-metallic construction makes it extremely difficult to counterfeit</p>
-                <p>🎨 Took over 5 years to design and develop</p>
-                <p>⚖️ Cost vs. security trade-off: expensive to produce but extremely secure</p>
+                <p>First Philippine coin to feature the Philippine Eagle</p>
+                <p>Most valuable circulating coin in the Philippines</p>
+                <p>Bi-metallic construction makes it extremely difficult to counterfeit</p>
+                <p>Took over 5 years to design and develop</p>
+                <p>Cost vs. security trade-off: expensive to produce but extremely secure</p>
             """.trimIndent(),
             diameter = "28 mm",
             weight = "9.2 g",
-            imageUrl = null, // TODO: R.drawable.coin_10_peso
-            imageRes = null
+            imageUrl = R.drawable.coin_1,
+            
         ),
 
         CoinArticle(
@@ -375,6 +399,9 @@ object ContentDataManager {
                 <p>The ₱10 coin honors Apolinario Mabini, known as the "Brains of the Revolution" and features a distinct reeded edge that makes it easy to distinguish from the ₱5 coin.</p>
                 
                 <h2>Design & Symbolism</h2>
+                <p>The obverse side features Apolinario Mabini, widely known as the “Brains of the Revolution.” Despite his physical disability, Mabini contributed greatly to the Philippine independence movement through his writings and leadership. His presence on the coin represents intelligence, patriotism, and moral strength.</p>
+                <p>The reverse side displays the date palm, a plant that symbolizes endurance and the ability to thrive even in harsh conditions, reflecting the resilience of the Filipino people.</p>
+                
                 <p><strong>Obverse (Front):</strong></p>
                 <p>• Features Apolinario Mabini, political philosopher and statesman</p>
                 <p>• First Prime Minister of the Philippines</p>
@@ -405,15 +432,15 @@ object ContentDataManager {
                 <p>✓ Date Palm on back vs. Tayabak flower</p>
                 
                 <h2>Fun Facts</h2>
-                <p>🧠 Mabini was called "The Sublime Paralytic" due to his brilliance despite disability</p>
-                <p>🌴 Date palms can live for over 100 years</p>
-                <p>👆 The reeded edge was originally used to prevent coin clipping</p>
-                <p>♿ Mabini's presence honors persons with disabilities</p>
+                <p>Mabini was called "The Sublime Paralytic" due to his brilliance despite disability</p>
+                <p>Date palms can live for over 100 years</p>
+                <p>The reeded edge was originally used to prevent coin clipping</p>
+                <p>Mabini's presence honors persons with disabilities</p>
             """.trimIndent(),
             diameter = "27 mm",
             weight = "7.7 g",
-            imageUrl = null, // TODO: R.drawable.coin_10_peso
-            imageRes = null
+            imageUrl = R.drawable.coin_2
+            
         ),
 
         CoinArticle(
@@ -465,15 +492,15 @@ object ContentDataManager {
                 <p>✓ Large "5" on the reverse</p>
                 
                 <h2>Fun Facts</h2>
-                <p>🇵🇭 Aguinaldo lived to 94 years old (1869-1964)</p>
-                <p>🌺 Tayabak can sell for thousands of pesos per plant</p>
-                <p>⚖️ This is the "middle child" of NGC coins in size</p>
-                <p>🔄 Most commonly confused coin in circulation</p>
+                <p>Aguinaldo lived to 94 years old (1869-1964)</p>
+                <p>Tayabak can sell for thousands of pesos per plant</p>
+                <p>This is the "middle child" of NGC coins in size</p>
+                <p>Most commonly confused coin in circulation</p>
             """.trimIndent(),
             diameter = "26 mm",
             weight = "6.5 g",
-            imageUrl = null, // TODO: R.drawable.coin_10_peso
-            imageRes = null
+            imageUrl = R.drawable.coin_3
+            
         ),
 
         CoinArticle(
@@ -524,16 +551,16 @@ object ContentDataManager {
                 <p>₱1 (24mm) < ₱5 (26mm) < ₱10 (27mm)</p>
                 
                 <h2>Fun Facts</h2>
-                <p>📚 Rizal wrote "Noli Me Tangere" and "El Filibusterismo"</p>
-                <p>🌱 Pitcher plants "eat" insects to get nutrients</p>
-                <p>💰 Most commonly used coin for small purchases</p>
-                <p>🎓 Rizal spoke 22 languages</p>
-                <p>⚕️ He was a licensed ophthalmologist (eye doctor)</p>
+                <p>Rizal wrote "Noli Me Tangere" and "El Filibusterismo"</p>
+                <p>Pitcher plants "eat" insects to get nutrients</p>
+                <p>Most commonly used coin for small purchases</p>
+                <p>Rizal spoke 22 languages</p>
+                <p>He was a licensed ophthalmologist (eye doctor)</p>
             """.trimIndent(),
             diameter = "24 mm",
             weight = "5.35 g",
-            imageUrl = null, // TODO: R.drawable.coin_10_peso
-            imageRes = null
+            imageUrl = R.drawable.coin_4
+            
         ),
 
         CoinArticle(
@@ -571,8 +598,8 @@ object ContentDataManager {
             """.trimIndent(),
             diameter = "20 mm",
             weight = "3.6 g",
-            imageUrl = null, // TODO: R.drawable.coin_25_centavo
-            imageRes = null
+            imageUrl = R.drawable.coin_5
+            
         ),
 
         CoinArticle(
@@ -610,8 +637,8 @@ object ContentDataManager {
             """.trimIndent(),
             diameter = "16 mm",
             weight = "2.5 g",
-            imageUrl = null, // TODO: R.drawable.coin_5_centavo
-            imageRes = null
+            imageUrl = R.drawable.coin_6
+            
         )
     )
 
@@ -639,7 +666,7 @@ object ContentDataManager {
                 
                 <p><strong>Fun Fact:</strong> The ₱20 coin can be tested with a simple magnet - the outer ring is magnetic, but the bronze center is not!</p>
             """.trimIndent(),
-            imageUrl = null // TODO: R.drawable.trivia_20peso_security
+            imageUrl = R.drawable.trivia_1
         ),
         TriviaArticle(
             id = "trivia2",
@@ -655,7 +682,7 @@ object ContentDataManager {
             <h2>A Conservation Message</h2>
             <p>By placing native flora on everyday currency, the BSP subtly promotes conservation and appreciation of local ecosystems.</p>
         """.trimIndent(),
-            imageUrl = null
+            imageUrl = R.drawable.trivia_2
         ),
 
         TriviaArticle(
@@ -672,7 +699,7 @@ object ContentDataManager {
             <h2>Modern Standards</h2>
             <p>The BSP aligned Philippine coins with international best practices in currency design.</p>
         """.trimIndent(),
-            imageUrl = null
+            imageUrl = R.drawable.trivia_3
         ),
 
         TriviaArticle(
@@ -689,7 +716,7 @@ object ContentDataManager {
             <h2>Why ₱20 Became a Coin</h2>
             <p>The ₱20 denomination was converted to a coin to reduce long-term production costs.</p>
         """.trimIndent(),
-            imageUrl = null
+            imageUrl = R.drawable.trivia_4
         ),
 
         TriviaArticle(
@@ -706,7 +733,7 @@ object ContentDataManager {
             <h2>Try It Yourself</h2>
             <p>Test your coin with a magnet—magnetism does not mean it’s fake!</p>
         """.trimIndent(),
-            imageUrl = null
+            imageUrl = R.drawable.trivia_5
         ),
 
         TriviaArticle(
@@ -723,7 +750,7 @@ object ContentDataManager {
             <h2>Inclusive Design</h2>
             <p>The NGC series follows international accessibility standards.</p>
         """.trimIndent(),
-            imageUrl = null
+            imageUrl = R.drawable.trivia_6
         ),
 
         TriviaArticle(
@@ -740,7 +767,7 @@ object ContentDataManager {
             <h2>Global Practice</h2>
             <p>Many countries also separate coin size from strict value scaling.</p>
         """.trimIndent(),
-            imageUrl = null
+            imageUrl = R.drawable.trivia_7
         ),
 
         TriviaArticle(
@@ -757,7 +784,7 @@ object ContentDataManager {
             <h2>Tactile Identification</h2>
             <p>Edge texture helps users identify coins by touch.</p>
         """.trimIndent(),
-            imageUrl = null
+            imageUrl = R.drawable.trivia_8
         ),
 
         TriviaArticle(
@@ -774,7 +801,7 @@ object ContentDataManager {
             <h2>Exchange Options</h2>
             <p>Worn or damaged coins can be exchanged at banks.</p>
         """.trimIndent(),
-            imageUrl = null
+            imageUrl = R.drawable.trivia_9
         ),
 
         TriviaArticle(
@@ -791,7 +818,7 @@ object ContentDataManager {
             <h2>Another Security Layer</h2>
             <p>Weight helps machines and users verify coin authenticity.</p>
         """.trimIndent(),
-            imageUrl = null
+            imageUrl = R.drawable.trivia_10
         ),
         TriviaArticle(
             id = "trivia11",
@@ -807,7 +834,7 @@ object ContentDataManager {
         <h2>Connection to Denominations</h2>
         <p>Higher denominations often feature figures with wider national impact.</p>
         """.trimIndent(),
-            imageUrl = null
+            imageUrl = R.drawable.trivia_11
         ),
 
         TriviaArticle(
@@ -824,7 +851,7 @@ object ContentDataManager {
         <h2>Quality Control</h2>
         <p>Only coins that pass inspection enter circulation.</p>
     """.trimIndent(),
-            imageUrl = null
+            imageUrl = R.drawable.trivia_12
         ),
 
         TriviaArticle(
@@ -841,7 +868,7 @@ object ContentDataManager {
         <h2>Global Comparison</h2>
         <p>Some nations change coin portraits with each administration—Philippine coins remain consistent.</p>
     """.trimIndent(),
-            imageUrl = null
+            imageUrl = R.drawable.trivia_13
         ),
 
         TriviaArticle(
@@ -858,7 +885,7 @@ object ContentDataManager {
         <h2>Year Markings</h2>
         <p>The mint year helps track production and circulation history.</p>
     """.trimIndent(),
-            imageUrl = null
+            imageUrl = R.drawable.trivia_14
         ),
 
         TriviaArticle(
@@ -877,7 +904,7 @@ object ContentDataManager {
         <h2>When in Doubt</h2>
         <p>Suspected fake coins can be checked or surrendered at banks.</p>
     """.trimIndent(),
-            imageUrl = null
+            imageUrl = R.drawable.trivia_15
         )
     )
 }

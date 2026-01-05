@@ -17,6 +17,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 
+// ADD THESE for HTTP client:
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.okhttp.OkHttp
+import io.ktor.client.request.get
+import io.ktor.client.statement.HttpResponse
+
 @Composable
 fun TestingSupabaseScreen() {
     var testResults by remember { mutableStateOf<List<TestResult>>(emptyList()) }
@@ -347,7 +353,7 @@ fun testUrlFormat(): TestResult {
 suspend fun testConnection(): TestResult {
     return try {
         val client = io.ktor.client.HttpClient(io.ktor.client.engine.okhttp.OkHttp)
-        val response = client.get(BuildConfig.SUPABASE_URL)
+        val response: HttpResponse = client.get(BuildConfig.SUPABASE_URL)  // Fixed
         client.close()
 
         TestResult(

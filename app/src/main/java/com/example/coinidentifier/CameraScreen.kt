@@ -43,7 +43,9 @@ import okhttp3.RequestBody.Companion.asRequestBody
 import kotlinx.coroutines.withContext
 import java.net.ConnectException
 import java.net.SocketTimeoutException
-
+import androidx.camera.core.AspectRatio
+import kotlinx.serialization.json.Json
+import androidx.compose.animation.*
 
 private fun predictCoin(photoFile: File, onResult: (String) -> Unit) {
     CoroutineScope(Dispatchers.IO).launch {

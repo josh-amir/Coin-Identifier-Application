@@ -30,6 +30,8 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+
+// Ktor imports
 import io.ktor.client.*
 import io.ktor.client.call.*
 import io.ktor.client.engine.okhttp.*
@@ -37,8 +39,14 @@ import io.ktor.client.plugins.contentnegotiation.*
 import io.ktor.client.request.*
 import io.ktor.client.statement.*
 import io.ktor.http.*
+import io.ktor.serialization.kotlinx.json.json
+
+// Serialization imports
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+
+// Coroutines imports
+import kotlinx.coroutines.launch
 
 object SupabaseAuthService {
     private val SUPABASE_URL = BuildConfig.SUPABASE_URL

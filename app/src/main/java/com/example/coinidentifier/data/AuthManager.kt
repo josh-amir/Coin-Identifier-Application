@@ -1,4 +1,4 @@
-package com.example.coinidentifier
+package com.example.coinidentifier.data
 
 import android.content.Context
 import android.content.SharedPreferences

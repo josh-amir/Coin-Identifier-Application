@@ -32,7 +32,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
-import com.example.coinidentifier.R
 import com.example.coinidentifier.data.AuthManager
 import com.example.coinidentifier.data.SupabaseService
 import kotlinx.coroutines.delay
@@ -64,7 +63,7 @@ fun CameraScreen(
     val scope = rememberCoroutineScope()
 
     // Initialize services
-    val supabaseService = remember { SupabaseService() }
+    val supabaseService = remember { SupabaseService(context) }
     val authManager = remember { AuthManager(context) }
 
     // States

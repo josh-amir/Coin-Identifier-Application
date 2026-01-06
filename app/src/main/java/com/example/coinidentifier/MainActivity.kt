@@ -37,8 +37,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import com.example.coinidentifier.ui.theme.Theme.CoinIdentifierTheme
 import com.example.coinidentifier.data.AuthManager
+import com.example.coinidentifier.data.CoinArticle
+import com.example.coinidentifier.ui.theme.CoinIdentifierTheme
+import com.example.coinidentifier.AuthScreen
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -71,16 +73,19 @@ class MainActivity : ComponentActivity() {
 fun MainAppScreen(
     darkTheme: Boolean,
     onDarkThemeChange: (Boolean) -> Unit
-
 ) {
     var currentScreen by remember { mutableStateOf("Splash") }
-    var selectedCoin by remember { mutableStateOf<CoinEntry?>(null) }
-    val context = LocalContext.current
+    var selectedCoin by remember { mutableStateOf<CoinArticle?>(null) }
+    var selectedGuide by remember { mutableStateOf<com.example.coinidentifier.data.GuideArticle?>(null) }
+    var selectedTrivia by remember { mutableStateOf<com.example.coinidentifier.data.TriviaArticle?>(null) }
 
+    val context = LocalContext.current
     val authManager = remember { AuthManager(context) }
 
-    val showBottomBar =
-        currentScreen !in listOf("Splash", "Auth", "Login", "SignUp") && selectedCoin == null
+    val showBottomBar = when (currentScreen) {
+        "Splash", "Auth", "Login", "SignUp", "CoinDetail", "GuideDetail", "TriviaDetail" -> false
+        else -> true
+    }
 
     Scaffold(
         bottomBar = {
@@ -205,23 +210,65 @@ fun MainAppScreen(
                 "Auth" -> AuthScreen(
                     onLoginSuccess = {
                         Toast.makeText(context, "Welcome back!", Toast.LENGTH_SHORT).show()
-                        currentScreen = "Home"
-                    },
+                        currentScreen = "Home"},
                     onSkip = { currentScreen = "Home" },
-                    authManager = authManager
+                    authManager = authManager,
+
                 )
 
-                "Home" -> HomeScreenContent(onStartScan = { currentScreen = "Scan" })
+                "Home" -> {
+                    if (selectedCoin != null) {
+                        // Show coin detail from home
+                        CoinDetailScreen(
+                            coin = selectedCoin!!,
+                            onBack = { selectedCoin = null }
+                        )
+                    } else if (selectedGuide != null) {
+                        // Show guide detail from home
+                        GuideDetailScreen(
+                            guide = selectedGuide!!,
+                            onBack = { selectedGuide = null }
+                        )
+                    } else if (selectedTrivia != null) {
+                        // Show trivia detail from home
+                        TriviaDetailScreen(
+                            trivia = selectedTrivia!!,
+                            onBack = { selectedTrivia = null }
+                        )
+                    } else {
+                        // Show home screen
+                        HomeScreenContent(
+                            onStartScan = { currentScreen = "Scan" },
+                            onCoinClick = { coin ->
+                                selectedCoin = coin
+                                currentScreen = "Home" // Stay on home but show detail
+                            },
+                            onGuideClick = { guide ->
+                                selectedGuide = guide
+                                currentScreen = "Home"
+                            },
+                            onTriviaClick = { trivia ->
+                                selectedTrivia = trivia
+                                currentScreen = "Home"
+                            }
+                        )
+                    }
+                }
+
                 "Scan" -> CameraScreen()
 
                 "Settings" -> SettingsScreen(
                     onOpenTeam = { currentScreen = "Team" },
                     darkThemeEnabled = darkTheme,
-                    onDarkThemeEnabledChange = onDarkThemeChange
+                    onDarkThemeEnabledChange = onDarkThemeChange,
+                    onOpenProfile = { /* TODO: Add profile screen */ }
                 )
 
                 "Team" -> DevelopersScreen()
-                "Collection" -> CollectionScreen(onOpenScanner = { currentScreen = "Scan" })
+
+                "Collection" -> CollectionScreen(
+                    onOpenScanner = { currentScreen = "Scan" }
+                )
 
                 "Explore" -> {
                     if (selectedCoin != null) {
@@ -229,13 +276,71 @@ fun MainAppScreen(
                             coin = selectedCoin!!,
                             onBack = { selectedCoin = null }
                         )
+                    } else if (selectedGuide != null) {
+                        GuideDetailScreen(
+                            guide = selectedGuide!!,
+                            onBack = { selectedGuide = null }
+                        )
+                    } else if (selectedTrivia != null) {
+                        TriviaDetailScreen(
+                            trivia = selectedTrivia!!,
+                            onBack = { selectedTrivia = null }
+                        )
                     } else {
-                        ExploreScreen(onCoinClick = { coin -> selectedCoin = coin })
+                        ExploreScreen(
+                            onCoinClick = { coin ->
+                                selectedCoin = coin
+                                currentScreen = "Explore" // Stay on explore but show detail
+                            },
+                            onGuideClick = { guide ->
+                                selectedGuide = guide
+                                currentScreen = "Explore"
+                            },
+                            onTriviaClick = { trivia ->
+                                selectedTrivia = trivia
+                                currentScreen = "Explore"
+                            }
+                        )
                     }
                 }
 
-                else -> PlaceholderScreen(screenName = currentScreen)
+                "CoinDetail" -> {
+                    selectedCoin?.let { coin ->
+                        CoinDetailScreen(
+                            coin = coin,
+                            onBack = {
+                                selectedCoin = null
+                                currentScreen = "Home"
+                            }
+                        )
+                    }
+                }
+
+                "GuideDetail" -> {
+                    selectedGuide?.let { guide ->
+                        GuideDetailScreen(
+                            guide = guide,
+                            onBack = {
+                                selectedGuide = null
+                                currentScreen = "Home"
+                            }
+                        )
+                    }
+                }
+
+                "TriviaDetail" -> {
+                    selectedTrivia?.let { trivia ->
+                        TriviaDetailScreen(
+                            trivia = trivia,
+                            onBack = {
+                                selectedTrivia = null
+                                currentScreen = "Home"
+                            }
+                        )
+                    }
+                }
             }
         }
     }
 }
+

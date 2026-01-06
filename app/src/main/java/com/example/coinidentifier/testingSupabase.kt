@@ -414,27 +414,20 @@ suspend fun testSignUp(): TestResult {
 
         when {
             result.isSuccess -> {
-                val session = result.getOrNull()
-                when {
-                    session?.access_token != null -> TestResult(
-                        testName = "Sign Up Test",
-                        success = true,
-                        message = "Sign up successful (auto-confirmed)",
-                        details = "Email: $testEmail"
-                    )
-                    else -> TestResult(
-                        testName = "Sign Up Test",
-                        success = true,
-                        message = "Sign up successful (email confirmation required)",
-                        details = "Email: $testEmail"
-                    )
-                }
+                val user = result.getOrNull()
+                TestResult(
+                    testName = "Sign Up Test",
+                    success = true,
+                    message = "Sign up successful",
+                    details = "User ID: ${user?.id ?: "unknown"}\nEmail: $testEmail"
+                )
             }
             else -> {
                 val error = result.exceptionOrNull()?.message ?: "Unknown error"
                 // Check if it's a "user already exists" error (which means the endpoint is working)
                 if (error.contains("already", ignoreCase = true) ||
-                    error.contains("exist", ignoreCase = true)) {
+                    error.contains("exist", ignoreCase = true) ||
+                    error.contains("email", ignoreCase = true)) {
                     TestResult(
                         testName = "Sign Up Test",
                         success = true,

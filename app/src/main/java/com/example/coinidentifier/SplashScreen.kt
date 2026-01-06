@@ -17,6 +17,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
+import com.example.coinidentifier.ui.theme.CoinDarkOlive
+import com.example.coinidentifier.ui.theme.CoinGold
 
 @Composable
 fun SplashScreen(onAnimationFinished: () -> Unit) {

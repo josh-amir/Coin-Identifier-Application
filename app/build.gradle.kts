@@ -34,6 +34,11 @@ android {
             "SUPABASE_ANON_KEY",
             "\"${properties.getProperty("SUPABASE_ANON_KEY", "")}\""
         )
+        buildConfigField(
+            "String",
+            "SUPABASE_BUCKET_NAME",
+            "\"coin-images\""
+        )
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk {

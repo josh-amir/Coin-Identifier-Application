@@ -25,12 +25,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.coinidentifier.FrontEndUIUX.Theme.CoinDarkOlive
-import com.example.coinidentifier.FrontEndUIUX.Theme.CoinGold
-import com.example.coinidentifier.FrontEndUIUX.Theme.CoinSurface
-import com.example.coinidentifier.FrontEndUIUX.Screens.home.SubtitleStyle
-import com.example.coinidentifier.FrontEndUIUX.Screens.home.TitleStyle
-import com.example.coinidentifier.R
 
 @Composable
 fun DevelopersScreen() {

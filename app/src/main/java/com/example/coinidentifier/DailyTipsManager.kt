@@ -2,8 +2,8 @@ package com.example.coinidentifier
 
 import android.content.Context
 import android.content.SharedPreferences
-import com.example.coinidentifier.FrontEndUIUX.Screens.notifications.DailyTip
-import com.example.coinidentifier.FrontEndUIUX.Screens.notifications.allDailyTips
+import com.example.coinidentifier.DailyTip
+import com.example.coinidentifier.allDailyTips
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale

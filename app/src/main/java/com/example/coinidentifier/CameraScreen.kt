@@ -1,6 +1,7 @@
 package com.example.coinidentifier
 import android.Manifest
 import android.content.pm.PackageManager
+import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.*
@@ -37,6 +38,7 @@ import com.example.coinidentifier.data.SupabaseService
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.io.File
+import com.example.coinidentifier.data.*
 
 // ============================================
 // DATA CLASSES
@@ -56,7 +58,7 @@ enum class UploadState {
 
 @Composable
 fun CameraScreen(
-    onResultReady: (imagePath: String, cloudUrl: String?) -> Unit = { _, _ -> },
+    onResultReady: (imagePath: String, cloudUrl: String?,  prediction: CoinPrediction?) -> Unit = { _, _, _ -> },
     onNavigateToSnapHistory: () -> Unit = {}
 ) {
     val context = LocalContext.current
@@ -65,6 +67,7 @@ fun CameraScreen(
     // Initialize services
     val supabaseService = remember { SupabaseService(context) }
     val authManager = remember { AuthManager(context) }
+    val coinAnalysisService = remember { CoinAnalysisService(context) }
 
     // States
     var imageCapture by remember { mutableStateOf<ImageCapture?>(null) }
@@ -83,6 +86,9 @@ fun CameraScreen(
     var uploadState by remember { mutableStateOf(UploadState.IDLE) }
     var showAuthRequired by remember { mutableStateOf(false) }
     var uploadProgress by remember { mutableStateOf(0f) }
+
+    var isAnalyzing by remember { mutableStateOf(false) }
+    var coinPrediction by remember { mutableStateOf<CoinPrediction?>(null) }
 
     // Mock focus detection
     LaunchedEffect(Unit) {
@@ -123,16 +129,54 @@ fun CameraScreen(
 
                         // Check if user is signed in
                         val userId = authManager.getUserId()
-                        if (userId != null) {
-                            // Upload to Supabase in background
-                            scope.launch {
+                        Log.d("CameraScreen", "User ID: $userId")
+
+                        // Start analysis immediately
+                        scope.launch {
+                            isAnalyzing = true
+
+                            // Try real analysis first, fallback to mock if backend is down
+                            val prediction = if (coinAnalysisService.isBackendAvailable()) {
+                                Log.d("CameraScreen", "Using real Python backend for analysis")
+                                coinAnalysisService.analyzeCoin(file.absolutePath)
+                            } else {
+                                Log.d("CameraScreen", "Backend unavailable, using mock analysis")
+                                coinAnalysisService.analyzeCoinMock(file.absolutePath)
+                            }
+
+                            isAnalyzing = false
+
+                            // If analysis failed, show error
+                            if (prediction == null) {
+                                // Show analysis failed message
+                                Log.e("CameraScreen", "Coin analysis failed")
+                                // You could show an error message here
+                                coinPrediction = CoinPrediction(
+                                    coinType = "Analysis Failed",
+                                    confidence = 0.0f,
+                                    country = "Unknown",
+                                    year = "Unknown",
+                                    denomination = "Unknown",
+                                    estimatedValue = "Unknown"
+                                )
+                            } else {
+                                coinPrediction = prediction
+                            }
+
+                            // Now handle upload if user is signed in
+                            if (userId != null) {
+                                // Upload to Supabase in background
                                 uploadState = UploadState.UPLOADING
-                                uploadProgress = 0.3f // Simulate progress start
+                                uploadProgress = 0.1f
 
                                 try {
-                                    // Simulate progress
-                                    delay(500)
-                                    uploadProgress = 0.6f
+                                    val isConnected = supabaseService.testConnection()
+
+                                    if (!isConnected) {
+                                        throw Exception("Cannot connect to Supabase. Check internet and credentials.")
+                                    }
+
+                                    uploadProgress = 0.3f
 
                                     // Upload to Supabase
                                     val cloudUrl = supabaseService.uploadImage(
@@ -140,35 +184,39 @@ fun CameraScreen(
                                         userId
                                     )
 
+                                    if (cloudUrl.isBlank()) {
+                                        throw Exception("Upload returned empty URL")
+                                    }
+
                                     uploadProgress = 1.0f
-                                    delay(300) // Brief pause to show completion
+                                    delay(300)
 
                                     capturedCloudUrl = cloudUrl
                                     uploadState = UploadState.SUCCESS
 
-                                    // Notify parent with both local and cloud URLs
-                                    onResultReady(file.absolutePath, cloudUrl)
+                                    // Notify parent with image, cloud URL, AND prediction
+                                    onResultReady(file.absolutePath, cloudUrl, prediction)
 
                                 } catch (e: Exception) {
                                     uploadState = UploadState.FAILED
-                                    // Still notify with local path only
-                                    onResultReady(file.absolutePath, null)
+                                    // Still notify with local path and prediction
+                                    onResultReady(file.absolutePath, null, prediction)
                                 } finally {
-                                    delay(1000) // Show state briefly
+                                    delay(1000)
                                     uploadState = UploadState.IDLE
                                     uploadProgress = 0f
                                 }
+                            } else {
+                                // User not signed in - just save locally with prediction
+                                showAuthRequired = true
+                                onResultReady(file.absolutePath, null, prediction)
                             }
-                        } else {
-                            // User not signed in - just save locally
-                            showAuthRequired = true
-                            onResultReady(file.absolutePath, null)
                         }
                     }
 
                     override fun onError(exc: ImageCaptureException) {
                         focusState = FocusState.FOCUSED
-                        // TODO: Show error to user
+                        Log.e("CameraScreen", "Capture failed: ${exc.message}", exc)
                     }
                 }
             )

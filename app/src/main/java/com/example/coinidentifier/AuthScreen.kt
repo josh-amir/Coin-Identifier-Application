@@ -30,6 +30,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.coinidentifier.data.AuthManager
 
 // Ktor imports
 import io.ktor.client.*
@@ -149,7 +150,7 @@ object SupabaseAuthService {
 }
 @OptIn(ExperimentalAnimationApi::class)
 @Composable
-fun AuthScreen(onLoginSuccess: () -> Unit, onSkip: () -> Unit) {
+fun AuthScreen(onLoginSuccess: () -> Unit, onSkip: () -> Unit, authManager: AuthManager) {
     var authMode by remember { mutableStateOf("menu") } // menu, login, signup
 
     // Background Gradient (Subtle vertical fade)
@@ -191,12 +192,14 @@ fun AuthScreen(onLoginSuccess: () -> Unit, onSkip: () -> Unit) {
                 "login" -> LoginForm(
                     onBack = { authMode = "menu" },
                     onGoToSignUp = { authMode = "signup" },
-                    onSubmit = onLoginSuccess
+                    onSubmit = onLoginSuccess,
+                    authManager = authManager
                 )
                 "signup" -> SignUpForm(
                     onBack = { authMode = "menu" },
                     onGoToLogin = { authMode = "login" },
-                    onSubmit = onLoginSuccess
+                    onSubmit = onLoginSuccess,
+                    authManager = authManager
                 )
             }
         }
@@ -278,7 +281,7 @@ fun AuthMenu(onLoginClick: () -> Unit, onSignUpClick: () -> Unit, onSkipClick: (
 
 // --- 2. LOGIN FORM ---
 @Composable
-fun LoginForm(onBack: () -> Unit, onGoToSignUp: () -> Unit, onSubmit: () -> Unit) {
+fun LoginForm(onBack: () -> Unit, onGoToSignUp: () -> Unit, onSubmit: () -> Unit, authManager: AuthManager) {
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
@@ -325,6 +328,14 @@ fun LoginForm(onBack: () -> Unit, onGoToSignUp: () -> Unit, onSubmit: () -> Unit
                     val res = SupabaseAuthService.signIn(email.trim(), password)
                     loading = false
                     if (res.isSuccess) {
+                        // FIX: Save user data
+                        val userData = res.getOrNull()
+                        val userId = userData?.user?.id ?: "user_${System.currentTimeMillis()}"
+
+                        // Save to AuthManager
+                        authManager.saveUserData(userId, email)
+
+                        // Now navigate
                         onSubmit()
                     } else {
                         errorMsg = res.exceptionOrNull()?.message ?: "Sign in failed"
@@ -361,7 +372,7 @@ fun LoginForm(onBack: () -> Unit, onGoToSignUp: () -> Unit, onSubmit: () -> Unit
 
 // --- 3. SIGN UP FORM ---
 @Composable
-fun SignUpForm(onBack: () -> Unit, onGoToLogin: () -> Unit, onSubmit: () -> Unit) {
+fun SignUpForm(onBack: () -> Unit, onGoToLogin: () -> Unit, onSubmit: () -> Unit, authManager: AuthManager ) {
     var fullName by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
@@ -417,6 +428,14 @@ fun SignUpForm(onBack: () -> Unit, onGoToLogin: () -> Unit, onSubmit: () -> Unit
                     val res = SupabaseAuthService.signUp(email.trim(), password)
                     loading = false
                     if (res.isSuccess) {
+                        // FIX: Save user data
+                        val userData = res.getOrNull()
+                        val userId = userData?.user?.id ?: "user_${System.currentTimeMillis()}"
+
+                        // Save to AuthManager
+                        authManager.saveUserData(userId, email)
+
+                        // Now navigate
                         onSubmit()
                     } else {
                         errorMsg = res.exceptionOrNull()?.message  // FIX: Use errorMsg

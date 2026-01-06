@@ -38,6 +38,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.example.coinidentifier.ui.theme.CoinIdentifierTheme
+import com.example.coinidentifier.data.AuthManager
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -70,10 +71,13 @@ class MainActivity : ComponentActivity() {
 fun MainAppScreen(
     darkTheme: Boolean,
     onDarkThemeChange: (Boolean) -> Unit
+
 ) {
     var currentScreen by remember { mutableStateOf("Splash") }
     var selectedCoin by remember { mutableStateOf<CoinEntry?>(null) }
     val context = LocalContext.current
+
+    val authManager = remember { AuthManager(context) }
 
     val showBottomBar =
         currentScreen !in listOf("Splash", "Auth", "Login", "SignUp") && selectedCoin == null
@@ -203,7 +207,8 @@ fun MainAppScreen(
                         Toast.makeText(context, "Welcome back!", Toast.LENGTH_SHORT).show()
                         currentScreen = "Home"
                     },
-                    onSkip = { currentScreen = "Home" }
+                    onSkip = { currentScreen = "Home" },
+                    authManager = authManager
                 )
 
                 "Home" -> HomeScreenContent(onStartScan = { currentScreen = "Scan" })

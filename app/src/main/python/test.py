@@ -1,4 +1,5 @@
 import requests
+from PIL import Image
 
 base_url = "http://localhost:8000"
 
@@ -17,8 +18,8 @@ print(f"Response: {response.json()}\n")
 # Test predict endpoint
 print("Testing /predict endpoint...")
 # Create a test image first
-from PIL import Image
-img = Image.new('RGB', (224, 224), color='red')
+
+img = Image.new('RGB', (448, 448), color='red')
 img.save('test_coin.jpg')
 
 with open('test_coin.jpg', 'rb') as f:

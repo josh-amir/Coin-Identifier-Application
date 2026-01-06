@@ -1,7 +1,6 @@
-package com.example.coinidentifier
+package com.example.coinidentifier.FrontEndUIUX.Screens.home
 
 import android.widget.Toast
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -9,8 +8,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.slideInVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -27,29 +25,33 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AccountBalance
-import androidx.compose.material.icons.filled.Adjust
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.HelpOutline
+import androidx.compose.material.icons.automirrored.filled.MenuBook
+import androidx.compose.material.icons.automirrored.filled.TrendingUp
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.CenterFocusWeak
-import androidx.compose.material.icons.filled.Circle
 import androidx.compose.material.icons.filled.MonetizationOn
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Toll
-import androidx.compose.material.icons.filled.VerifiedUser
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -65,10 +67,17 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.coinidentifier.data.CoinArticle
+import com.example.coinidentifier.data.ContentDataManager
+import com.example.coinidentifier.data.TriviaArticle
+import com.example.coinidentifier.data.GuideArticle
+import androidx.compose.material.icons.filled.ArrowForward
+import androidx.compose.material3.IconButton
 
-// --- STYLES (kept as-is for compatibility with other files) ---
+// --- STYLES ---
 val TitleStyle = TextStyle(
     fontSize = 24.sp,
     fontWeight = FontWeight.Bold,
@@ -82,18 +91,33 @@ val SubtitleStyle = TextStyle(
 )
 
 @Composable
-fun HomeScreenContent(onStartScan: () -> Unit) {
+fun HomeScreenContent(
+    onStartScan: () -> Unit,
+    onOpenProfile: () -> Unit = {},
+    onOpenNotifications: () -> Unit = {},
+    onOpenSearch: (String) -> Unit = {},
+    onShareApp: () -> Unit = {},
+    currentCurrency: String = "PHP",
+    onNavigateToAudioInfo: () -> Unit = {},
+    onNavigateToHowToUse: () -> Unit = {},
+    onNavigateToGuides: () -> Unit = {},
+    onNavigateToHistory: () -> Unit = {},
+    onNavigateToTrivia: () -> Unit = {}, // ADD THIS
+    onCoinClick: (CoinArticle) -> Unit,
+    onGuideClick: (GuideArticle) -> Unit,
+    onTriviaClick: (TriviaArticle) -> Unit
+) {
     val cs = MaterialTheme.colorScheme
     val context = LocalContext.current
 
-    var isVisible by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { isVisible = true }
+    var searchQuery by remember { mutableStateOf("") }
 
-    // Theme-aware spotlight background
-    val bgBrush = Brush.radialGradient(
-        colors = listOf(cs.surface, cs.background),
-        radius = 1500f
-    )
+    val bgBrush = remember(cs.surface, cs.background) {
+        Brush.radialGradient(
+            colors = listOf(cs.surface, cs.background),
+            radius = 1500f
+        )
+    }
 
     Column(
         modifier = Modifier
@@ -102,37 +126,78 @@ fun HomeScreenContent(onStartScan: () -> Unit) {
             .background(bgBrush)
             .padding(16.dp)
     ) {
-        AnimatedVisibility(
-            visible = isVisible,
-            enter = slideInVertically(initialOffsetY = { 50 }) + fadeIn(animationSpec = tween(800))
-        ) {
-            Column {
-                HomeHeader()
-                Spacer(modifier = Modifier.height(24.dp))
-                StatsSection()
-                Spacer(modifier = Modifier.height(24.dp))
-                HeroSection(onStartScan)
-                Spacer(modifier = Modifier.height(24.dp))
-                ActionButtons()
-                Spacer(modifier = Modifier.height(32.dp))
-                HistorySection()
-                Spacer(modifier = Modifier.height(80.dp))
-            }
+        Column {
+            HomeHeader(
+                onProfileClick = onOpenProfile,
+                onNotificationClick = onOpenNotifications,
+                onShareClick = onShareApp
+            )
+            Spacer(modifier = Modifier.height(20.dp))
+
+            SearchBar(
+                query = searchQuery,
+                onQueryChange = { searchQuery = it },
+                onSearch = {
+                    if (searchQuery.isNotBlank()) {
+                        onOpenSearch(searchQuery)
+                    }
+                }
+            )
+
+            Spacer(modifier = Modifier.height(24.dp))
+            HeroSection(onStartScan)
+
+            Spacer(modifier = Modifier.height(24.dp))
+            StatsSection(currentCurrency = currentCurrency)
+
+            Spacer(modifier = Modifier.height(32.dp))
+            PesoCoinGuidesSection(
+                onViewAll = onNavigateToGuides,
+                onGuideClick = onGuideClick
+            )
+
+            Spacer(modifier = Modifier.height(32.dp))
+            PhilippineCoinHistorySection(
+                onViewAll = onNavigateToHistory,
+                onCoinClick = onCoinClick
+            )
+            Spacer(modifier = Modifier.height(32.dp))
+            ExchangeRatesSection()
+
+            Spacer(modifier = Modifier.height(32.dp))
+            DidYouKnowSection(
+                onViewAll = onNavigateToTrivia, // ADD THIS
+                onTriviaClick = onTriviaClick
+            )
+
+            Spacer(modifier = Modifier.height(32.dp))
+            AccessibilityHelpSection(
+                onNavigateToAudioInfo = onNavigateToAudioInfo,
+                onNavigateToHowToUse = onNavigateToHowToUse
+            )
+
+            Spacer(modifier = Modifier.height(16.dp))
         }
     }
 }
 
 @Composable
-private fun HomeHeader() {
+private fun HomeHeader(
+    onProfileClick: () -> Unit,
+    onNotificationClick: () -> Unit,
+    onShareClick: () -> Unit
+) {
     val cs = MaterialTheme.colorScheme
-    val context = LocalContext.current
 
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.clickable { onProfileClick() }
+        ) {
             Box(
                 modifier = Modifier
                     .size(44.dp)
@@ -141,7 +206,6 @@ private fun HomeHeader() {
                     .background(cs.primary),
                 contentAlignment = Alignment.Center
             ) {
-                // Header logo (simple)
                 Box(
                     modifier = Modifier
                         .size(26.dp)
@@ -153,12 +217,14 @@ private fun HomeHeader() {
 
             Column {
                 Text(
-                    text = "Mabuhay,",
-                    style = SubtitleStyle,
-                    color = cs.onBackground.copy(alpha = 0.85f)
+                    text = "Sinsilyo: Peso Coin Identifier",
+                    style = SubtitleStyle.copy(fontSize = 11.sp),
+                    color = cs.onBackground.copy(alpha = 0.85f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = "Coin Hunter",
+                    text = "Mabuhay!",
                     style = TitleStyle.copy(color = cs.onBackground)
                 )
             }
@@ -167,16 +233,12 @@ private fun HomeHeader() {
         Row {
             GlassyIconButton(
                 icon = Icons.Outlined.Notifications,
-                onClick = {
-                    Toast.makeText(context, "No new notifications", Toast.LENGTH_SHORT).show()
-                }
+                onClick = onNotificationClick
             )
             Spacer(modifier = Modifier.width(8.dp))
             GlassyIconButton(
-                icon = Icons.Filled.Search,
-                onClick = {
-                    Toast.makeText(context, "Search feature coming soon!", Toast.LENGTH_SHORT).show()
-                }
+                icon = Icons.Filled.Share,
+                onClick = onShareClick
             )
         }
     }
@@ -198,58 +260,52 @@ private fun GlassyIconButton(icon: ImageVector, onClick: () -> Unit) {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun StatsSection() {
+private fun SearchBar(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    onSearch: () -> Unit
+) {
     val cs = MaterialTheme.colorScheme
-    val context = LocalContext.current
 
-    Row(
+    OutlinedTextField(
+        value = query,
+        onValueChange = onQueryChange,
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(cs.surface.copy(alpha = 0.85f))
-            .border(1.dp, cs.outline.copy(alpha = 0.35f), RoundedCornerShape(16.dp))
-            .clickable {
-                Toast.makeText(context, "View detailed statistics", Toast.LENGTH_SHORT).show()
+            .clip(RoundedCornerShape(16.dp)),
+        placeholder = { Text("Search for coins", color = cs.onSurfaceVariant) },
+        leadingIcon = {
+            Icon(Icons.Filled.Search, contentDescription = "Search", tint = cs.primary)
+        },
+        trailingIcon = {
+            if (query.isNotEmpty()) {
+                IconButton(onClick = onSearch) {
+                    Icon(
+                        Icons.AutoMirrored.Filled.ArrowForward,
+                        contentDescription = "Search",
+                        tint = cs.primary
+                    )
+                }
             }
-            .padding(16.dp),
-        horizontalArrangement = Arrangement.SpaceEvenly
-    ) {
-        StatItem("12", "Scanned")
-        Box(
-            modifier = Modifier
-                .height(40.dp)
-                .width(1.dp)
-                .background(cs.outline.copy(alpha = 0.45f))
+        },
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedBorderColor = cs.primary,
+            unfocusedBorderColor = cs.outline.copy(alpha = 0.35f),
+            focusedContainerColor = cs.surface,
+            unfocusedContainerColor = cs.surface,
+            cursorColor = cs.primary
+        ),
+        shape = RoundedCornerShape(16.dp),
+        singleLine = true,
+        keyboardActions = androidx.compose.foundation.text.KeyboardActions(
+            onSearch = { onSearch() }
+        ),
+        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions.Default.copy(
+            imeAction = androidx.compose.ui.text.input.ImeAction.Search
         )
-        StatItem("₱1,250", "Value")
-        Box(
-            modifier = Modifier
-                .height(40.dp)
-                .width(1.dp)
-                .background(cs.outline.copy(alpha = 0.45f))
-        )
-        StatItem("Lvl 5", "Rank")
-    }
-}
-
-@Composable
-private fun StatItem(value: String, label: String) {
-    val cs = MaterialTheme.colorScheme
-
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(
-            text = value,
-            color = cs.primary,
-            fontWeight = FontWeight.Bold,
-            fontSize = 18.sp
-        )
-        Text(
-            text = label,
-            color = cs.onSurfaceVariant,
-            fontSize = 12.sp
-        )
-    }
+    )
 }
 
 @Composable
@@ -260,19 +316,13 @@ private fun HeroSection(onStartScan: () -> Unit) {
     val floatOffset by infiniteTransition.animateFloat(
         initialValue = 0f,
         targetValue = 15f,
-        animationSpec = infiniteRepeatable(
-            tween(2000, easing = FastOutSlowInEasing),
-            RepeatMode.Reverse
-        ),
+        animationSpec = infiniteRepeatable(tween(2000, easing = FastOutSlowInEasing), RepeatMode.Reverse),
         label = "float"
     )
     val pulseScale by infiniteTransition.animateFloat(
         initialValue = 1f,
         targetValue = 1.05f,
-        animationSpec = infiniteRepeatable(
-            tween(1000, easing = LinearEasing),
-            RepeatMode.Reverse
-        ),
+        animationSpec = infiniteRepeatable(tween(1000, easing = LinearEasing), RepeatMode.Reverse),
         label = "pulse"
     )
 
@@ -300,14 +350,11 @@ private fun HeroSection(onStartScan: () -> Unit) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
                         text = "Identify your coin",
-                        style = TitleStyle.copy(
-                            color = cs.onSurface,
-                            fontSize = 28.sp
-                        )
+                        style = TitleStyle.copy(color = cs.onSurface, fontSize = 28.sp)
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = "Tap button to start AI scan",
+                        text = "Tap here to recognize a coin",
                         style = SubtitleStyle,
                         color = cs.onSurfaceVariant
                     )
@@ -324,14 +371,10 @@ private fun HeroSection(onStartScan: () -> Unit) {
                         .shadow(15.dp, RoundedCornerShape(50), spotColor = cs.primary)
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            Icons.Filled.CenterFocusWeak,
-                            contentDescription = null,
-                            tint = cs.onPrimary
-                        )
+                        Icon(Icons.Filled.CenterFocusWeak, contentDescription = null, tint = cs.onPrimary)
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "Identify",
+                            text = "Scan Coin",
                             color = cs.onPrimary,
                             fontWeight = FontWeight.Bold,
                             fontSize = 16.sp
@@ -341,7 +384,6 @@ private fun HeroSection(onStartScan: () -> Unit) {
             }
         }
 
-        // Floating coin badge
         Box(
             modifier = Modifier
                 .align(Alignment.TopCenter)
@@ -357,70 +399,80 @@ private fun HeroSection(onStartScan: () -> Unit) {
                 text = "₱",
                 fontSize = 80.sp,
                 fontWeight = FontWeight.ExtraBold,
-                color = Color(0xFF705000) // Bronze color (stays readable on gold)
+                color = Color(0xFF705000)
             )
         }
     }
 }
 
 @Composable
-private fun ActionButtons() {
-    Row(modifier = Modifier.fillMaxWidth()) {
-        DashboardButton("Bangko Sentral", Icons.Filled.AccountBalance, Modifier.weight(1f))
-        Spacer(modifier = Modifier.width(16.dp))
-        DashboardButton("Authenticate", Icons.Filled.VerifiedUser, Modifier.weight(1f))
-    }
-}
-
-@Composable
-private fun DashboardButton(text: String, icon: ImageVector, modifier: Modifier = Modifier) {
+private fun StatsSection(currentCurrency: String) {
     val cs = MaterialTheme.colorScheme
     val context = LocalContext.current
 
-    Button(
-        onClick = {
-            when (text) {
-                "Bangko Sentral" -> {
-                    Toast.makeText(
-                        context,
-                        "Opening BSP official coin information...",
-                        Toast.LENGTH_SHORT
-                    ).show()
-                }
-                "Authenticate" -> {
-                    Toast.makeText(
-                        context,
-                        "Learn how to verify authentic coins...",
-                        Toast.LENGTH_SHORT
-                    ).show()
-                }
-                else -> {
-                    Toast.makeText(context, "$text feature coming soon!", Toast.LENGTH_SHORT).show()
-                }
-            }
-        },
-        colors = ButtonDefaults.buttonColors(containerColor = cs.surface),
-        shape = RoundedCornerShape(20.dp),
-        modifier = modifier.height(80.dp),
-        border = androidx.compose.foundation.BorderStroke(1.dp, cs.outline.copy(alpha = 0.35f))
+    val currencySymbol = remember(currentCurrency) {
+        when (currentCurrency) {
+            "USD" -> "$"
+            "EUR" -> "€"
+            "JPY" -> "¥"
+            else -> "₱"
+        }
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(cs.surface.copy(alpha = 0.85f))
+            .border(1.dp, cs.outline.copy(alpha = 0.35f), RoundedCornerShape(16.dp))
+            .clickable { Toast.makeText(context, "View detailed statistics", Toast.LENGTH_SHORT).show() }
+            .padding(16.dp),
+        horizontalArrangement = Arrangement.SpaceEvenly
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Icon(icon, contentDescription = null, tint = cs.primary, modifier = Modifier.size(28.dp))
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = text,
-                color = cs.onSurface,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 13.sp
-            )
-        }
+        StatItem("12", "Scanned")
+        Box(
+            modifier = Modifier
+                .height(40.dp)
+                .width(1.dp)
+                .background(cs.outline.copy(alpha = 0.45f))
+        )
+        StatItem("${currencySymbol}1,250", "Total Value")
+        Box(
+            modifier = Modifier
+                .height(40.dp)
+                .width(1.dp)
+                .background(cs.outline.copy(alpha = 0.45f))
+        )
+        StatItem(currentCurrency, "Currency")
     }
 }
 
 @Composable
-private fun HistorySection() {
+private fun StatItem(value: String, label: String) {
     val cs = MaterialTheme.colorScheme
-    val context = LocalContext.current
+
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            text = value,
+            color = cs.primary,
+            fontWeight = FontWeight.Bold,
+            fontSize = 18.sp
+        )
+        Text(
+            text = label,
+            color = cs.onSurfaceVariant,
+            fontSize = 12.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+@Composable
+private fun PesoCoinGuidesSection(onViewAll: () -> Unit, onGuideClick: (GuideArticle) -> Unit) {
+    val cs = MaterialTheme.colorScheme
+
+    val previewGuides = remember { ContentDataManager.guideArticles.take(3) }
 
     Column {
         Row(
@@ -429,67 +481,439 @@ private fun HistorySection() {
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "Recent Finds",
+                text = "Peso Coin Guides",
                 style = TitleStyle.copy(color = cs.onBackground, fontSize = 20.sp)
             )
             Text(
-                text = "View All ->",
+                text = "View All",
                 color = cs.primary,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Bold,
-                modifier = Modifier.clickable {
-                    Toast.makeText(context, "Opening scan history...", Toast.LENGTH_SHORT).show()
-                }
+                modifier = Modifier.clickable { onViewAll() }
             )
         }
 
-        Spacer(modifier = Modifier.height(20.dp))
+        Spacer(modifier = Modifier.height(16.dp))
 
         LazyRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            item { HistoryCard("20 Piso", Icons.Filled.MonetizationOn, cs.primary) }
-            item { HistoryCard("10 Piso", Icons.Filled.Circle, cs.onSurfaceVariant) }
-            item { HistoryCard("5 Piso", Icons.Filled.Adjust, cs.onSurfaceVariant) }
-            item { HistoryCard("1 Piso", Icons.Filled.Toll, cs.onSurfaceVariant) }
+            items(previewGuides) { article ->
+                ArticleCard(article = article, onClick = { onGuideClick(article) })
+            }
         }
     }
 }
 
 @Composable
-private fun HistoryCard(name: String, icon: ImageVector, iconColor: Color) {
+private fun ArticleCard(article: GuideArticle, onClick: () -> Unit) {
     val cs = MaterialTheme.colorScheme
-    val context = LocalContext.current
 
     Card(
         modifier = Modifier
-            .width(130.dp)
+            .width(200.dp)
             .height(150.dp)
-            .clickable {
-                Toast.makeText(context, "Opening $name details...", Toast.LENGTH_SHORT).show()
-            },
+            .clickable { onClick() },
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = cs.surface),
+        border = BorderStroke(1.dp, cs.outline.copy(alpha = 0.30f))
+    ) {
+        Box(modifier = Modifier.fillMaxSize()) {
+                // REPLACE THIS SECTION - ADD IMAGE LOADING
+                if (article.imageUrl != null) {
+                    androidx.compose.foundation.Image(
+                        painter = androidx.compose.ui.res.painterResource(id = article.imageUrl),
+                        contentDescription = article.title,
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = androidx.compose.ui.layout.ContentScale.Crop
+                    )
+                } else {
+                    // Fallback placeholder
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(cs.surfaceVariant.copy(alpha = 0.5f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.MenuBook,
+                            contentDescription = null,
+                            tint = cs.primary,
+                            modifier = Modifier.size(48.dp)
+                        )
+                    }
+                }
+
+                Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(Color.Transparent, cs.surface.copy(alpha = 0.9f))
+                        )
+                    )
+            )
+
+            Text(
+                text = article.title,
+                color = cs.onSurface,
+                fontWeight = FontWeight.Bold,
+                fontSize = 13.sp,
+                lineHeight = 16.sp,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(12.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun PhilippineCoinHistorySection(onViewAll: () -> Unit, onCoinClick: (CoinArticle) -> Unit) {
+    val cs = MaterialTheme.colorScheme
+
+    val previewCoins = remember { ContentDataManager.coinArticles.take(2) }
+
+    Column {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Philippine Coin History",
+                style = TitleStyle.copy(color = cs.onBackground, fontSize = 20.sp)
+            )
+            Text(
+                text = "View All",
+                color = cs.primary,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.clickable { onViewAll() }
+            )
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            items(previewCoins) { coin ->
+                CoinHistoryCard(coin = coin, onClick = { onCoinClick(coin) })
+            }
+        }
+    }
+}
+
+@Composable
+private fun CoinHistoryCard(coin: CoinArticle, onClick: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+
+    Card(
+        modifier = Modifier
+            .width(160.dp)
+            .height(200.dp)
+            .clickable { onClick() },
         shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(containerColor = cs.surface),
-        border = androidx.compose.foundation.BorderStroke(1.dp, cs.outline.copy(alpha = 0.30f))
+        border = BorderStroke(1.dp, cs.outline.copy(alpha = 0.30f))
     ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(12.dp),
+                .padding(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
+            verticalArrangement = Arrangement.SpaceBetween
         ) {
-            Box(
-                modifier = Modifier
-                    .size(50.dp)
-                    .clip(CircleShape)
-                    .background(cs.surfaceVariant.copy(alpha = 0.55f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(icon, contentDescription = null, tint = iconColor, modifier = Modifier.size(32.dp))
+            // REPLACE THIS SECTION - ADD IMAGE LOADING
+            if (coin.imageUrl != null) {
+                androidx.compose.foundation.Image(
+                    painter = androidx.compose.ui.res.painterResource(id = coin.imageUrl),
+                    contentDescription = coin.name,
+                    modifier = Modifier
+                        .size(90.dp)
+                        .clip(CircleShape),
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop
+                )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .size(90.dp)
+                        .clip(CircleShape)
+                        .background(cs.surfaceVariant.copy(alpha = 0.5f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        Icons.Filled.MonetizationOn,
+                        contentDescription = null,
+                        tint = cs.primary,
+                        modifier = Modifier.size(50.dp)
+                    )
+                }
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
-            Text(name, fontWeight = FontWeight.Bold, color = cs.onSurface)
-            Text("Just now", fontSize = 10.sp, color = cs.onSurfaceVariant)
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(coin.name, fontWeight = FontWeight.Bold, color = cs.onSurface, fontSize = 16.sp)
+                Text(coin.figure, fontSize = 11.sp, color = cs.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(coin.year, fontSize = 10.sp, color = cs.primary, fontWeight = FontWeight.SemiBold)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ExchangeRatesSection() {
+    val cs = MaterialTheme.colorScheme
+
+    Column {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.AutoMirrored.Filled.TrendingUp, contentDescription = null, tint = cs.primary, modifier = Modifier.size(20.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Peso Exchange Rates",
+                        style = TitleStyle.copy(color = cs.onBackground, fontSize = 20.sp)
+                    )
+                }
+                Text(
+                    text = "Helpful for tourists and travelers",
+                    style = SubtitleStyle.copy(fontSize = 12.sp),
+                    color = cs.onSurfaceVariant
+                )
+            }
+            Text(
+                text = "Live",
+                color = cs.primary,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(cs.primary.copy(alpha = 0.15f))
+                    .padding(horizontal = 8.dp, vertical = 4.dp)
+            )
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = cs.surface),
+            border = BorderStroke(1.dp, cs.outline.copy(alpha = 0.30f))
+        ) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                ExchangeRateItem("USD", "$1.00", "₱57.50")
+                Spacer(modifier = Modifier.height(12.dp))
+                ExchangeRateItem("EUR", "€1.00", "₱62.30")
+                Spacer(modifier = Modifier.height(12.dp))
+                ExchangeRateItem("JPY", "¥100", "₱38.40")
+            }
+        }
+    }
+}
+
+@Composable
+private fun ExchangeRateItem(currency: String, amount: String, phpValue: String) {
+    val cs = MaterialTheme.colorScheme
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier
+                    .size(32.dp)
+                    .clip(CircleShape)
+                    .background(cs.surfaceVariant),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(text = currency, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = cs.onSurfaceVariant)
+            }
+            Spacer(modifier = Modifier.width(12.dp))
+            Text(text = amount, color = cs.onSurface, fontWeight = FontWeight.Medium)
+        }
+        Text(text = phpValue, color = cs.primary, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+    }
+}
+@Composable
+private fun DidYouKnowSection(
+    onTriviaClick: (TriviaArticle) -> Unit,
+    onViewAll: () -> Unit // ADD THIS PARAMETER
+) {
+    val cs = MaterialTheme.colorScheme
+
+    Column {
+        // ADD THIS ROW WITH VIEW ALL BUTTON
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Did You Know?",
+                style = TitleStyle.copy(color = cs.onBackground, fontSize = 20.sp)
+            )
+            Text(
+                text = "View All",
+                color = cs.primary,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.clickable { onViewAll() }
+            )
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            items(ContentDataManager.didYouKnowArticles) { item ->
+                DidYouKnowCard(
+                    article = item,
+                    onClick = { onTriviaClick(item) }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DidYouKnowCard(article: TriviaArticle, onClick: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+
+    Card(
+        modifier = Modifier
+            .width(240.dp)
+            .height(120.dp)
+            .clickable { onClick() },
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = cs.surface),
+        border = BorderStroke(1.dp, cs.outline.copy(alpha = 0.30f))
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            // REPLACE THIS SECTION - ADD IMAGE LOADING
+            if (article.imageUrl != null) {
+                androidx.compose.foundation.Image(
+                    painter = androidx.compose.ui.res.painterResource(id = article.imageUrl),
+                    contentDescription = article.title,
+                    modifier = Modifier
+                        .size(60.dp)
+                        .clip(CircleShape),
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop
+                )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .size(60.dp)
+                        .clip(CircleShape)
+                        .background(cs.primary.copy(alpha = 0.15f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        Icons.AutoMirrored.Filled.MenuBook,
+                        contentDescription = null,
+                        tint = cs.primary,
+                        modifier = Modifier.size(32.dp)
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.width(16.dp))
+
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = article.title,
+                    color = cs.onSurface,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 14.sp,
+                    lineHeight = 18.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = article.description,
+                    color = cs.onSurfaceVariant,
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AccessibilityHelpSection(
+    onNavigateToAudioInfo: () -> Unit,
+    onNavigateToHowToUse: () -> Unit
+) {
+    val cs = MaterialTheme.colorScheme
+
+    Column {
+        Text(
+            text = "Accessibility & Help",
+            style = TitleStyle.copy(color = cs.onBackground, fontSize = 20.sp)
+        )
+        Spacer(Modifier.height(16.dp))
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(16.dp)) {
+            AccessibilityCard(
+                icon = Icons.AutoMirrored.Filled.VolumeUp,
+                title = "Audio Assistance",
+                description = "Hear the coin value spoken aloud",
+                modifier = Modifier.weight(1f),
+                onClick = { onNavigateToAudioInfo() }
+            )
+
+            AccessibilityCard(
+                icon = Icons.AutoMirrored.Filled.HelpOutline,
+                title = "How to Use Sinsilyo",
+                description = "Step-by-step guide for beginners",
+                modifier = Modifier.weight(1f),
+                onClick = { onNavigateToHowToUse() }
+            )
+        }
+    }
+}
+
+@Composable
+private fun AccessibilityCard(
+    icon: ImageVector,
+    title: String,
+    description: String,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    val cs = MaterialTheme.colorScheme
+    Card(
+
+        modifier = modifier
+            .height(140.dp)
+            .clickable { onClick() },
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = cs.surface),
+        border = BorderStroke(1.dp, cs.outline.copy(alpha = 0.30f))
+    ) {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Icon(icon, contentDescription = null, tint = cs.primary, modifier = Modifier.size(32.dp))
+            Column {
+                Text(title, color = cs.onSurface, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Spacer(Modifier.height(4.dp))
+                Text(description, color = cs.onSurfaceVariant, fontSize = 12.sp, lineHeight = 16.sp)
+            }
         }
     }
 }

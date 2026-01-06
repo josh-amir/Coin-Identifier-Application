@@ -1,8 +1,8 @@
-package com.example.coinidentifier
+package com.example.coinidentifier.FrontEndUIUX.Screens.auth
 
 import androidx.compose.animation.*
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -23,13 +23,24 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.coinidentifier.BuildConfig
+import com.example.coinidentifier.CoinDarkOlive
+import com.example.coinidentifier.CoinGold
+import com.example.coinidentifier.CoinTextDark
+import com.example.coinidentifier.FrontEndUIUX.Screens.home.SubtitleStyle
+import com.example.coinidentifier.FrontEndUIUX.Screens.home.TitleStyle
+import com.example.coinidentifier.ui.theme.Theme.CoinDarkOlive
+import com.example.coinidentifier.ui.theme.Theme.CoinGold
+import com.example.coinidentifier.ui.theme.Theme.CoinTextDark
+import com.example.coinidentifier.HomeScreen.SubtitleStyle
+import com.example.coinidentifier.HomeScreen.TitleStyle
 import com.example.coinidentifier.data.AuthManager
 
 // Ktor imports
@@ -148,6 +159,7 @@ object SupabaseAuthService {
         }
     }
 }
+
 @OptIn(ExperimentalAnimationApi::class)
 @Composable
 fun AuthScreen(onLoginSuccess: () -> Unit, onSkip: () -> Unit, authManager: AuthManager) {
@@ -261,7 +273,7 @@ fun AuthMenu(onLoginClick: () -> Unit, onSignUpClick: () -> Unit, onSkipClick: (
         OutlinedButton(
             onClick = onSignUpClick,
             colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
-            border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.5f)),
+            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.5f)),
             shape = RoundedCornerShape(16.dp),
             modifier = Modifier.fillMaxWidth().height(60.dp)
         ) {
@@ -281,7 +293,12 @@ fun AuthMenu(onLoginClick: () -> Unit, onSignUpClick: () -> Unit, onSkipClick: (
 
 // --- 2. LOGIN FORM ---
 @Composable
-fun LoginForm(onBack: () -> Unit, onGoToSignUp: () -> Unit, onSubmit: () -> Unit, authManager: AuthManager) {
+fun LoginForm(
+    onBack: () -> Unit,
+    onGoToSignUp: () -> Unit,
+    onSubmit: () -> Unit,
+    authManager: AuthManager
+) {
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
@@ -303,8 +320,13 @@ fun LoginForm(onBack: () -> Unit, onGoToSignUp: () -> Unit, onSubmit: () -> Unit
         DarkTextField(value = email, onValueChange = { email = it }, label = "Email", icon = Icons.Default.Email)
         Spacer(modifier = Modifier.height(16.dp))
         DarkTextField(
-            value = password, onValueChange = { password = it }, label = "Password", icon = Icons.Default.Lock,
-            isPassword = true, passwordVisible = passwordVisible, onPasswordToggle = { passwordVisible = !passwordVisible }
+            value = password,
+            onValueChange = { password = it },
+            label = "Password",
+            icon = Icons.Default.Lock,
+            isPassword = true,
+            passwordVisible = passwordVisible,
+            onPasswordToggle = { passwordVisible = !passwordVisible }
         )
 
         // Forgot Password Link
@@ -323,12 +345,11 @@ fun LoginForm(onBack: () -> Unit, onGoToSignUp: () -> Unit, onSubmit: () -> Unit
         Button(
             onClick = {
                 loading = true
-                errorMsg = null  // FIX: Add space or semicolon
+                errorMsg = null
                 coroutineScope.launch {
                     val res = SupabaseAuthService.signIn(email.trim(), password)
                     loading = false
                     if (res.isSuccess) {
-                        // FIX: Save user data
                         val userData = res.getOrNull()
                         val userId = userData?.user?.id ?: "user_${System.currentTimeMillis()}"
 
@@ -343,16 +364,28 @@ fun LoginForm(onBack: () -> Unit, onGoToSignUp: () -> Unit, onSubmit: () -> Unit
                 }
             },
             enabled = !loading,
-            colors = ButtonDefaults.buttonColors(containerColor = CoinGold),  // ADD
-            shape = RoundedCornerShape(16.dp),  // ADD
-            modifier = Modifier.fillMaxWidth().height(60.dp)  // ADD
+            colors = ButtonDefaults.buttonColors(containerColor = CoinGold),
+            shape = RoundedCornerShape(16.dp),
+            modifier = Modifier.fillMaxWidth().height(56.dp)
         ) {
-            if (loading) CircularProgressIndicator(modifier = Modifier.size(20.dp), color = Color.Black)
-            else Text("Sign In", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = CoinTextDark)
-        }
-        if (errorMsg != null) {
-            Text(errorMsg!!, color = Color.Red, modifier = Modifier.padding(top = 8.dp))
+            if (loading) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(20.dp),
+                    color = Color.Black,
+                    strokeWidth = 2.dp
+                )
+            } else {
+                Text("Sign In", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = CoinTextDark)
             }
+        }
+
+        if (errorMsg != null) {
+            Text(
+                errorMsg!!,
+                color = Color.Red,
+                fontSize = 12.sp,
+                modifier = Modifier.padding(top = 8.dp)
+            )
         }
 
         Spacer(modifier = Modifier.height(24.dp))
@@ -365,14 +398,25 @@ fun LoginForm(onBack: () -> Unit, onGoToSignUp: () -> Unit, onSubmit: () -> Unit
         // Footer Switch
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
             Text("Don't have an account? ", color = Color.Gray, fontSize = 14.sp)
-            Text("Sign Up", color = CoinGold, fontWeight = FontWeight.Bold, fontSize = 14.sp, modifier = Modifier.clickable { onGoToSignUp() })
+            Text(
+                "Sign Up",
+                color = CoinGold,
+                fontWeight = FontWeight.Bold,
+                fontSize = 14.sp,
+                modifier = Modifier.clickable { onGoToSignUp() }
+            )
         }
     }
-
+}
 
 // --- 3. SIGN UP FORM ---
 @Composable
-fun SignUpForm(onBack: () -> Unit, onGoToLogin: () -> Unit, onSubmit: () -> Unit, authManager: AuthManager ) {
+fun SignUpForm(
+    onBack: () -> Unit,
+    onGoToLogin: () -> Unit,
+    onSubmit: () -> Unit,
+    authManager: AuthManager
+) {
     var fullName by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
@@ -398,8 +442,13 @@ fun SignUpForm(onBack: () -> Unit, onGoToLogin: () -> Unit, onSubmit: () -> Unit
         DarkTextField(value = email, onValueChange = { email = it }, label = "Email", icon = Icons.Default.Email)
         Spacer(modifier = Modifier.height(16.dp))
         DarkTextField(
-            value = password, onValueChange = { password = it }, label = "Password", icon = Icons.Default.Lock,
-            isPassword = true, passwordVisible = passwordVisible, onPasswordToggle = { passwordVisible = !passwordVisible }
+            value = password,
+            onValueChange = { password = it },
+            label = "Password",
+            icon = Icons.Default.Lock,
+            isPassword = true,
+            passwordVisible = passwordVisible,
+            onPasswordToggle = { passwordVisible = !passwordVisible }
         )
 
         Spacer(modifier = Modifier.height(16.dp))
@@ -423,12 +472,17 @@ fun SignUpForm(onBack: () -> Unit, onGoToLogin: () -> Unit, onSubmit: () -> Unit
 
         Button(
             onClick = {
+                if (!agreed) {
+                    errorMsg = "Please agree to the Terms & Privacy Policy"
+                    return@Button
+                }
+
                 loading = true
+                errorMsg = null
                 coroutineScope.launch {
                     val res = SupabaseAuthService.signUp(email.trim(), password)
                     loading = false
                     if (res.isSuccess) {
-                        // FIX: Save user data
                         val userData = res.getOrNull()
                         val userId = userData?.user?.id ?: "user_${System.currentTimeMillis()}"
 
@@ -438,32 +492,49 @@ fun SignUpForm(onBack: () -> Unit, onGoToLogin: () -> Unit, onSubmit: () -> Unit
                         // Now navigate
                         onSubmit()
                     } else {
-                        errorMsg = res.exceptionOrNull()?.message  // FIX: Use errorMsg
+                        errorMsg = res.exceptionOrNull()?.message ?: "Sign up failed"
                     }
                 }
             },
-            enabled = !loading,
+            enabled = !loading && agreed,
             colors = ButtonDefaults.buttonColors(containerColor = CoinGold),
             shape = RoundedCornerShape(16.dp),
-            modifier = Modifier.fillMaxWidth().height(60.dp)
+            modifier = Modifier.fillMaxWidth().height(56.dp)
         ) {
-            if (loading) CircularProgressIndicator(modifier = Modifier.size(20.dp), color = Color.Black)
-            else Text("Sign Up", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = CoinTextDark)
+            if (loading) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(20.dp),
+                    color = Color.Black,
+                    strokeWidth = 2.dp
+                )
+            } else {
+                Text("Sign Up", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = CoinTextDark)
+            }
         }
 
         if (errorMsg != null) {
-            Text(errorMsg!!, color = Color.Red, modifier = Modifier.padding(top = 8.dp))
+            Text(
+                errorMsg!!,
+                color = Color.Red,
+                fontSize = 12.sp,
+                modifier = Modifier.padding(top = 8.dp)
+            )
         }
-    }
 
         Spacer(modifier = Modifier.height(24.dp))
 
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
             Text("Already have an account? ", color = Color.Gray, fontSize = 14.sp)
-            Text("Log In", color = CoinGold, fontWeight = FontWeight.Bold, fontSize = 14.sp, modifier = Modifier.clickable { onGoToLogin() })
+            Text(
+                "Log In",
+                color = CoinGold,
+                fontWeight = FontWeight.Bold,
+                fontSize = 14.sp,
+                modifier = Modifier.clickable { onGoToLogin() }
+            )
         }
     }
-
+}
 
 // --- HELPER COMPONENTS ---
 
@@ -503,7 +574,7 @@ fun DarkTextField(
     value: String,
     onValueChange: (String) -> Unit,
     label: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    icon: ImageVector,
     isPassword: Boolean = false,
     passwordVisible: Boolean = false,
     onPasswordToggle: (() -> Unit)? = null
@@ -514,7 +585,15 @@ fun DarkTextField(
         label = { Text(label, color = Color.Gray) },
         leadingIcon = { Icon(icon, null, tint = CoinGold) },
         trailingIcon = if (isPassword && onPasswordToggle != null) {
-            { IconButton(onClick = onPasswordToggle) { Icon(if (passwordVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff, null, tint = Color.Gray) } }
+            {
+                IconButton(onClick = onPasswordToggle) {
+                    Icon(
+                        if (passwordVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff,
+                        null,
+                        tint = Color.Gray
+                    )
+                }
+            }
         } else null,
         visualTransformation = if (isPassword && !passwordVisible) PasswordVisualTransformation() else VisualTransformation.None,
         keyboardOptions = if (isPassword) KeyboardOptions(keyboardType = KeyboardType.Password) else KeyboardOptions.Default,

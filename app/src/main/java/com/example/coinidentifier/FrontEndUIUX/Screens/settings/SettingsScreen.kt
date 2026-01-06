@@ -3,7 +3,10 @@ package com.example.coinidentifier.FrontEndUIUX.Screens.settings
 import android.app.Activity
 import android.content.Intent
 import android.widget.Toast
+import androidx.compose.animation.*
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -12,35 +15,17 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForwardIos
-import androidx.compose.material.icons.filled.Group
-import androidx.compose.material.icons.outlined.DarkMode
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.Email
-import androidx.compose.material.icons.outlined.FileDownload
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.Language
-import androidx.compose.material.icons.outlined.Paid
-import androidx.compose.material.icons.outlined.PrivacyTip
-import androidx.compose.material.icons.outlined.VolumeUp
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.RadioButtonDefaults
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.automirrored.outlined.VolumeUp
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -55,14 +40,23 @@ fun SettingsScreen(
     onOpenProfile: () -> Unit,
     darkThemeEnabled: Boolean,
     onDarkThemeEnabledChange: (Boolean) -> Unit,
-    currentCurrency: String = "PHP", // ADD THIS
-    onCurrencyChange: (String) -> Unit = {}, // ADD THIS
-    onContactSupport: () -> Unit = {} // ADDED: New parameter
+    currentCurrency: String = "PHP",
+    onCurrencyChange: (String) -> Unit = {},
+    currentLanguage: String = "en", // ADD THIS: Pass current language
+    onContactSupport: () -> Unit = {}
 ) {
     val context = LocalContext.current
 
     var displayCurrency by remember { mutableStateOf(currentCurrency) }
-    var currentLanguage by remember { mutableStateOf("English") }
+    var displayLanguage by remember {
+        mutableStateOf(
+            when(currentLanguage) {
+                "tl" -> "Filipino (Tagalog)"
+                "ceb" -> "Cebuano"
+                else -> "English"
+            }
+        )
+    }
     var soundEnabled by remember { mutableStateOf(true) }
 
     var showCurrencyDialog by remember { mutableStateOf(false) }
@@ -70,6 +64,21 @@ fun SettingsScreen(
     var showClearHistoryDialog by remember { mutableStateOf(false) }
     var showPrivacyDialog by remember { mutableStateOf(false) }
     var showAboutDialog by remember { mutableStateOf(false) }
+    var showExportDialog by remember { mutableStateOf(false) }
+    var showBackupDialog by remember { mutableStateOf(false) }
+
+    // Update display values when props change
+    LaunchedEffect(currentCurrency) {
+        displayCurrency = currentCurrency
+    }
+
+    LaunchedEffect(currentLanguage) {
+        displayLanguage = when(currentLanguage) {
+            "tl" -> "Filipino (Tagalog)"
+            "ceb" -> "Cebuano"
+            else -> "English"
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -114,12 +123,12 @@ fun SettingsScreen(
         SettingsItem(
             icon = Icons.Outlined.Language,
             title = "Language",
-            value = currentLanguage,
+            value = displayLanguage,
             onClick = { showLanguageDialog = true }
         )
 
         SettingsSwitchItem(
-            icon = Icons.Outlined.VolumeUp,
+            icon = Icons.AutoMirrored.Outlined.VolumeUp,
             title = "Scanner Sound",
             checked = soundEnabled,
             onCheckedChange = {
@@ -144,8 +153,13 @@ fun SettingsScreen(
         SettingsItem(
             icon = Icons.Outlined.FileDownload,
             title = "Export Collection",
-            value = "CSV",
-            onClick = { Toast.makeText(context, "Exporting...", Toast.LENGTH_LONG).show() }
+            value = "CSV/JSON",
+            onClick = { showExportDialog = true }
+        )
+        SettingsItem(
+            icon = Icons.Outlined.Backup,
+            title = "Backup & Restore",
+            onClick = { showBackupDialog = true }
         )
 
         Spacer(modifier = Modifier.height(24.dp))
@@ -210,7 +224,7 @@ fun SettingsScreen(
                     else -> "PHP"
                 }
                 displayCurrency = currencyCode
-                onCurrencyChange(currencyCode) // UPDATE THE PARENT STATE
+                onCurrencyChange(currencyCode)
                 showCurrencyDialog = false
                 Toast.makeText(context, "Currency changed to $currencyCode", Toast.LENGTH_SHORT).show()
             },
@@ -223,7 +237,7 @@ fun SettingsScreen(
             title = "Select Language",
             options = listOf("English", "Filipino (Tagalog)", "Cebuano"),
             onOptionSelected = { selected ->
-                currentLanguage = selected
+                displayLanguage = selected
                 showLanguageDialog = false
 
                 val code = when (selected) {
@@ -232,9 +246,12 @@ fun SettingsScreen(
                     else -> "en"
                 }
 
+                // Set locale and restart app
                 LocaleHelper.setLocale(context, code)
 
-                Toast.makeText(context, "Changing language to $selected...", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, "Restarting app to apply language...", Toast.LENGTH_SHORT).show()
+
+                // Restart the app
                 val intent = Intent(context, MainActivity::class.java)
                 intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
                 context.startActivity(intent)
@@ -292,6 +309,30 @@ fun SettingsScreen(
                 "Support collecting by organizing identified coins in one place."
             ),
             onDismiss = { showAboutDialog = false }
+        )
+    }
+
+    if (showExportDialog) {
+        ExportDialog(
+            onExport = { format ->
+                showExportDialog = false
+                Toast.makeText(context, "Exporting collection as $format...", Toast.LENGTH_SHORT).show()
+            },
+            onDismiss = { showExportDialog = false }
+        )
+    }
+
+    if (showBackupDialog) {
+        BackupRestoreDialog(
+            onBackup = {
+                showBackupDialog = false
+                Toast.makeText(context, "Creating backup...", Toast.LENGTH_SHORT).show()
+            },
+            onRestore = {
+                showBackupDialog = false
+                Toast.makeText(context, "Restoring from backup...", Toast.LENGTH_SHORT).show()
+            },
+            onDismiss = { showBackupDialog = false }
         )
     }
 }
@@ -418,38 +459,135 @@ fun AboutDialog(
 }
 
 @Composable
-fun ProfileSection(onOpenProfile: () -> Unit) { // Add parameter
-    Row(
+fun ProfileSection(onOpenProfile: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+
+    // Premium gradient background
+    val gradientBrush = Brush.linearGradient(
+        colors = listOf(
+            cs.primary.copy(alpha = 0.15f),
+            cs.secondary.copy(alpha = 0.1f),
+            cs.tertiary.copy(alpha = 0.08f)
+        )
+    )
+
+    Card(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(MaterialTheme.colorScheme.surface)
-            .clickable { onOpenProfile() } // Make it clickable
-            .padding(16.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .shadow(4.dp, RoundedCornerShape(20.dp))
+            .clickable { onOpenProfile() },
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = cs.surface)
     ) {
         Box(
             modifier = Modifier
-                .size(60.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.primary),
-            contentAlignment = Alignment.Center
+                .fillMaxWidth()
+                .background(gradientBrush)
         ) {
-            Text("C", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimary)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(20.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                // Avatar with border and badge
+                Box {
+                    Box(
+                        modifier = Modifier
+                            .size(70.dp)
+                            .clip(CircleShape)
+                            .border(3.dp, cs.primary, CircleShape)
+                            .background(cs.primary),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            "C",
+                            fontSize = 32.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = cs.onPrimary
+                        )
+                    }
+
+                    // Verified badge
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .size(24.dp)
+                            .clip(CircleShape)
+                            .background(cs.primary)
+                            .border(2.dp, cs.surface, CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            Icons.Filled.Verified,
+                            contentDescription = null,
+                            tint = cs.onPrimary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.width(16.dp))
+
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        "Coin Hunter",
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = cs.onSurface
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            Icons.Filled.Stars,
+                            contentDescription = null,
+                            tint = cs.primary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            "Elite Collector",
+                            fontSize = 13.sp,
+                            color = cs.onSurfaceVariant,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    // Stats row
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
+                        StatItem("24", "Coins", cs)
+                        StatItem("5", "Collections", cs)
+                        StatItem("89", "Points", cs)
+                    }
+                }
+
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowForwardIos,
+                    contentDescription = null,
+                    tint = cs.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
         }
+    }
+}
 
-        Spacer(modifier = Modifier.width(16.dp))
-
-        Column(modifier = Modifier.weight(1f)) {
-            Text("Coin Hunter", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
-            Text("Edit Profile", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-
-        Icon(
-            imageVector = Icons.AutoMirrored.Filled.ArrowForwardIos,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(16.dp)
+@Composable
+private fun StatItem(value: String, label: String, cs: ColorScheme) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            value,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.Bold,
+            color = cs.onSurface
+        )
+        Text(
+            label,
+            fontSize = 11.sp,
+            color = cs.onSurfaceVariant
         )
     }
 }
@@ -472,25 +610,79 @@ fun SettingsItem(
     value: String? = null,
     onClick: () -> Unit
 ) {
-    Row(
+    var isPressed by remember { mutableStateOf(false) }
+
+    val backgroundColor by animateColorAsState(
+        targetValue = if (isPressed)
+            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+        else
+            Color.Transparent,
+        animationSpec = tween(100)
+    )
+
+    Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { onClick() }
-            .padding(vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .clip(RoundedCornerShape(12.dp))
+            .clickable {
+                isPressed = true
+                onClick()
+            },
+        color = backgroundColor
     ) {
-        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(24.dp))
-        Spacer(modifier = Modifier.width(16.dp))
-        Text(title, color = MaterialTheme.colorScheme.onSurface, fontSize = 16.sp, modifier = Modifier.weight(1f))
-        if (value != null) {
-            Text(value, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp, modifier = Modifier.padding(end = 8.dp))
+        Row(
+            modifier = Modifier.padding(vertical = 14.dp, horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(MaterialTheme.colorScheme.primaryContainer),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    icon,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+
+            Spacer(modifier = Modifier.width(16.dp))
+
+            Text(
+                title,
+                color = MaterialTheme.colorScheme.onSurface,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier.weight(1f)
+            )
+
+            if (value != null) {
+                Text(
+                    value,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium,
+                    modifier = Modifier.padding(end = 8.dp)
+                )
+            }
+
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.ArrowForwardIos,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                modifier = Modifier.size(16.dp)
+            )
         }
-        Icon(
-            imageVector = Icons.AutoMirrored.Filled.ArrowForwardIos,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(14.dp)
-        )
+    }
+
+    LaunchedEffect(isPressed) {
+        if (isPressed) {
+            kotlinx.coroutines.delay(100)
+            isPressed = false
+        }
     }
 }
 
@@ -501,24 +693,280 @@ fun SettingsSwitchItem(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit
 ) {
-    Row(
+    Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .clip(RoundedCornerShape(12.dp)),
+        color = Color.Transparent
     ) {
-        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(24.dp))
-        Spacer(modifier = Modifier.width(16.dp))
-        Text(title, color = MaterialTheme.colorScheme.onSurface, fontSize = 16.sp, modifier = Modifier.weight(1f))
-        Switch(
-            checked = checked,
-            onCheckedChange = onCheckedChange,
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
-                checkedTrackColor = MaterialTheme.colorScheme.primary,
-                uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant
+        Row(
+            modifier = Modifier.padding(vertical = 10.dp, horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(
+                        if (checked) MaterialTheme.colorScheme.primaryContainer
+                        else MaterialTheme.colorScheme.surfaceVariant
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    icon,
+                    contentDescription = null,
+                    tint = if (checked) MaterialTheme.colorScheme.onPrimaryContainer
+                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+
+            Spacer(modifier = Modifier.width(16.dp))
+
+            Text(
+                title,
+                color = MaterialTheme.colorScheme.onSurface,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier.weight(1f)
             )
-        )
+
+            Switch(
+                checked = checked,
+                onCheckedChange = onCheckedChange,
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                    checkedTrackColor = MaterialTheme.colorScheme.primary,
+                    uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant
+                )
+            )
+        }
     }
+}
+
+@Composable
+fun ExportDialog(
+    onExport: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var selectedFormat by remember { mutableStateOf("CSV") }
+    val formats = listOf("CSV", "JSON", "Excel (.xlsx)")
+    val cs = MaterialTheme.colorScheme
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = cs.surface,
+        title = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    Icons.Outlined.FileDownload,
+                    contentDescription = null,
+                    tint = cs.primary,
+                    modifier = Modifier.size(24.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("Export Collection", color = cs.onSurface, fontWeight = FontWeight.Bold)
+            }
+        },
+        text = {
+            Column {
+                Text(
+                    "Choose export format:",
+                    color = cs.onSurfaceVariant,
+                    fontSize = 14.sp,
+                    modifier = Modifier.padding(bottom = 12.dp)
+                )
+                formats.forEach { format ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable { selectedFormat = format }
+                            .background(
+                                if (selectedFormat == format) cs.primaryContainer.copy(alpha = 0.5f)
+                                else Color.Transparent
+                            )
+                            .padding(vertical = 12.dp, horizontal = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        RadioButton(
+                            selected = selectedFormat == format,
+                            onClick = { selectedFormat = format },
+                            colors = RadioButtonDefaults.colors(
+                                selectedColor = cs.primary,
+                                unselectedColor = cs.onSurfaceVariant
+                            )
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Column {
+                            Text(
+                                format,
+                                color = cs.onSurface,
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                            Text(
+                                when (format) {
+                                    "CSV" -> "Comma-separated values"
+                                    "JSON" -> "JavaScript Object Notation"
+                                    else -> "Microsoft Excel format"
+                                },
+                                color = cs.onSurfaceVariant,
+                                fontSize = 12.sp
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onExport(selectedFormat) },
+                colors = ButtonDefaults.buttonColors(containerColor = cs.primary)
+            ) {
+                Icon(Icons.Outlined.FileDownload, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(4.dp))
+                Text("Export")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel", color = cs.onSurfaceVariant)
+            }
+        }
+    )
+}
+
+@Composable
+fun BackupRestoreDialog(
+    onBackup: () -> Unit,
+    onRestore: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val cs = MaterialTheme.colorScheme
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = cs.surface,
+        title = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    Icons.Outlined.Backup,
+                    contentDescription = null,
+                    tint = cs.primary,
+                    modifier = Modifier.size(24.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("Backup & Restore", color = cs.onSurface, fontWeight = FontWeight.Bold)
+            }
+        },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(
+                    "Manage your data:",
+                    color = cs.onSurfaceVariant,
+                    fontSize = 14.sp,
+                    modifier = Modifier.padding(bottom = 8.dp)
+                )
+
+                // Backup Card
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = cs.primaryContainer.copy(alpha = 0.3f)
+                    )
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                Icons.Filled.CloudUpload,
+                                contentDescription = null,
+                                tint = cs.primary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                "Create Backup",
+                                fontWeight = FontWeight.Bold,
+                                color = cs.onSurface
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            "Save all your collections and data",
+                            fontSize = 12.sp,
+                            color = cs.onSurfaceVariant
+                        )
+                    }
+                }
+
+                // Restore Card
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = cs.secondaryContainer.copy(alpha = 0.3f)
+                    )
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                Icons.Filled.CloudDownload,
+                                contentDescription = null,
+                                tint = cs.secondary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                "Restore from Backup",
+                                fontWeight = FontWeight.Bold,
+                                color = cs.onSurface
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            "Load previously saved data",
+                            fontSize = 12.sp,
+                            color = cs.onSurfaceVariant
+                        )
+                    }
+                }
+
+                Text(
+                    "⚠️ Restoring will replace current data",
+                    fontSize = 12.sp,
+                    color = cs.error,
+                    modifier = Modifier.padding(top = 4.dp)
+                )
+            }
+        },
+        confirmButton = {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = onRestore) {
+                    Icon(Icons.Filled.CloudDownload, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("Restore")
+                }
+                Button(
+                    onClick = onBackup,
+                    colors = ButtonDefaults.buttonColors(containerColor = cs.primary)
+                ) {
+                    Icon(Icons.Filled.CloudUpload, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("Backup")
+                }
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel", color = cs.onSurfaceVariant)
+            }
+        }
+    )
 }

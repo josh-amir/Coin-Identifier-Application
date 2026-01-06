@@ -12,16 +12,21 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material.icons.automirrored.filled.Label
+import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material3.*
 import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -42,6 +47,8 @@ fun CollectionScreen(onOpenScanner: () -> Unit) {
     val tabs = listOf("Collections", "Snap history")
 
     var showCreateDialog by remember { mutableStateOf(false) }
+    var showSearchDialog by remember { mutableStateOf(false) }
+    var showSettingsSheet by remember { mutableStateOf(false) }
 
     // Sample collections data (backend will populate this later)
     val collections = remember {
@@ -50,62 +57,102 @@ fun CollectionScreen(onOpenScanner: () -> Unit) {
         )
     }
 
-    // Mock data for total vault value (backend will calculate)
-    val totalVaultValue = 371.55
-    val totalCoins = 6
-
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(cs.background)
     ) {
         // TOP BAR
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            color = cs.surface,
+            shadowElevation = 2.dp
         ) {
-            Text(
-                "My coins",
-                fontSize = 28.sp,
-                fontWeight = FontWeight.Bold,
-                color = cs.onBackground
-            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 16.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column {
+                    Text(
+                        "My Coins",
+                        fontSize = 32.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = cs.onBackground,
+                        letterSpacing = (-0.5).sp
+                    )
+                    Text(
+                        "Manage your collection",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Normal,
+                        color = cs.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 2.dp)
+                    )
+                }
 
-            IconButton(onClick = { /* Navigate to settings */ }) {
-                Icon(
-                    Icons.Filled.Settings,
-                    contentDescription = "Settings",
-                    tint = cs.onSurfaceVariant
-                )
+                Row {
+                    IconButton(
+                        onClick = { showSearchDialog = true },
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(cs.surfaceVariant.copy(alpha = 0.5f))
+                    ) {
+                        Icon(
+                            Icons.Outlined.Search,
+                            contentDescription = "Search",
+                            tint = cs.onSurfaceVariant
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    IconButton(
+                        onClick = { showSettingsSheet = true },
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(cs.surfaceVariant.copy(alpha = 0.5f))
+                    ) {
+                        Icon(
+                            Icons.Outlined.Settings,
+                            contentDescription = "Settings",
+                            tint = cs.onSurfaceVariant
+                        )
+                    }
+                }
             }
         }
 
-        // TAB ROW with highlighted active tab
+        // TAB ROW with enhanced styling
         TabRow(
             selectedTabIndex = selectedTab,
-            containerColor = Color.Transparent,
+            containerColor = cs.surface,
+            contentColor = cs.primary,
+            divider = {},
             indicator = { tabPositions ->
                 if (selectedTab < tabPositions.size) {
-                    TabRowDefaults.SecondaryIndicator(
-                        modifier = Modifier.tabIndicatorOffset(tabPositions[selectedTab]),
-                        color = cs.primary,
-                        height = 3.dp
+                    Box(
+                        modifier = Modifier
+                            .tabIndicatorOffset(tabPositions[selectedTab])
+                            .fillMaxWidth()
+                            .height(3.dp)
+                            .padding(horizontal = 16.dp)
+                            .clip(RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp))
+                            .background(cs.primary)
                     )
                 }
-            }
+            },
+            modifier = Modifier.padding(horizontal = 16.dp)
         ) {
             tabs.forEachIndexed { index, title ->
                 Tab(
                     selected = selectedTab == index,
                     onClick = { selectedTab = index },
+                    modifier = Modifier.padding(vertical = 8.dp),
                     text = {
                         Text(
                             title,
-                            color = if (selectedTab == index) cs.onBackground else cs.onSurfaceVariant,
-                            fontWeight = if (selectedTab == index) FontWeight.Bold else FontWeight.Normal,
+                            color = if (selectedTab == index) cs.primary else cs.onSurfaceVariant,
+                            fontWeight = if (selectedTab == index) FontWeight.Bold else FontWeight.Medium,
                             fontSize = 16.sp
                         )
                     }
@@ -118,8 +165,6 @@ fun CollectionScreen(onOpenScanner: () -> Unit) {
             when (selectedTab) {
                 0 -> CollectionsTabContent(
                     collections = collections,
-                    totalValue = totalVaultValue,
-                    totalCoins = totalCoins,
                     onAddCollection = { showCreateDialog = true }
                 )
                 1 -> SnapHistoryTabContent(onIdentify = onOpenScanner)
@@ -131,18 +176,37 @@ fun CollectionScreen(onOpenScanner: () -> Unit) {
     if (showCreateDialog) {
         CreateCollectionDialog(
             onDismiss = { showCreateDialog = false },
-            onCreate = { collectionName ->
+            onCreate = { collectionName, selectedColor ->
                 // Backend will handle creating the collection
                 collections.add(
                     Collection(
                         id = collections.size + 1,
                         name = collectionName,
                         coinCount = 0,
-                        iconColor = Color(0xFFFFCA28)
+                        iconColor = selectedColor
                     )
                 )
                 showCreateDialog = false
             }
+        )
+    }
+
+    // SEARCH DIALOG
+    if (showSearchDialog) {
+        SearchDialog(
+            collections = collections,
+            onDismiss = { showSearchDialog = false },
+            onCollectionClick = { collection ->
+                // TODO: Navigate to collection details
+                showSearchDialog = false
+            }
+        )
+    }
+
+    // SETTINGS BOTTOM SHEET
+    if (showSettingsSheet) {
+        SettingsBottomSheet(
+            onDismiss = { showSettingsSheet = false }
         )
     }
 }
@@ -150,8 +214,6 @@ fun CollectionScreen(onOpenScanner: () -> Unit) {
 @Composable
 private fun CollectionsTabContent(
     collections: List<Collection>,
-    totalValue: Double,
-    totalCoins: Int,
     onAddCollection: () -> Unit
 ) {
     val cs = MaterialTheme.colorScheme
@@ -164,14 +226,6 @@ private fun CollectionsTabContent(
                 .padding(horizontal = 16.dp)
         ) {
             Spacer(modifier = Modifier.height(16.dp))
-
-            // TOTAL VAULT VALUE CARD (preserved from original)
-            PortfolioCard(
-                displayTotal = "₱${"%.2f".format(totalValue)}",
-                count = totalCoins
-            )
-
-            Spacer(modifier = Modifier.height(24.dp))
 
             // COLLECTIONS GRID
             LazyVerticalGrid(
@@ -271,51 +325,106 @@ private fun SnapHistoryTabContent(onIdentify: () -> Unit) {
     }
 }
 
+
 @Composable
-private fun PortfolioCard(displayTotal: String, count: Int) {
-    // Premium gold gradient (preserved from original)
-    val goldGradient = Brush.horizontalGradient(
-        colors = listOf(Color(0xFFD4AF37), Color(0xFFFFD700), Color(0xFFD4AF37))
+private fun CollectionCard(
+    collection: Collection,
+    onClick: () -> Unit
+) {
+    var isPressed by remember { mutableStateOf(false) }
+
+    // Create gradient overlay for visual depth
+    val gradientOverlay = Brush.verticalGradient(
+        colors = listOf(
+            Color.Transparent,
+            Color.Black.copy(alpha = 0.3f)
+        )
     )
 
     Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.Transparent)
+        modifier = Modifier
+            .fillMaxWidth()
+            .aspectRatio(1f)
+            .shadow(
+                elevation = if (isPressed) 2.dp else 6.dp,
+                shape = RoundedCornerShape(20.dp)
+            )
+            .clickable {
+                isPressed = !isPressed
+                onClick()
+            },
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = collection.iconColor)
     ) {
-        Box(
-            modifier = Modifier
-                .background(goldGradient)
-                .padding(24.dp)
-                .fillMaxWidth()
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+        Box(modifier = Modifier.fillMaxSize()) {
+            // Gradient overlay for depth
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(gradientOverlay)
+            )
+
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.SpaceBetween
             ) {
-                Column {
-                    Text(
-                        "Total Value",
-                        color = Color(0xFF503000),
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        displayTotal,
-                        color = Color(0xFF23231A),
-                        fontSize = 36.sp,
-                        fontWeight = FontWeight.ExtraBold
+                // Icon at top with circular background
+                Box(
+                    modifier = Modifier
+                        .size(56.dp)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.15f))
+                        .align(Alignment.Start),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        Icons.Filled.Folder,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(32.dp)
                     )
                 }
 
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(Color(0xFF23231A).copy(alpha = 0.10f))
-                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                Spacer(modifier = Modifier.weight(1f))
+
+                // Collection info at bottom
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("$count Coins", color = Color(0xFF23231A), fontWeight = FontWeight.Bold)
+                    Text(
+                        collection.name,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+
+                    Spacer(modifier = Modifier.height(4.dp))
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Icon(
+                            Icons.Filled.Toll,
+                            contentDescription = null,
+                            tint = Color.White.copy(alpha = 0.9f),
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            "${collection.coinCount} coins",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = Color.White.copy(alpha = 0.9f)
+                        )
+                    }
                 }
             }
         }
@@ -323,66 +432,24 @@ private fun PortfolioCard(displayTotal: String, count: Int) {
 }
 
 @Composable
-private fun CollectionCard(
-    collection: Collection,
-    onClick: () -> Unit
-) {
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .aspectRatio(1f)
-            .clickable { onClick() },
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = collection.iconColor)
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.SpaceBetween
-        ) {
-            // Bookmark icon at top left
-            Icon(
-                Icons.Filled.Bookmark,
-                contentDescription = null,
-                tint = Color.White.copy(alpha = 0.9f),
-                modifier = Modifier
-                    .size(40.dp)
-                    .align(Alignment.Start)
-            )
-
-            Spacer(modifier = Modifier.weight(1f))
-
-            // Coin count in center
-            Text(
-                "${collection.coinCount} coins",
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Bold,
-                color = Color.White,
-                textAlign = TextAlign.Center
-            )
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            // Collection name at bottom
-            Text(
-                collection.name,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Bold,
-                color = Color.White,
-                textAlign = TextAlign.Center
-            )
-        }
-    }
-}
-
-@Composable
 private fun CreateCollectionDialog(
     onDismiss: () -> Unit,
-    onCreate: (String) -> Unit
+    onCreate: (String, Color) -> Unit
 ) {
     var collectionName by remember { mutableStateOf("") }
+    var selectedColor by remember { mutableStateOf(Color(0xFFFFCA28)) }
+
+    // Color palette options
+    val colorOptions = listOf(
+        Color(0xFFFFCA28), // Gold
+        Color(0xFF4CAF50), // Green
+        Color(0xFF2196F3), // Blue
+        Color(0xFFE91E63), // Pink
+        Color(0xFF9C27B0), // Purple
+        Color(0xFFFF5722), // Deep Orange
+        Color(0xFF00BCD4), // Cyan
+        Color(0xFFFF9800), // Orange
+    )
 
     Dialog(onDismissRequest = onDismiss) {
         Card(
@@ -393,6 +460,16 @@ private fun CreateCollectionDialog(
                 modifier = Modifier.padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
+                // Header with icon
+                Icon(
+                    Icons.Filled.CreateNewFolder,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(48.dp)
+                )
+
+                Spacer(modifier = Modifier.height(16.dp))
+
                 Text(
                     "Create new collection",
                     fontSize = 20.sp,
@@ -400,27 +477,83 @@ private fun CreateCollectionDialog(
                     color = MaterialTheme.colorScheme.onSurface
                 )
 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(8.dp))
 
                 Text(
-                    "Name your new collection",
+                    "Name your collection and pick a color",
                     fontSize = 14.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center
                 )
 
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(20.dp))
 
                 OutlinedTextField(
                     value = collectionName,
                     onValueChange = { collectionName = it },
-                    placeholder = { Text("Enter name") },
+                    placeholder = { Text("Enter collection name") },
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(12.dp),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = MaterialTheme.colorScheme.primary,
                         unfocusedBorderColor = MaterialTheme.colorScheme.outline
-                    )
+                    ),
+                    leadingIcon = {
+                        Icon(
+                            Icons.AutoMirrored.Filled.Label,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 )
+
+                Spacer(modifier = Modifier.height(20.dp))
+
+                // Color picker
+                Column {
+                    Text(
+                        "Choose a color",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.padding(bottom = 12.dp)
+                    )
+
+                    LazyVerticalGrid(
+                        columns = GridCells.Fixed(4),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.height(120.dp)
+                    ) {
+                        items(colorOptions) { color ->
+                            Box(
+                                modifier = Modifier
+                                    .size(56.dp)
+                                    .clip(CircleShape)
+                                    .background(color)
+                                    .clickable { selectedColor = color }
+                                    .then(
+                                        if (selectedColor == color) {
+                                            Modifier.shadow(
+                                                elevation = 6.dp,
+                                                shape = CircleShape
+                                            )
+                                        } else Modifier
+                                    ),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (selectedColor == color) {
+                                    Icon(
+                                        Icons.Filled.Check,
+                                        contentDescription = null,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(28.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
 
                 Spacer(modifier = Modifier.height(24.dp))
 
@@ -432,18 +565,334 @@ private fun CreateCollectionDialog(
                         Text("Cancel", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Spacer(modifier = Modifier.width(8.dp))
-                    TextButton(
+                    Button(
                         onClick = {
                             if (collectionName.isNotBlank()) {
-                                onCreate(collectionName)
+                                onCreate(collectionName, selectedColor)
                             }
                         },
-                        enabled = collectionName.isNotBlank()
+                        enabled = collectionName.isNotBlank(),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.primary
+                        )
                     ) {
-                        Text("OK", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                        Text("Create", fontWeight = FontWeight.Bold)
                     }
                 }
             }
         }
     }
 }
+
+@Composable
+private fun SearchDialog(
+    collections: List<Collection>,
+    onDismiss: () -> Unit,
+    onCollectionClick: (Collection) -> Unit
+) {
+    var searchQuery by remember { mutableStateOf("") }
+    val cs = MaterialTheme.colorScheme
+
+    val filteredCollections = collections.filter {
+        it.name.contains(searchQuery, ignoreCase = true)
+    }
+
+    Dialog(onDismissRequest = onDismiss) {
+        Card(
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = cs.surface),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(modifier = Modifier.padding(20.dp)) {
+                // Header
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        "Search Collections",
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = cs.onSurface
+                    )
+                    IconButton(onClick = onDismiss) {
+                        Icon(
+                            Icons.Filled.Close,
+                            contentDescription = "Close",
+                            tint = cs.onSurfaceVariant
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                // Search Field
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    placeholder = { Text("Search by name...") },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    leadingIcon = {
+                        Icon(
+                            Icons.Filled.Search,
+                            contentDescription = null,
+                            tint = cs.onSurfaceVariant
+                        )
+                    },
+                    trailingIcon = {
+                        if (searchQuery.isNotEmpty()) {
+                            IconButton(onClick = { searchQuery = "" }) {
+                                Icon(
+                                    Icons.Filled.Clear,
+                                    contentDescription = "Clear",
+                                    tint = cs.onSurfaceVariant
+                                )
+                            }
+                        }
+                    },
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = cs.primary,
+                        unfocusedBorderColor = cs.outline
+                    )
+                )
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                // Results
+                if (filteredCollections.isEmpty()) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(32.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Icon(
+                            Icons.Filled.SearchOff,
+                            contentDescription = null,
+                            tint = cs.onSurfaceVariant.copy(alpha = 0.4f),
+                            modifier = Modifier.size(48.dp)
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Text(
+                            "No collections found",
+                            fontSize = 16.sp,
+                            color = cs.onSurfaceVariant,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+                } else {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 300.dp)
+                            .verticalScroll(rememberScrollState())
+                    ) {
+                        filteredCollections.forEach { collection ->
+                            Card(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 4.dp)
+                                    .clickable { onCollectionClick(collection) },
+                                shape = RoundedCornerShape(12.dp),
+                                colors = CardDefaults.cardColors(
+                                    containerColor = cs.surfaceVariant.copy(alpha = 0.5f)
+                                )
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(16.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(40.dp)
+                                            .clip(CircleShape)
+                                            .background(collection.iconColor),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            Icons.Filled.Folder,
+                                            contentDescription = null,
+                                            tint = Color.White,
+                                            modifier = Modifier.size(24.dp)
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.width(12.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            collection.name,
+                                            fontSize = 16.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = cs.onSurface
+                                        )
+                                        Text(
+                                            "${collection.coinCount} coins",
+                                            fontSize = 14.sp,
+                                            color = cs.onSurfaceVariant
+                                        )
+                                    }
+                                    Icon(
+                                        Icons.Filled.ChevronRight,
+                                        contentDescription = null,
+                                        tint = cs.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SettingsBottomSheet(onDismiss: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    var sortBy by remember { mutableStateOf("Name") }
+    var showGridView by remember { mutableStateOf(true) }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = cs.surface
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp, vertical = 16.dp)
+        ) {
+            // Header
+            Text(
+                "Collection Settings",
+                fontSize = 24.sp,
+                fontWeight = FontWeight.Bold,
+                color = cs.onSurface
+            )
+
+            Spacer(modifier = Modifier.height(24.dp))
+
+            // Sort Options
+            Text(
+                "Sort by",
+                fontSize = 16.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = cs.onSurface
+            )
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            val sortOptions = listOf("Name", "Date Added", "Coin Count")
+            sortOptions.forEach { option ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable { sortBy = option }
+                        .background(
+                            if (sortBy == option) cs.primaryContainer
+                            else Color.Transparent
+                        )
+                        .padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    RadioButton(
+                        selected = sortBy == option,
+                        onClick = { sortBy = option },
+                        colors = RadioButtonDefaults.colors(
+                            selectedColor = cs.primary,
+                            unselectedColor = cs.onSurfaceVariant
+                        )
+                    )
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Text(
+                        option,
+                        fontSize = 16.sp,
+                        color = if (sortBy == option) cs.onPrimaryContainer else cs.onSurface
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(24.dp))
+
+            // View Options
+            Text(
+                "View",
+                fontSize = 16.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = cs.onSurface
+            )
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(cs.surfaceVariant.copy(alpha = 0.5f))
+                    .padding(16.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        if (showGridView) Icons.Filled.GridView else Icons.AutoMirrored.Filled.ViewList,
+                        contentDescription = null,
+                        tint = cs.onSurface
+                    )
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Text(
+                        if (showGridView) "Grid View" else "List View",
+                        fontSize = 16.sp,
+                        color = cs.onSurface
+                    )
+                }
+                Switch(
+                    checked = showGridView,
+                    onCheckedChange = { showGridView = it },
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = cs.primary,
+                        checkedTrackColor = cs.primaryContainer
+                    )
+                )
+            }
+
+            Spacer(modifier = Modifier.height(32.dp))
+
+            // Action Buttons
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                OutlinedButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text("Cancel")
+                }
+                Button(
+                    onClick = {
+                        // TODO: Apply settings
+                        onDismiss()
+                    },
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = cs.primary
+                    )
+                ) {
+                    Text("Apply", fontWeight = FontWeight.Bold)
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+        }
+    }
+}
+
+

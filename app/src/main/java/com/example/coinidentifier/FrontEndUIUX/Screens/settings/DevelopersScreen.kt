@@ -11,6 +11,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -52,7 +53,7 @@ fun DevelopersScreen(onNavigateBack: () -> Unit = {}) {
             ) {
                 IconButton(onClick = onNavigateBack) {
                     Icon(
-                        Icons.Filled.ArrowBack,
+                        Icons.AutoMirrored.Filled.ArrowBack,
                         contentDescription = "Back",
                         tint = cs.onSurface
                     )
@@ -108,7 +109,7 @@ fun DevelopersScreen(onNavigateBack: () -> Unit = {}) {
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        "The minds behind Barya",
+                        "The minds behind Sinsilyo",
                         fontSize = 15.sp,
                         color = cs.onSurfaceVariant,
                         textAlign = TextAlign.Center
@@ -126,57 +127,57 @@ fun DevelopersScreen(onNavigateBack: () -> Unit = {}) {
 
         Spacer(modifier = Modifier.height(24.dp))
 
-        // --- GROUP 1: FRONT END ---
-        TeamSectionHeader("Front End Engineering", Icons.Filled.Code, cs)
+        // --- GROUP 1: FRONT END & PROJECT MANAGEMENT ---
+        TeamSectionHeader("Front End Engineering & Project Management", Icons.Filled.Code, cs)
 
         DeveloperCard(
             name = "Prince Joshua Ngojo",
-            role = "Lead Front End Engineer",
-            bio = "Spearheads the architecture, design systems, and user experience. Leads technical implementation and orchestrated the visual data acquisition for model training.",
+            role = "Project Manager & Lead Front End Engineer",
+            bio = "Oversees project timelines, resource allocation, and team coordination. Leads front-end development architecture and successfully integrated the AI Chat Assistant for enhanced user support.",
             imageRes = R.drawable.prince,
-            expertise = listOf("UI/UX Design", "Compose", "Architecture")
+            expertise = listOf("Project Management", "Frontend Architecture", "AI Integration", "UI/UX Design")
         )
 
         DeveloperCard(
             name = "Shayne Noelle Bangcailan",
-            role = "UI/UX Developer",
-            bio = "Bridges design and code to create intuitive interfaces. Ensures the app is functional and curated the image dataset for the machine learning model.",
+            role = "UI/UX Developer & Research Specialist",
+            bio = "Co-leads front-end development with a focus on user interface excellence. Conducts comprehensive research on design patterns, user experience best practices, and emerging technologies to ensure optimal application usability.",
             imageRes = R.drawable.shayne,
-            expertise = listOf("Interface Design", "Data Curation", "Prototyping")
+            expertise = listOf("UI/UX Design", "Design Research", "Frontend Development", "User Testing")
         )
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        // --- GROUP 2: BACK END & ML ---
-        TeamSectionHeader("Back End & AI", Icons.Filled.DataObject, cs)
+        // --- GROUP 2: BACKEND & MACHINE LEARNING ---
+        TeamSectionHeader("Backend Development & Machine Learning", Icons.Filled.DataObject, cs)
 
         DeveloperCard(
             name = "Mer Andreas Jorgio",
-            role = "Backend Systems Engineer",
-            bio = "Architects server-side logic and trains the Machine Learning models for precise coin identification.",
+            role = "Backend Developer & ML Training Lead",
+            bio = "Architects and implements robust backend infrastructure and server-side logic. Leads machine learning model development, training pipelines, and optimization for accurate coin identification and classification.",
             imageRes = R.drawable.mer,
-            expertise = listOf("ML Engineering", "Backend Systems", "Model Training")
+            expertise = listOf("Backend Development", "ML Model Training", "System Architecture", "API Development")
         )
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        // --- GROUP 3: KNOWLEDGE ENGINEERING ---
-        TeamSectionHeader("Knowledge Engineering", Icons.Filled.School, cs)
+        // --- GROUP 3: CONTENT RESEARCH & QUALITY ASSURANCE ---
+        TeamSectionHeader("Content Research & Quality Assurance", Icons.Filled.School, cs)
 
         DeveloperCard(
             name = "Juliana Eltagonde",
-            role = "Knowledge Engineering Lead",
-            bio = "Curates and encodes historical coin data. Compiled the extensive image library used to train the AI's recognition capabilities.",
+            role = "Content Research Lead & ML Training Specialist",
+            bio = "Leads comprehensive research and curation of educational content, ensuring accuracy and relevance. Supports machine learning training through data validation and provides critical quality assurance testing across application features.",
             imageRes = R.drawable.juliana,
-            expertise = listOf("Data Curation", "Research", "Documentation")
+            expertise = listOf("Content Research", "Educational Design", "ML Data Support", "QA Testing")
         )
 
         DeveloperCard(
             name = "Daisy Mae Lascuña",
-            role = "Technical Research Specialist",
-            bio = "Conducts data verification and implements factual resources. Acquired diverse coin imagery to enhance the model's accuracy.",
+            role = "Content Researcher & QA Testing Specialist",
+            bio = "Conducts in-depth research for educational content development and maintains information accuracy. Supports machine learning training initiatives and performs comprehensive quality assurance testing to ensure application reliability and user satisfaction.",
             imageRes = R.drawable.daisy,
-            expertise = listOf("Data Verification", "Quality Assurance", "Research")
+            expertise = listOf("Content Research", "ML Training Support", "Quality Assurance", "Testing & Validation")
         )
 
         Spacer(modifier = Modifier.height(24.dp))

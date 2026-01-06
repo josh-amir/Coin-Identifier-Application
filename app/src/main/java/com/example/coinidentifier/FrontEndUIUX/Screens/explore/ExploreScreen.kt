@@ -2,12 +2,14 @@ package com.example.coinidentifier.FrontEndUIUX.Screens.explore
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
@@ -15,6 +17,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -43,45 +46,112 @@ fun ExploreScreen(
             .fillMaxSize()
             .background(cs.background)
     ) {
-        // IMPROVED HEADER - NO BACK ARROW, EMPHASIZED TITLE
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 16.dp),
-            verticalAlignment = Alignment.CenterVertically
+        // ENHANCED HEADER WITH GRADIENT
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            color = cs.surface,
+            shadowElevation = 4.dp
         ) {
-            Text(
-                "Explore",
-                fontSize = 28.sp,
-                fontWeight = FontWeight.Bold,
-                color = cs.onBackground
-            )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(
+                        Brush.linearGradient(
+                            colors = listOf(
+                                cs.primary.copy(alpha = 0.12f),
+                                cs.secondary.copy(alpha = 0.08f),
+                                Color.Transparent
+                            )
+                        )
+                    )
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 20.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column {
+                            Text(
+                                "Explore",
+                                fontSize = 32.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = cs.onSurface,
+                                letterSpacing = (-0.5).sp
+                            )
+                            Text(
+                                "Discover coins & knowledge",
+                                fontSize = 14.sp,
+                                color = cs.onSurfaceVariant,
+                                modifier = Modifier.padding(top = 2.dp)
+                            )
+                        }
+
+                        // Stats indicator
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            StatsChip(
+                                value = ContentDataManager.guideArticles.size.toString(),
+                                label = "Guides",
+                                cs = cs
+                            )
+                            StatsChip(
+                                value = ContentDataManager.coinArticles.size.toString(),
+                                label = "Coins",
+                                cs = cs
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    // ENHANCED SEARCH BAR
+                    OutlinedTextField(
+                        value = searchQuery,
+                        onValueChange = { searchQuery = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        placeholder = { Text("Search guides, coins, trivia...", color = cs.onSurfaceVariant) },
+                        leadingIcon = {
+                            Icon(
+                                Icons.Filled.Search,
+                                contentDescription = "Search",
+                                tint = cs.primary
+                            )
+                        },
+                        trailingIcon = {
+                            if (searchQuery.isNotEmpty()) {
+                                IconButton(onClick = { searchQuery = "" }) {
+                                    Icon(
+                                        Icons.Filled.Clear,
+                                        contentDescription = "Clear",
+                                        tint = cs.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        },
+                        shape = RoundedCornerShape(16.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = cs.primary,
+                            unfocusedBorderColor = cs.outline.copy(alpha = 0.3f),
+                            focusedContainerColor = cs.surface,
+                            unfocusedContainerColor = cs.surface
+                        ),
+                        singleLine = true
+                    )
+                }
+            }
         }
 
-        // SEARCH BAR
-        OutlinedTextField(
-            value = searchQuery,
-            onValueChange = { searchQuery = it },
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            placeholder = { Text("Search content") },
-            leadingIcon = { Icon(Icons.Filled.Search, contentDescription = "Search") },
-            shape = RoundedCornerShape(16.dp),
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = cs.primary,
-                unfocusedBorderColor = cs.outline.copy(alpha = 0.5f)
-            ),
-            singleLine = true
-        )
-
-        // IMPROVED TAB ROW - MORE SPACE, BETTER STYLING
+        // ENHANCED TAB ROW WITH MODERN STYLING
         TabRow(
             selectedTabIndex = selectedTab,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp)
-                .padding(top = 8.dp),
+                .padding(top = 12.dp),
             containerColor = Color.Transparent,
             contentColor = cs.primary,
             indicator = { tabPositions ->
@@ -89,82 +159,55 @@ fun ExploreScreen(
                     Box(
                         Modifier
                             .tabIndicatorOffset(tabPositions[selectedTab])
-                            .height(3.dp)
-                            .background(cs.primary, RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp))
+                            .height(4.dp)
+                            .padding(horizontal = 16.dp)
+                            .clip(RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp))
+                            .background(cs.primary)
                     )
                 }
             },
             divider = {}
         ) {
-            Tab(
-                selected = selectedTab == 0,
-                onClick = { selectedTab = 0 },
-                modifier = Modifier.padding(vertical = 12.dp)
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+            listOf(
+                Triple(0, Icons.AutoMirrored.Filled.MenuBook, "Guides"),
+                Triple(1, Icons.Filled.MonetizationOn, "Coins"),
+                Triple(2, Icons.Filled.Lightbulb, "Trivia")
+            ).forEach { (index, icon, label) ->
+                Tab(
+                    selected = selectedTab == index,
+                    onClick = { selectedTab = index },
+                    modifier = Modifier.padding(vertical = 14.dp)
                 ) {
-                    Icon(
-                        Icons.Filled.MenuBook,
-                        contentDescription = null,
-                        modifier = Modifier.size(20.dp),
-                        tint = if (selectedTab == 0) cs.primary else cs.onSurfaceVariant.copy(alpha = 0.6f)
-                    )
-                    Text(
-                        "Guides",
-                        fontSize = 16.sp,
-                        fontWeight = if (selectedTab == 0) FontWeight.Bold else FontWeight.Normal,
-                        color = if (selectedTab == 0) cs.primary else cs.onSurfaceVariant.copy(alpha = 0.6f)
-                    )
-                }
-            }
-
-            Tab(
-                selected = selectedTab == 1,
-                onClick = { selectedTab = 1 },
-                modifier = Modifier.padding(vertical = 12.dp)
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Icon(
-                        Icons.Filled.MonetizationOn,
-                        contentDescription = null,
-                        modifier = Modifier.size(20.dp),
-                        tint = if (selectedTab == 1) cs.primary else cs.onSurfaceVariant.copy(alpha = 0.6f)
-                    )
-                    Text(
-                        "Coins",
-                        fontSize = 16.sp,
-                        fontWeight = if (selectedTab == 1) FontWeight.Bold else FontWeight.Normal,
-                        color = if (selectedTab == 1) cs.primary else cs.onSurfaceVariant.copy(alpha = 0.6f)
-                    )
-                }
-            }
-
-            Tab(
-                selected = selectedTab == 2,
-                onClick = { selectedTab = 2 },
-                modifier = Modifier.padding(vertical = 12.dp)
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Icon(
-                        Icons.Filled.Lightbulb,
-                        contentDescription = null,
-                        modifier = Modifier.size(20.dp),
-                        tint = if (selectedTab == 2) cs.primary else cs.onSurfaceVariant.copy(alpha = 0.6f)
-                    )
-                    Text(
-                        "Trivia",
-                        fontSize = 16.sp,
-                        fontWeight = if (selectedTab == 2) FontWeight.Bold else FontWeight.Normal,
-                        color = if (selectedTab == 2) cs.primary else cs.onSurfaceVariant.copy(alpha = 0.6f)
-                    )
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(if (selectedTab == index) 42.dp else 38.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    if (selectedTab == index)
+                                        cs.primaryContainer
+                                    else
+                                        cs.surfaceVariant.copy(alpha = 0.5f)
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                icon,
+                                contentDescription = null,
+                                modifier = Modifier.size(if (selectedTab == index) 22.dp else 20.dp),
+                                tint = if (selectedTab == index) cs.onPrimaryContainer else cs.onSurfaceVariant
+                            )
+                        }
+                        Text(
+                            label,
+                            fontSize = if (selectedTab == index) 13.sp else 12.sp,
+                            fontWeight = if (selectedTab == index) FontWeight.Bold else FontWeight.Medium,
+                            color = if (selectedTab == index) cs.primary else cs.onSurfaceVariant.copy(alpha = 0.7f)
+                        )
+                    }
                 }
             }
         }
@@ -176,6 +219,34 @@ fun ExploreScreen(
             0 -> GuidesTabContent(searchQuery, onGuideClick)
             1 -> CoinsTabContent(searchQuery, onCoinClick)
             2 -> TriviaTabContent(searchQuery, onTriviaClick)
+        }
+    }
+}
+
+@Composable
+private fun StatsChip(value: String, label: String, cs: ColorScheme) {
+    Card(
+        shape = RoundedCornerShape(12.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = cs.secondaryContainer.copy(alpha = 0.5f)
+        )
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                value,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = cs.onSecondaryContainer
+            )
+            Text(
+                label,
+                fontSize = 10.sp,
+                color = cs.onSecondaryContainer.copy(alpha = 0.7f),
+                fontWeight = FontWeight.Medium
+            )
         }
     }
 }
@@ -257,7 +328,7 @@ private fun GuideArticleCardLandscape(guide: GuideArticle, onClick: () -> Unit) 
                     .background(Brush.verticalGradient(listOf(cs.primaryContainer, cs.primary.copy(alpha = 0.4f)))),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(Icons.Filled.MenuBook, contentDescription = null, tint = cs.primary, modifier = Modifier.size(56.dp))
+                Icon(Icons.AutoMirrored.Filled.MenuBook, contentDescription = null, tint = cs.primary, modifier = Modifier.size(56.dp))
             }
 
             // CONTENT AT BOTTOM
@@ -296,7 +367,7 @@ private fun GuideArticleCardLandscape(guide: GuideArticle, onClick: () -> Unit) 
                     ) {
                         Text("Read More", fontWeight = FontWeight.Bold, fontSize = 14.sp)
                         Spacer(modifier = Modifier.width(4.dp))
-                        Icon(Icons.Filled.ArrowForward, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, modifier = Modifier.size(16.dp))
                     }
                 }
             }
@@ -309,24 +380,49 @@ private fun CoinArticleCardEnhanced(coin: CoinArticle, onClick: () -> Unit) {
     val cs = MaterialTheme.colorScheme
 
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .shadow(4.dp, RoundedCornerShape(20.dp)),
         onClick = onClick,
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = cs.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Row(
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.padding(20.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            // Coin image with gradient background
             Box(
                 modifier = Modifier
                     .size(100.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(Brush.radialGradient(listOf(Color(0xFFFFD700), Color(0xFFB8860B)))),
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(
+                        Brush.radialGradient(
+                            colors = listOf(
+                                Color(0xFFFFD700),
+                                Color(0xFFB8860B)
+                            )
+                        )
+                    )
+                    .border(
+                        width = 2.dp,
+                        brush = Brush.linearGradient(
+                            colors = listOf(
+                                Color(0xFFFFE44D),
+                                Color(0xFFD4AF37)
+                            )
+                        ),
+                        shape = RoundedCornerShape(16.dp)
+                    ),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(Icons.Filled.MonetizationOn, contentDescription = null, tint = Color(0xFF705000), modifier = Modifier.size(60.dp))
+                Icon(
+                    Icons.AutoMirrored.Filled.MenuBook,
+                    contentDescription = null,
+                    tint = cs.primary,
+                    modifier = Modifier.size(56.dp)
+                )
             }
 
             Spacer(modifier = Modifier.width(16.dp))
@@ -338,17 +434,46 @@ private fun CoinArticleCardEnhanced(coin: CoinArticle, onClick: () -> Unit) {
                         .background(Color(0xFFFFB300).copy(alpha = 0.2f))
                         .padding(horizontal = 8.dp, vertical = 4.dp)
                 ) {
-                    Text("COIN", color = Color(0xFFFF8F00), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Text(
+                        "COIN",
+                        color = Color(0xFFFF8F00),
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.5.sp
+                    )
                 }
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                Text(text = coin.name, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = cs.onSurface)
-                Text(text = coin.figure, fontSize = 14.sp, color = cs.primary, fontWeight = FontWeight.Medium)
+                Text(
+                    text = coin.name,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = cs.onSurface
+                )
+                Text(
+                    text = coin.figure,
+                    fontSize = 14.sp,
+                    color = cs.primary,
+                    fontWeight = FontWeight.Medium
+                )
 
                 Spacer(modifier = Modifier.height(4.dp))
 
-                Text(text = "${coin.year} • ${coin.composition}", fontSize = 12.sp, color = cs.onSurfaceVariant)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        Icons.Filled.CalendarToday,
+                        contentDescription = null,
+                        tint = cs.onSurfaceVariant,
+                        modifier = Modifier.size(12.dp)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = "${coin.year} • ${coin.composition}",
+                        fontSize = 12.sp,
+                        color = cs.onSurfaceVariant
+                    )
+                }
 
                 Spacer(modifier = Modifier.height(8.dp))
 
@@ -357,9 +482,13 @@ private fun CoinArticleCardEnhanced(coin: CoinArticle, onClick: () -> Unit) {
                     colors = ButtonDefaults.textButtonColors(contentColor = cs.primary),
                     contentPadding = PaddingValues(0.dp)
                 ) {
-                    Text("Read More", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    Text("Learn More", fontWeight = FontWeight.Bold, fontSize = 14.sp)
                     Spacer(modifier = Modifier.width(4.dp))
-                    Icon(Icons.Filled.ArrowForward, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Icon(
+                        Icons.AutoMirrored.Filled.ArrowForward,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
                 }
             }
         }
@@ -371,51 +500,124 @@ private fun TriviaArticleCard(trivia: TriviaArticle, onClick: () -> Unit) {
     val cs = MaterialTheme.colorScheme
 
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .shadow(4.dp, RoundedCornerShape(20.dp)),
         onClick = onClick,
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = cs.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Column {
+            // Header image with gradient
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(120.dp)
-                    .background(Brush.horizontalGradient(listOf(Color(0xFFFFA726), Color(0xFFFF7043)))),
+                    .height(140.dp)
+                    .background(
+                        Brush.horizontalGradient(
+                            colors = listOf(
+                                Color(0xFFFFA726),
+                                Color(0xFFFF7043)
+                            )
+                        )
+                    ),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(Icons.Filled.Lightbulb, contentDescription = null, tint = Color.White, modifier = Modifier.size(48.dp))
+                // Decorative circles in background
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.radialGradient(
+                                colors = listOf(
+                                    Color.White.copy(alpha = 0.1f),
+                                    Color.Transparent
+                                ),
+                                radius = 200f
+                            )
+                        )
+                )
+                Icon(
+                    Icons.Filled.Lightbulb,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(56.dp)
+                )
             }
 
-            Column(modifier = Modifier.padding(16.dp)) {
+            Column(modifier = Modifier.padding(20.dp)) {
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(6.dp))
                         .background(Color(0xFFFFA726).copy(alpha = 0.2f))
                         .padding(horizontal = 8.dp, vertical = 4.dp)
                 ) {
-                    Text("DID YOU KNOW?", color = Color(0xFFFF6F00), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Text(
+                        "DID YOU KNOW?",
+                        color = Color(0xFFFF6F00),
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.5.sp
+                    )
                 }
 
+                Spacer(modifier = Modifier.height(12.dp))
+
+                Text(
+                    text = trivia.title,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = cs.onSurface,
+                    maxLines = 2
+                )
+
                 Spacer(modifier = Modifier.height(8.dp))
 
-                Text(text = trivia.title, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = cs.onSurface, maxLines = 2)
+                Text(
+                    text = trivia.description,
+                    fontSize = 14.sp,
+                    color = cs.onSurfaceVariant,
+                    maxLines = 3,
+                    lineHeight = 20.sp
+                )
 
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(12.dp))
 
-                Text(text = trivia.description, fontSize = 14.sp, color = cs.onSurfaceVariant, maxLines = 3)
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                TextButton(
-                    onClick = onClick,
-                    colors = ButtonDefaults.textButtonColors(contentColor = cs.primary),
-                    contentPadding = PaddingValues(0.dp)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Read More", fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Icon(Icons.Filled.ArrowForward, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            Icons.Filled.AutoAwesome,
+                            contentDescription = null,
+                            tint = Color(0xFFFFA726),
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            "Fun Fact",
+                            fontSize = 12.sp,
+                            color = cs.onSurfaceVariant,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+
+                    TextButton(
+                        onClick = onClick,
+                        colors = ButtonDefaults.textButtonColors(contentColor = cs.primary),
+                        contentPadding = PaddingValues(0.dp)
+                    ) {
+                        Text("Discover", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowForward,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
                 }
             }
         }

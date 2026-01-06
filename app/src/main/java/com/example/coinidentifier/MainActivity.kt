@@ -361,7 +361,15 @@ fun MainAppScreen(darkTheme: Boolean, onDarkThemeChange: (Boolean) -> Unit) {
                             onContactSupport = { navigateTo("ContactSupport") }
                         )
 
-                        "Team" -> DevelopersScreen()
+                        "Team" -> DevelopersScreen(
+                            onNavigateBack = {
+                                if (navigationHistory.isNotEmpty()) {
+                                    currentScreen = navigationHistory.removeAt(navigationHistory.lastIndex)
+                                } else {
+                                    currentScreen = "Settings"
+                                }
+                            }
+                        )
 
                         "Collection" -> CollectionScreen(onOpenScanner = { navigateTo("Scan") })
 

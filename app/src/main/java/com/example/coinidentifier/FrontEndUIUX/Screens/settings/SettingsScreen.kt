@@ -97,7 +97,8 @@ fun SettingsScreen(
             text = "Settings",
             color = MaterialTheme.colorScheme.onBackground,
             fontSize = 32.sp,
-            fontWeight = FontWeight.Bold
+            fontWeight = FontWeight.ExtraBold,
+            letterSpacing = (-0.5).sp
         )
 
         Spacer(modifier = Modifier.height(24.dp))

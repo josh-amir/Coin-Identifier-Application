@@ -1,5 +1,6 @@
-package com.example.coinidentifier
+package com.example.coinidentifier.FrontEndUIUX.Screens.settings
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -24,6 +25,12 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.coinidentifier.FrontEndUIUX.Theme.CoinDarkOlive
+import com.example.coinidentifier.FrontEndUIUX.Theme.CoinGold
+import com.example.coinidentifier.FrontEndUIUX.Theme.CoinSurface
+import com.example.coinidentifier.FrontEndUIUX.Screens.home.SubtitleStyle
+import com.example.coinidentifier.FrontEndUIUX.Screens.home.TitleStyle
+import com.example.coinidentifier.R
 
 @Composable
 fun DevelopersScreen() {
@@ -112,7 +119,7 @@ fun DeveloperCard(name: String, role: String, bio: String, imageRes: Int) {
         modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = CoinSurface),
-        border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.1f))
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.1f))
     ) {
         Row(
             modifier = Modifier.padding(16.dp).fillMaxWidth(),

@@ -31,7 +31,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 
-// Sample data model for collections
+// ============================================
+// DATA MODELS
+// ============================================
+
+// Collection data model
 data class Collection(
     val id: Int,
     val name: String,
@@ -39,11 +43,29 @@ data class Collection(
     val iconColor: Color
 )
 
+// Snap History Item (coins that were scanned)
+data class SnapHistoryItem(
+    val id: Int,
+    val coinName: String,          // "1 peso, Philippines, 2017-2019"
+    val referencePrice: String,    // "≈$0.86"
+    val timestamp: String,          // "Today", "Yesterday", "2 days ago"
+    val imageUrl: String? = null   // Backend will provide actual image
+)
+
+// ============================================
+// MAIN COLLECTION SCREEN
+// ============================================
+
 @Composable
-fun CollectionScreen(onOpenScanner: () -> Unit) {
+fun CollectionScreen(
+    onOpenScanner: () -> Unit,
+    onOpenCollectionDetail: (Collection) -> Unit = {},
+    onSnapHistoryItemClick: (SnapHistoryItem) -> Unit = {},
+    initialTab: Int = 0  // ADD THIS: 0 = Collections, 1 = Snap History
+) {
     val cs = MaterialTheme.colorScheme
 
-    var selectedTab by remember { mutableStateOf(0) }
+    var selectedTab by remember { mutableStateOf(initialTab) }  // CHANGE THIS
     val tabs = listOf("Collections", "Snap history")
 
     var showCreateDialog by remember { mutableStateOf(false) }
@@ -57,6 +79,40 @@ fun CollectionScreen(onOpenScanner: () -> Unit) {
         )
     }
 
+    // MOCK SNAP HISTORY (coins that were "scanned")
+    val snapHistory = remember {
+        mutableStateListOf(
+            SnapHistoryItem(
+                id = 1,
+                coinName = "1 peso, Philippines, 2017-2019",
+                referencePrice = "≈$0.86",
+                timestamp = "Today"
+            ),
+            SnapHistoryItem(
+                id = 2,
+                coinName = "1 peso, Philippines, 2017-2019",
+                referencePrice = "≈$0.86",
+                timestamp = "Today"
+            ),
+            SnapHistoryItem(
+                id = 3,
+                coinName = "10 peso, Philippines, 2018-2023",
+                referencePrice = "≈$3.20",
+                timestamp = "Yesterday"
+            ),
+            SnapHistoryItem(
+                id = 4,
+                coinName = "5 peso, Philippines, 2018-2023",
+                referencePrice = "≈$1.65",
+                timestamp = "2 days ago"
+            )
+        )
+    }
+
+    // Mock data for total vault value (backend will calculate)
+    val totalVaultValue = 371.55
+    val totalCoins = 6
+    
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -78,7 +134,7 @@ fun CollectionScreen(onOpenScanner: () -> Unit) {
                 Column {
                     Text(
                         "My Coins",
-                        fontSize = 32.sp,
+                        fontSize = 28.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = cs.onBackground,
                         letterSpacing = (-0.5).sp
@@ -165,9 +221,14 @@ fun CollectionScreen(onOpenScanner: () -> Unit) {
             when (selectedTab) {
                 0 -> CollectionsTabContent(
                     collections = collections,
-                    onAddCollection = { showCreateDialog = true }
+                    onAddCollection = { showCreateDialog = true },
+                    onCollectionClick = onOpenCollectionDetail
                 )
-                1 -> SnapHistoryTabContent(onIdentify = onOpenScanner)
+                1 -> SnapHistoryTabContent(
+                    snapHistory = snapHistory,
+                    onIdentify = onOpenScanner,
+                    onHistoryItemClick = onSnapHistoryItemClick
+                )
             }
         }
     }
@@ -269,39 +330,85 @@ private fun CollectionsTabContent(
     }
 }
 
+// ============================================
+// SNAP HISTORY TAB (UPDATED WITH MOCK ITEMS!)
+// ============================================
+
 @Composable
-private fun SnapHistoryTabContent(onIdentify: () -> Unit) {
+private fun SnapHistoryTabContent(
+    snapHistory: List<SnapHistoryItem>,
+    onIdentify: () -> Unit,
+    onHistoryItemClick: (SnapHistoryItem) -> Unit
+) {
     val cs = MaterialTheme.colorScheme
 
     Box(modifier = Modifier.fillMaxSize()) {
-        // EMPTY STATE
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(32.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
-            Icon(
-                Icons.Filled.PhotoCamera,
-                contentDescription = null,
-                tint = cs.onSurfaceVariant.copy(alpha = 0.4f),
-                modifier = Modifier.size(80.dp)
-            )
-            Spacer(modifier = Modifier.height(16.dp))
-            Text(
-                "You have no snaps",
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Bold,
-                color = cs.onBackground
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                "Tap the button to start identifying.",
-                fontSize = 14.sp,
-                color = cs.onSurfaceVariant,
-                textAlign = TextAlign.Center
-            )
+        if (snapHistory.isEmpty()) {
+            // EMPTY STATE
+               Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(32.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Icon(
+                        Icons.Filled.PhotoCamera,
+                        contentDescription = null,
+                        tint = cs.onSurfaceVariant.copy(alpha = 0.4f),
+                        modifier = Modifier.size(80.dp)
+                    )
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Text(
+                        "You have no snaps",
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = cs.onBackground
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        "Tap the button to start identifying.",
+                        fontSize = 14.sp,
+                        color = cs.onSurfaceVariant,
+                        textAlign = TextAlign.Center
+                    )
+                }
+        } else {
+            // SNAP HISTORY LIST (like your reference image!)
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                // Group by timestamp
+                val groupedHistory = snapHistory.groupBy { it.timestamp }
+
+                groupedHistory.forEach { (timestamp, items) ->
+                    // Section header
+                    item {
+                        Text(
+                            timestamp,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = cs.onSurfaceVariant,
+                            modifier = Modifier.padding(vertical = 8.dp)
+                        )
+                    }
+
+                    // Items in this section
+                    items(items) { historyItem ->
+                        SnapHistoryCard(
+                            item = historyItem,
+                            onClick = { onHistoryItemClick(historyItem) }
+                        )
+                    }
+                }
+
+                // Bottom spacing
+                item {
+                    Spacer(modifier = Modifier.height(80.dp))
+                }
+            }
         }
 
         // FLOATING ACTION BUTTON
@@ -325,6 +432,88 @@ private fun SnapHistoryTabContent(onIdentify: () -> Unit) {
     }
 }
 
+// ============================================
+// SNAP HISTORY CARD (Like your reference image!)
+// ============================================
+
+@Composable
+private fun SnapHistoryCard(
+    item: SnapHistoryItem,
+    onClick: () -> Unit
+) {
+    val cs = MaterialTheme.colorScheme
+
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = cs.surface),
+        elevation = CardDefaults.cardElevation(2.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            // Coin image (left)
+            Box(
+                modifier = Modifier
+                    .size(64.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xFFF5F5F5)),
+                contentAlignment = Alignment.Center
+            ) {
+                // TODO: Replace with actual coin image
+                Icon(
+                    Icons.Filled.MonetizationOn,
+                    contentDescription = null,
+                    tint = Color.Gray,
+                    modifier = Modifier.size(32.dp)
+                )
+            }
+
+            Spacer(modifier = Modifier.width(16.dp))
+
+            // Coin info (center)
+            Column(
+                modifier = Modifier.weight(1f)
+            ) {
+                Text(
+                    item.coinName,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = cs.onSurface
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    // Price indicator with green bars (like your reference)
+                    Icon(
+                        Icons.Filled.TrendingUp,
+                        contentDescription = null,
+                        tint = Color(0xFF4CAF50),
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        item.referencePrice,
+                        fontSize = 14.sp,
+                        color = cs.onSurfaceVariant
+                    )
+                }
+            }
+
+            // Arrow icon (right)
+            Icon(
+                Icons.Filled.ChevronRight,
+                contentDescription = "View details",
+                tint = cs.onSurfaceVariant
+            )
+        }
+    }
+}
 
 @Composable
 private fun CollectionCard(
@@ -381,7 +570,7 @@ private fun CollectionCard(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        Icons.Filled.Folder,
+                        Icons.Filled.Bookmark,
                         contentDescription = null,
                         tint = Color.White,
                         modifier = Modifier.size(32.dp)

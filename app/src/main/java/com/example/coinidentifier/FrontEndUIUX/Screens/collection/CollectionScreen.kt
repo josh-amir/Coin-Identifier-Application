@@ -134,7 +134,7 @@ fun CollectionScreen(
                 Column {
                     Text(
                         "My Coins",
-                        fontSize = 28.sp,
+                        fontSize = 32.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = cs.onBackground,
                         letterSpacing = (-0.5).sp

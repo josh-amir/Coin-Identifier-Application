@@ -19,19 +19,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.coinidentifier.data.CollectionCoin
+import com.example.coinidentifier.data.CollectionDetailCoin
 
-// Data model for coins inside a collection (backend will populate this)
-data class CollectionCoin(
-    val id: Int,
-    val name: String,
-    val value: String,
-    val year: String,
-    val imageUrl: String? = null
-)
 
 @Composable
 fun CollectionDetailScreen(
-    collection: Collection,
+    collection: CollectionCoin,
     onBack: () -> Unit,
     onAddCoin: () -> Unit
 ) {
@@ -39,7 +33,7 @@ fun CollectionDetailScreen(
 
     // Sample coins in collection (backend will populate this)
     // For now, empty list to show empty state
-    val coinsInCollection = remember { mutableStateListOf<CollectionCoin>() }
+    val coinsInCollection = remember { mutableStateListOf<CollectionDetailCoin>() }
 
     Column(
         modifier = Modifier
@@ -188,7 +182,7 @@ fun CollectionDetailScreen(
 
 @Composable
 private fun CoinItemCard(
-    coin: CollectionCoin,
+    coin: CollectionDetailCoin,
     onClick: () -> Unit
 ) {
     val cs = MaterialTheme.colorScheme

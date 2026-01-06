@@ -109,7 +109,7 @@ dependencies {
     // Ktor for networking
     implementation("io.ktor:ktor-client-android:2.3.7")
 
-    implementation("io.coil-kt:coil-compose:2.6.0")
+    implementation("io.coil-kt:coil-compose:2.5.0")
     // If you also need GIF support (optional):
     implementation("io.coil-kt:coil-gif:2.6.0")
 

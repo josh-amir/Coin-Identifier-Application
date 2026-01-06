@@ -22,92 +22,401 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
+import coil.compose.AsyncImage
+import com.example.coinidentifier.data.*
+import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.*
 
-// ============================================
-// DATA MODELS
-// ============================================
-
-// Collection data model
-data class Collection(
-    val id: Int,
-    val name: String,
-    val coinCount: Int,
-    val iconColor: Color
-)
-
-// Snap History Item (coins that were scanned)
+// Updated SnapHistoryItem to match database structure
 data class SnapHistoryItem(
-    val id: Int,
-    val coinName: String,          // "1 peso, Philippines, 2017-2019"
-    val referencePrice: String,    // "≈$0.86"
-    val timestamp: String,          // "Today", "Yesterday", "2 days ago"
-    val imageUrl: String? = null   // Backend will provide actual image
+    val id: String,
+    val coinName: String,
+    val referencePrice: String,
+    val timestamp: String,
+    val imageUrl: String? = null,
+    val localPath: String? = null,
+    val country: String? = null,
+    val year: String? = null,
+    val denomination: String? = null,
+    val confidence: Float? = null
 )
-
-// ============================================
-// MAIN COLLECTION SCREEN
-// ============================================
 
 @Composable
-fun CollectionScreen(
-    onOpenScanner: () -> Unit,
-    onOpenCollectionDetail: (Collection) -> Unit = {},
-    onSnapHistoryItemClick: (SnapHistoryItem) -> Unit = {},
-    initialTab: Int = 0  // ADD THIS: 0 = Collections, 1 = Snap History
+fun CollectionsTabContent(
+    collections: List<CollectionCoin>,
+    totalValue: Double,
+    totalCoins: Int,
+    onAddCollection: () -> Unit,
+    onCollectionClick: (CollectionCoin) -> Unit
 ) {
     val cs = MaterialTheme.colorScheme
 
-    var selectedTab by remember { mutableStateOf(initialTab) }  // CHANGE THIS
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp)
+    ) {
+        // Portfolio Card
+        PortfolioCard(totalValue = totalValue, totalCoins = totalCoins)
+
+        Spacer(modifier = Modifier.height(24.dp))
+
+        // Collections Header
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                "My Collections",
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold,
+                color = cs.onBackground
+            )
+
+            TextButton(onClick = onAddCollection) {
+                Text("Add New")
+            }
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        // Collections Grid
+        if (collections.isEmpty()) {
+            // Empty state
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(200.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(cs.surfaceVariant.copy(alpha = 0.3f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        Icons.Filled.FolderOpen,
+                        contentDescription = null,
+                        tint = cs.onSurfaceVariant,
+                        modifier = Modifier.size(48.dp)
+                    )
+                    Text(
+                        "No collections yet",
+                        fontSize = 16.sp,
+                        color = cs.onSurfaceVariant
+                    )
+                    Text(
+                        "Create your first collection",
+                        fontSize = 14.sp,
+                        color = cs.onSurfaceVariant.copy(alpha = 0.7f)
+                    )
+                }
+            }
+        } else {
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(2),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                items(collections) { collection ->
+                    CollectionCard(
+                        collection = collection,
+                        onClick = { onCollectionClick(collection) }
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(80.dp))
+    }
+}
+
+@Composable
+fun PortfolioCard(totalValue: Double, totalCoins: Int) {
+    val cs = MaterialTheme.colorScheme
+    val gradient = Brush.verticalGradient(
+        colors = listOf(
+            Color(0xFF6A11CB),
+            Color(0xFF2575FC)
+        )
+    )
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(120.dp)
+                .background(gradient)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(20.dp),
+                verticalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column {
+                    Text(
+                        "Total Vault Value",
+                        fontSize = 14.sp,
+                        color = Color.White.copy(alpha = 0.8f)
+                    )
+                    Text(
+                        "$${String.format("%.2f", totalValue)}",
+                        fontSize = 28.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column {
+                        Text(
+                            "Total Coins",
+                            fontSize = 12.sp,
+                            color = Color.White.copy(alpha = 0.8f)
+                        )
+                        Text(
+                            "$totalCoins",
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White
+                        )
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.2f))
+                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                    ) {
+                        Text(
+                            "View Portfolio",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun CollectionCard(
+    collection: CollectionCoin,
+    onClick: () -> Unit
+) {
+    val cs = MaterialTheme.colorScheme
+
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(120.dp),
+        onClick = onClick,
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = collection.iconColor)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            Icon(
+                Icons.Filled.Folder,
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(24.dp)
+            )
+
+            Column {
+                Text(
+                    collection.name,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White
+                )
+                Text(
+                    "${collection.coinCount} coins",
+                    fontSize = 12.sp,
+                    color = Color.White.copy(alpha = 0.9f)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun CreateCollectionDialog(
+    onDismiss: () -> Unit,
+    onCreate: (String) -> Unit
+) {
+    var collectionName by remember { mutableStateOf("") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Create New Collection") },
+        text = {
+            OutlinedTextField(
+                value = collectionName,
+                onValueChange = { collectionName = it },
+                label = { Text("Collection Name") },
+                modifier = Modifier.fillMaxWidth()
+            )
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    if (collectionName.isNotBlank()) {
+                        onCreate(collectionName)
+                    }
+                },
+                enabled = collectionName.isNotBlank()
+            ) {
+                Text("Create")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel")
+            }
+        }
+    )
+}
+
+@Composable
+fun CollectionsHelpDialog(
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Collections Help") },
+        text = {
+            Text(
+                "Collections help you organize your coins by type, year, or value. " +
+                        "You can create multiple collections and move coins between them."
+            )
+        },
+        confirmButton = {
+            Button(onClick = onDismiss) {
+                Text("Got it")
+            }
+        }
+    )
+}
+@Composable
+fun CollectionScreen(
+    onOpenScanner: () -> Unit,
+    onOpenCollectionDetail: (CollectionCoin) -> Unit = {},
+    onSnapHistoryItemClick: (SnapHistoryItem) -> Unit = {},
+    initialTab: Int = 0
+) {
+    val cs = MaterialTheme.colorScheme
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
+    // Services
+    val authManager = remember { AuthManager(context) }
+    val coinCaptureService = remember { CoinCaptureService(context) }
+    val localStorage = remember { LocalCoinStorage(context) }
+
+    var selectedTab by remember { mutableStateOf(initialTab) }
     val tabs = listOf("Collections", "Snap history")
 
     var showCreateDialog by remember { mutableStateOf(false) }
     var showHelpDialog by remember { mutableStateOf(false) }
 
-    // Sample collections data (backend will populate this later)
+    // State for snap history
+    var snapHistory by remember { mutableStateOf<List<SnapHistoryItem>>(emptyList()) }
+    var isLoadingHistory by remember { mutableStateOf(false) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+
+    // Collections data
     val collections = remember {
         mutableStateListOf(
-            Collection(1, "Saved", 0, Color(0xFFFFCA28))
+            CollectionCoin(1, "Saved", 0, Color(0xFFFFCA28)),
+
         )
     }
 
-    // MOCK SNAP HISTORY (coins that were "scanned")
-    val snapHistory = remember {
-        mutableStateListOf(
-            SnapHistoryItem(
-                id = 1,
-                coinName = "1 peso, Philippines, 2017-2019",
-                referencePrice = "≈$0.86",
-                timestamp = "Today"
-            ),
-            SnapHistoryItem(
-                id = 2,
-                coinName = "1 peso, Philippines, 2017-2019",
-                referencePrice = "≈$0.86",
-                timestamp = "Today"
-            ),
-            SnapHistoryItem(
-                id = 3,
-                coinName = "10 peso, Philippines, 2018-2023",
-                referencePrice = "≈$3.20",
-                timestamp = "Yesterday"
-            ),
-            SnapHistoryItem(
-                id = 4,
-                coinName = "5 peso, Philippines, 2018-2023",
-                referencePrice = "≈$1.65",
-                timestamp = "2 days ago"
-            )
-        )
-    }
-
-    // Mock data for total vault value (backend will calculate)
     val totalVaultValue = 371.55
-    val totalCoins = 6
+    val totalCoins = snapHistory.size
+
+    // Load snap history when screen opens or tab changes
+    LaunchedEffect(selectedTab) {
+        if (selectedTab == 1) {
+            isLoadingHistory = true
+            errorMessage = null
+
+            val userId = authManager.getUserId()
+
+            if (userId != null) {
+                // Load from Supabase
+                scope.launch {
+                    val result = coinCaptureService.getUserCoinCaptures(userId)
+
+                    result.fold(
+                        onSuccess = { captures ->
+                            snapHistory = captures.map { capture ->
+                                SnapHistoryItem(
+                                    id = capture.id,
+                                    coinName = capture.coin_name,
+                                    referencePrice = capture.reference_price,
+                                    timestamp = formatTimestamp(capture.created_at),
+                                    imageUrl = capture.image_url,
+                                    localPath = capture.local_path,
+                                    country = capture.country,
+                                    year = capture.year,
+                                    denomination = capture.denomination,
+                                    confidence = capture.confidence
+                                )
+                            }
+                            isLoadingHistory = false
+                        },
+                        onFailure = { error ->
+                            errorMessage = "Failed to load: ${error.message}"
+                            isLoadingHistory = false
+                        }
+                    )
+                }
+            } else {
+                // Load from local storage
+                val localCaptures = localStorage.getAll()
+                snapHistory = localCaptures.map { local ->
+                    SnapHistoryItem(
+                        id = local.id,
+                        coinName = local.coinName,
+                        referencePrice = local.referencePrice,
+                        timestamp = formatLocalTimestamp(local.timestamp),
+                        imageUrl = null,
+                        localPath = local.localPath,
+                        country = local.country,
+                        year = local.year,
+                        denomination = local.denomination,
+                        confidence = local.confidence
+                    )
+                }
+                isLoadingHistory = false
+            }
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -168,7 +477,7 @@ fun CollectionScreen(
             }
         }
 
-        // CONTENT BASED ON SELECTED TAB
+        // CONTENT
         Box(modifier = Modifier.weight(1f)) {
             when (selectedTab) {
                 0 -> CollectionsTabContent(
@@ -180,20 +489,27 @@ fun CollectionScreen(
                 )
                 1 -> SnapHistoryTabContent(
                     snapHistory = snapHistory,
+                    isLoading = isLoadingHistory,
+                    errorMessage = errorMessage,
                     onIdentify = onOpenScanner,
-                    onHistoryItemClick = onSnapHistoryItemClick
+                    onHistoryItemClick = onSnapHistoryItemClick,
+                    onRetry = {
+                        // Trigger reload
+                        selectedTab = 0
+                        selectedTab = 1
+                    }
                 )
             }
         }
     }
 
-    // CREATE COLLECTION DIALOG
+    // Dialogs
     if (showCreateDialog) {
         CreateCollectionDialog(
             onDismiss = { showCreateDialog = false },
             onCreate = { collectionName ->
                 collections.add(
-                    Collection(
+                    CollectionCoin(
                         id = collections.size + 1,
                         name = collectionName,
                         coinCount = 0,
@@ -205,164 +521,147 @@ fun CollectionScreen(
         )
     }
 
-    // HELP DIALOG
     if (showHelpDialog) {
         CollectionsHelpDialog(onDismiss = { showHelpDialog = false })
     }
 }
 
-// ============================================
-// COLLECTIONS TAB
-// ============================================
-
+// Updated SnapHistoryTabContent with loading states
 @Composable
-private fun CollectionsTabContent(
-    collections: List<Collection>,
-    totalValue: Double,
-    totalCoins: Int,
-    onAddCollection: () -> Unit,
-    onCollectionClick: (Collection) -> Unit
+private fun SnapHistoryTabContent(
+    snapHistory: List<SnapHistoryItem>,
+    isLoading: Boolean,
+    errorMessage: String?,
+    onIdentify: () -> Unit,
+    onHistoryItemClick: (SnapHistoryItem) -> Unit,
+    onRetry: () -> Unit
 ) {
     val cs = MaterialTheme.colorScheme
 
     Box(modifier = Modifier.fillMaxSize()) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp)
-        ) {
-            Spacer(modifier = Modifier.height(16.dp))
-
-            // TOTAL VAULT VALUE CARD
-            PortfolioCard(
-                displayTotal = "₱${"%.2f".format(totalValue)}",
-                count = totalCoins
-            )
-
-            Spacer(modifier = Modifier.height(24.dp))
-
-            // COLLECTIONS GRID
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(2),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-                modifier = Modifier.height(400.dp)
-            ) {
-                items(collections) { collection ->
-                    CollectionCard(
-                        collection = collection,
-                        onClick = { onCollectionClick(collection) }
+        when {
+            isLoading -> {
+                // Loading state
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(32.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    CircularProgressIndicator(color = cs.primary)
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Text(
+                        "Loading your coins...",
+                        color = cs.onSurfaceVariant
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.height(100.dp))
-        }
-
-        // FLOATING ACTION BUTTON
-        FloatingActionButton(
-            onClick = onAddCollection,
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(16.dp),
-            containerColor = cs.primary,
-            contentColor = cs.onPrimary
-        ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 16.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(Icons.Filled.Add, contentDescription = "Add")
-                Spacer(modifier = Modifier.width(8.dp))
-                Text("Add collection", fontWeight = FontWeight.Bold)
+            errorMessage != null -> {
+                // Error state
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(32.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Icon(
+                        Icons.Filled.Error,
+                        contentDescription = null,
+                        tint = cs.error,
+                        modifier = Modifier.size(64.dp)
+                    )
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Text(
+                        "Oops!",
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = cs.onBackground
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        errorMessage,
+                        fontSize = 14.sp,
+                        color = cs.onSurfaceVariant,
+                        textAlign = TextAlign.Center
+                    )
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Button(onClick = onRetry) {
+                        Text("Retry")
+                    }
+                }
             }
-        }
-    }
-}
 
-// ============================================
-// SNAP HISTORY TAB (UPDATED WITH MOCK ITEMS!)
-// ============================================
-
-@Composable
-private fun SnapHistoryTabContent(
-    snapHistory: List<SnapHistoryItem>,
-    onIdentify: () -> Unit,
-    onHistoryItemClick: (SnapHistoryItem) -> Unit
-) {
-    val cs = MaterialTheme.colorScheme
-
-    Box(modifier = Modifier.fillMaxSize()) {
-        if (snapHistory.isEmpty()) {
-            // EMPTY STATE
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(32.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
-            ) {
-                Icon(
-                    Icons.Filled.History,
-                    contentDescription = null,
-                    tint = cs.onSurfaceVariant.copy(alpha = 0.4f),
-                    modifier = Modifier.size(80.dp)
-                )
-                Spacer(modifier = Modifier.height(16.dp))
-                Text(
-                    "No scan history yet",
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = cs.onBackground
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    "Identified coins will appear here",
-                    fontSize = 14.sp,
-                    color = cs.onSurfaceVariant,
-                    textAlign = TextAlign.Center
-                )
+            snapHistory.isEmpty() -> {
+                // Empty state
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(32.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Icon(
+                        Icons.Filled.History,
+                        contentDescription = null,
+                        tint = cs.onSurfaceVariant.copy(alpha = 0.4f),
+                        modifier = Modifier.size(80.dp)
+                    )
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Text(
+                        "No scan history yet",
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = cs.onBackground
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        "Identified coins will appear here",
+                        fontSize = 14.sp,
+                        color = cs.onSurfaceVariant,
+                        textAlign = TextAlign.Center
+                    )
+                }
             }
-        } else {
-            // SNAP HISTORY LIST (like your reference image!)
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                // Group by timestamp
-                val groupedHistory = snapHistory.groupBy { it.timestamp }
 
-                groupedHistory.forEach { (timestamp, items) ->
-                    // Section header
+            else -> {
+                // Show history list
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    val groupedHistory = snapHistory.groupBy { it.timestamp }
+
+                    groupedHistory.forEach { (timestamp, items) ->
+                        item {
+                            Text(
+                                timestamp,
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = cs.onSurfaceVariant,
+                                modifier = Modifier.padding(vertical = 8.dp)
+                            )
+                        }
+
+                        items(items) { historyItem ->
+                            SnapHistoryCard(
+                                item = historyItem,
+                                onClick = { onHistoryItemClick(historyItem) }
+                            )
+                        }
+                    }
+
                     item {
-                        Text(
-                            timestamp,
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = cs.onSurfaceVariant,
-                            modifier = Modifier.padding(vertical = 8.dp)
-                        )
+                        Spacer(modifier = Modifier.height(80.dp))
                     }
-
-                    // Items in this section
-                    items(items) { historyItem ->
-                        SnapHistoryCard(
-                            item = historyItem,
-                            onClick = { onHistoryItemClick(historyItem) }
-                        )
-                    }
-                }
-
-                // Bottom spacing
-                item {
-                    Spacer(modifier = Modifier.height(80.dp))
                 }
             }
         }
 
-        // FLOATING ACTION BUTTON
+        // FAB
         FloatingActionButton(
             onClick = onIdentify,
             modifier = Modifier
@@ -383,10 +682,7 @@ private fun SnapHistoryTabContent(
     }
 }
 
-// ============================================
-// SNAP HISTORY CARD (Like your reference image!)
-// ============================================
-
+// Updated SnapHistoryCard with image loading
 @Composable
 private fun SnapHistoryCard(
     item: SnapHistoryItem,
@@ -409,7 +705,7 @@ private fun SnapHistoryCard(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Coin image (left)
+            // Coin image
             Box(
                 modifier = Modifier
                     .size(64.dp)
@@ -417,21 +713,26 @@ private fun SnapHistoryCard(
                     .background(Color(0xFFF5F5F5)),
                 contentAlignment = Alignment.Center
             ) {
-                // TODO: Replace with actual coin image
-                Icon(
-                    Icons.Filled.MonetizationOn,
-                    contentDescription = null,
-                    tint = Color.Gray,
-                    modifier = Modifier.size(32.dp)
-                )
+                if (item.imageUrl != null || item.localPath != null) {
+                    AsyncImage(
+                        model = item.imageUrl ?: item.localPath,
+                        contentDescription = "Coin image",
+                        modifier = Modifier.fillMaxSize()
+                    )
+                } else {
+                    Icon(
+                        Icons.Filled.MonetizationOn,
+                        contentDescription = null,
+                        tint = Color.Gray,
+                        modifier = Modifier.size(32.dp)
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.width(16.dp))
 
-            // Coin info (center)
-            Column(
-                modifier = Modifier.weight(1f)
-            ) {
+            // Coin info
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
                     item.coinName,
                     fontSize = 16.sp,
@@ -440,7 +741,6 @@ private fun SnapHistoryCard(
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    // Price indicator with green bars (like your reference)
                     Icon(
                         Icons.Filled.TrendingUp,
                         contentDescription = null,
@@ -453,10 +753,19 @@ private fun SnapHistoryCard(
                         fontSize = 14.sp,
                         color = cs.onSurfaceVariant
                     )
+
+                    // Show confidence if available
+                    item.confidence?.let { conf ->
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            "${(conf * 100).toInt()}%",
+                            fontSize = 12.sp,
+                            color = cs.onSurfaceVariant.copy(alpha = 0.7f)
+                        )
+                    }
                 }
             }
 
-            // Arrow icon (right)
             Icon(
                 Icons.Filled.ChevronRight,
                 contentDescription = "View details",
@@ -466,248 +775,38 @@ private fun SnapHistoryCard(
     }
 }
 
-// ============================================
-// SHARED COMPONENTS
-// ============================================
+// Helper functions
+private fun formatTimestamp(isoDate: String): String {
+    return try {
+        val inputFormat = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.getDefault())
+        val date = inputFormat.parse(isoDate) ?: return "Unknown"
 
-@Composable
-private fun PortfolioCard(displayTotal: String, count: Int) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.Transparent)
-    ) {
-        val goldGradient = Brush.verticalGradient(
-            colors = listOf(
-                Color(0xFFFFD54F),
-                Color(0xFFFFCA28),
-                Color(0xFFFFC107)
-            )
-        )
+        val now = Calendar.getInstance()
+        val captureDate = Calendar.getInstance().apply { time = date }
 
-        Box(
-            modifier = Modifier
-                .background(goldGradient)
-                .padding(24.dp)
-                .fillMaxWidth()
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column {
-                    Text(
-                        "Total Value",
-                        color = Color(0xFF503000),
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        displayTotal,
-                        color = Color(0xFF23231A),
-                        fontSize = 36.sp,
-                        fontWeight = FontWeight.ExtraBold
-                    )
-                }
+        val diffInDays = ((now.timeInMillis - captureDate.timeInMillis) / (1000 * 60 * 60 * 24)).toInt()
 
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(Color(0xFF23231A).copy(alpha = 0.10f))
-                        .padding(horizontal = 12.dp, vertical = 8.dp)
-                ) {
-                    Text("$count Coins", color = Color(0xFF23231A), fontWeight = FontWeight.Bold)
-                }
-            }
+        when {
+            diffInDays == 0 -> "Today"
+            diffInDays == 1 -> "Yesterday"
+            diffInDays < 7 -> "$diffInDays days ago"
+            else -> SimpleDateFormat("MMM dd, yyyy", Locale.getDefault()).format(date)
         }
+    } catch (e: Exception) {
+        "Unknown"
     }
 }
 
-@Composable
-private fun CollectionCard(
-    collection: Collection,
-    onClick: () -> Unit
-) {
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Card(
-            modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(1f)
-                .clickable { onClick() },
-            shape = RoundedCornerShape(20.dp),
-            colors = CardDefaults.cardColors(containerColor = collection.iconColor)
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.SpaceBetween
-            ) {
-                Icon(
-                    Icons.Filled.Bookmark,
-                    contentDescription = null,
-                    tint = Color.White.copy(alpha = 0.9f),
-                    modifier = Modifier
-                        .size(40.dp)
-                        .align(Alignment.Start)
-                )
+private fun formatLocalTimestamp(timestamp: Long): String {
+    val now = System.currentTimeMillis()
+    val diffInDays = ((now - timestamp) / (1000 * 60 * 60 * 24)).toInt()
 
-                Spacer(modifier = Modifier.weight(1f))
-
-                Text(
-                    "${collection.coinCount} coins",
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White,
-                    textAlign = TextAlign.Center
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(8.dp))
-        Text(
-            collection.name,
-            fontSize = 16.sp,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onBackground,
-            textAlign = TextAlign.Center
-        )
+    return when {
+        diffInDays == 0 -> "Today"
+        diffInDays == 1 -> "Yesterday"
+        diffInDays < 7 -> "$diffInDays days ago"
+        else -> SimpleDateFormat("MMM dd, yyyy", Locale.getDefault()).format(Date(timestamp))
     }
 }
 
-@Composable
-private fun CreateCollectionDialog(
-    onDismiss: () -> Unit,
-    onCreate: (String) -> Unit
-) {
-    var collectionName by remember { mutableStateOf("") }
-
-    Dialog(onDismissRequest = onDismiss) {
-        Card(
-            shape = RoundedCornerShape(20.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-        ) {
-            Column(
-                modifier = Modifier.padding(24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Text(
-                    "Create new collection",
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                Text(
-                    "Name your new collection",
-                    fontSize = 14.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                OutlinedTextField(
-                    value = collectionName,
-                    onValueChange = { collectionName = it },
-                    placeholder = { Text("Enter name") },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = MaterialTheme.colorScheme.primary,
-                        unfocusedBorderColor = MaterialTheme.colorScheme.outline
-                    )
-                )
-
-                Spacer(modifier = Modifier.height(24.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End
-                ) {
-                    TextButton(onClick = onDismiss) {
-                        Text("Cancel", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    Spacer(modifier = Modifier.width(8.dp))
-                    TextButton(
-                        onClick = {
-                            if (collectionName.isNotBlank()) {
-                                onCreate(collectionName)
-                            }
-                        },
-                        enabled = collectionName.isNotBlank()
-                    ) {
-                        Text("OK", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun CollectionsHelpDialog(onDismiss: () -> Unit) {
-    val cs = MaterialTheme.colorScheme
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = cs.surface,
-        icon = {
-            Icon(
-                Icons.Filled.CollectionsBookmark,
-                contentDescription = null,
-                tint = cs.primary,
-                modifier = Modifier.size(48.dp)
-            )
-        },
-        title = {
-            Text(
-                "About Collections",
-                fontWeight = FontWeight.Bold,
-                color = cs.onSurface
-            )
-        },
-        text = {
-            Column {
-                Text(
-                    "Organize your identified coins into custom collections!",
-                    fontSize = 15.sp,
-                    color = cs.onSurface,
-                    lineHeight = 22.sp
-                )
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                Text(
-                    "How to use:",
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 14.sp,
-                    color = cs.primary
-                )
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                Text(
-                    "• Tap '+Add collection' to create a new collection\n" +
-                            "• Click on any collection to view coins inside\n" +
-                            "• Add coins to collections after scanning them\n" +
-                            "• Track your total coin value in one place",
-                    fontSize = 14.sp,
-                    color = cs.onSurfaceVariant,
-                    lineHeight = 20.sp
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Got it!", color = cs.primary, fontWeight = FontWeight.Bold)
-            }
-        }
-    )
-}
+// Keep all other composables (CollectionsTabContent, PortfolioCard, etc.) the same as before

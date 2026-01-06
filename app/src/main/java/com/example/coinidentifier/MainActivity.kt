@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CenterFocusStrong
@@ -37,10 +38,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.coinidentifier.data.AuthManager
 import com.example.coinidentifier.data.CoinArticle
 import com.example.coinidentifier.ui.theme.CoinIdentifierTheme
-import com.example.coinidentifier.AuthScreen
+
+
+
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -94,6 +98,7 @@ fun MainAppScreen(
                     containerColor = MaterialTheme.colorScheme.surface,
                     contentColor = MaterialTheme.colorScheme.onSurface
                 ) {
+
                     NavigationBarItem(
                         icon = {
                             Icon(
@@ -126,6 +131,8 @@ fun MainAppScreen(
                         label = {
                             Text(
                                 "Collection",
+                                fontSize = 10.sp,
+                                maxLines = 1,
                                 color = if (currentScreen == "Collection") MaterialTheme.colorScheme.primary
                                 else MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -255,7 +262,16 @@ fun MainAppScreen(
                     }
                 }
 
-                "Scan" -> CameraScreen()
+                "Scan" -> CameraScreen(
+                    onResultReady = { imagePath, cloudUrl, prediction ->
+                        // Optionally navigate somewhere or show toast
+                        Toast.makeText(context, "Coin captured!", Toast.LENGTH_SHORT).show()
+                    },
+                    onNavigateToSnapHistory = {
+                        currentScreen = "Collection"
+                        // Set initialTab to 1 to show Snap History
+                    }
+                )
 
                 "Settings" -> SettingsScreen(
                     onOpenTeam = { currentScreen = "Team" },

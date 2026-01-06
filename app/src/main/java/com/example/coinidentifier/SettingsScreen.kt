@@ -1,4 +1,4 @@
-package com.example.coinidentifier.FrontEndUIUX.Screens.settings
+package com.example.coinidentifier
 
 import android.app.Activity
 import android.content.Intent

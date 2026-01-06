@@ -1,4 +1,4 @@
-package com.example.coinidentifier.FrontEndUIUX.Screens.support
+package com.example.coinidentifier
 
 import android.content.Intent
 import android.net.Uri

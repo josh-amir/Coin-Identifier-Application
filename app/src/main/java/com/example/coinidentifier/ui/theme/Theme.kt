@@ -1,8 +1,9 @@
-package com.example.coinidentifier.FrontEndUIUX.Theme
+package com.example.coinidentifier.ui.theme
 
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
@@ -10,6 +11,24 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import com.example.coinidentifier.CoinBronze
+import com.example.coinidentifier.CoinDarkOlive
+import com.example.coinidentifier.CoinGold
+import com.example.coinidentifier.CoinGoldContainerDark
+import com.example.coinidentifier.CoinGoldContainerLight
+import com.example.coinidentifier.CoinLightBackground
+import com.example.coinidentifier.CoinLightSurface
+import com.example.coinidentifier.CoinLightSurfaceVariant
+import com.example.coinidentifier.CoinSurface
+import com.example.coinidentifier.CoinSurfaceVariant
+import com.example.coinidentifier.CoinTextDark
+import com.example.coinidentifier.CoinTextLight
+import com.example.coinidentifier.CoinTextLightSecondary
+import com.example.coinidentifier.CoinTextOnLight
+import com.example.coinidentifier.CoinTextOnLightSecondary
+import com.example.coinidentifier.PhilBlue
+import com.example.coinidentifier.PhilRed
+
 
 private val DarkColorScheme = darkColorScheme(
     primary = CoinGold,
@@ -85,7 +104,7 @@ fun CoinIdentifierTheme(
 
     MaterialTheme(
         colorScheme = colorScheme,
-        typography = Typography,
+        typography = Typography(),
         content = content
     )
 }

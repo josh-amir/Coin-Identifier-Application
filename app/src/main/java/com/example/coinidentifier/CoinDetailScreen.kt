@@ -1,7 +1,7 @@
 package com.example.coinidentifier
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,12 +34,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.coinidentifier.data.CoinArticle
 
 @Composable
-fun CoinDetailScreen(coin: CoinEntry, onBack: () -> Unit) {
+fun CoinDetailScreen(coin: CoinArticle, onBack: () -> Unit) {
     val cs = MaterialTheme.colorScheme
 
     Column(
@@ -87,11 +89,18 @@ fun CoinDetailScreen(coin: CoinEntry, onBack: () -> Unit) {
             Spacer(modifier = Modifier.height(24.dp))
             Text(
                 coin.name,
-                style = TitleStyle.copy(color = cs.onBackground, fontSize = 32.sp)
+                style = TextStyle(
+                    fontSize = 32.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = cs.onBackground
+                )
             )
             Text(
-                coin.series,
-                style = SubtitleStyle.copy(fontSize = 18.sp, color = cs.primary)
+                coin.figure,
+                style = TextStyle(
+                    fontSize = 18.sp,
+                    color = cs.primary
+                )
             )
         }
 
@@ -116,7 +125,7 @@ fun CoinDetailScreen(coin: CoinEntry, onBack: () -> Unit) {
                 .padding(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // Mock data for realism
+            // Mock data for realism - you can add these fields to CoinEntry if needed
             SpecCard("Diameter", "23 mm", Icons.Filled.Straighten, Modifier.weight(1f))
             SpecCard("Weight", "6.5 g", Icons.Filled.Balance, Modifier.weight(1f))
         }
@@ -173,7 +182,7 @@ private fun SpecCard(label: String, value: String, icon: ImageVector, modifier: 
     Card(
         modifier = modifier.height(100.dp),
         colors = CardDefaults.cardColors(containerColor = cs.surface),
-        border = androidx.compose.foundation.BorderStroke(1.dp, cs.outline.copy(alpha = 0.30f))
+        border = BorderStroke(1.dp, cs.outline.copy(alpha = 0.30f))
     ) {
         Column(
             modifier = Modifier

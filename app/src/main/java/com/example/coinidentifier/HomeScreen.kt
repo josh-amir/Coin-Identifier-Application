@@ -1,4 +1,4 @@
-package com.example.coinidentifier.FrontEndUIUX.Screens.home
+package com.example.coinidentifier
 
 import android.widget.Toast
 import androidx.compose.animation.core.FastOutSlowInEasing

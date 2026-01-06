@@ -1,6 +1,7 @@
 package com.example.coinidentifier.data
 
 import com.example.coinidentifier.R
+
 /**
  * ═══════════════════════════════════════════════════════════════════
  * SINSILYO - CONTENT DATA MANAGER
@@ -384,8 +385,8 @@ object ContentDataManager {
             diameter = "28 mm",
             weight = "9.2 g",
             imageUrl = R.drawable.coin_1,
-            
-        ),
+
+            ),
 
         CoinArticle(
             id = "coin2",
@@ -440,7 +441,7 @@ object ContentDataManager {
             diameter = "27 mm",
             weight = "7.7 g",
             imageUrl = R.drawable.coin_2
-            
+
         ),
 
         CoinArticle(
@@ -500,7 +501,7 @@ object ContentDataManager {
             diameter = "26 mm",
             weight = "6.5 g",
             imageUrl = R.drawable.coin_3
-            
+
         ),
 
         CoinArticle(
@@ -560,7 +561,7 @@ object ContentDataManager {
             diameter = "24 mm",
             weight = "5.35 g",
             imageUrl = R.drawable.coin_4
-            
+
         ),
 
         CoinArticle(
@@ -599,7 +600,7 @@ object ContentDataManager {
             diameter = "20 mm",
             weight = "3.6 g",
             imageUrl = R.drawable.coin_5
-            
+
         ),
 
         CoinArticle(
@@ -638,7 +639,7 @@ object ContentDataManager {
             diameter = "16 mm",
             weight = "2.5 g",
             imageUrl = R.drawable.coin_6
-            
+
         )
     )
 

@@ -37,7 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import com.example.coinidentifier.ui.theme.CoinIdentifierTheme
+import com.example.coinidentifier.ui.theme.Theme.CoinIdentifierTheme
 import com.example.coinidentifier.data.AuthManager
 
 class MainActivity : ComponentActivity() {

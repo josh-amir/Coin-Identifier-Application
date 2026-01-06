@@ -1,4 +1,4 @@
-package com.example.coinidentifier.FrontEndUIUX.Screens.auth
+package com.example.coinidentifier
 
 import androidx.compose.animation.*
 import androidx.compose.foundation.BorderStroke
@@ -34,13 +34,6 @@ import com.example.coinidentifier.BuildConfig
 import com.example.coinidentifier.CoinDarkOlive
 import com.example.coinidentifier.CoinGold
 import com.example.coinidentifier.CoinTextDark
-import com.example.coinidentifier.FrontEndUIUX.Screens.home.SubtitleStyle
-import com.example.coinidentifier.FrontEndUIUX.Screens.home.TitleStyle
-import com.example.coinidentifier.ui.theme.Theme.CoinDarkOlive
-import com.example.coinidentifier.ui.theme.Theme.CoinGold
-import com.example.coinidentifier.ui.theme.Theme.CoinTextDark
-import com.example.coinidentifier.HomeScreen.SubtitleStyle
-import com.example.coinidentifier.HomeScreen.TitleStyle
 import com.example.coinidentifier.data.AuthManager
 
 // Ktor imports

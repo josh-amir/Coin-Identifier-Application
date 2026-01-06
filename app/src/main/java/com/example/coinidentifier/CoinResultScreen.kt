@@ -1,4 +1,4 @@
-package com.example.coinidentifier.FrontEndUIUX.Screens.results
+package com.example.coinidentifier
 
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*

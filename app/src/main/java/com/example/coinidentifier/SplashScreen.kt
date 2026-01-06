@@ -1,4 +1,4 @@
-package com.example.coinidentifier.FrontEndUIUX.Screens.splash
+package com.example.coinidentifier
 
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
@@ -16,8 +16,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.coinidentifier.FrontEndUIUX.Theme.CoinDarkOlive
-import com.example.coinidentifier.FrontEndUIUX.Theme.CoinGold
 import kotlinx.coroutines.delay
 
 @Composable

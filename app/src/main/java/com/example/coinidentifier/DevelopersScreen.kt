@@ -1,4 +1,4 @@
-package com.example.coinidentifier.FrontEndUIUX.Screens.settings
+package com.example.coinidentifier
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image

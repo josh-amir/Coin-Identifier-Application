@@ -1,4 +1,4 @@
-package com.example.coinidentifier.FrontEndUIUX.Screens.collection
+package com.example.coinidentifier
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*

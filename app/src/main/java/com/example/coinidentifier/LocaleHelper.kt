@@ -2,7 +2,6 @@ package com.example.coinidentifier
 
 import android.app.LocaleManager
 import android.content.Context
-import android.content.res.Configuration
 import android.os.Build
 import android.os.LocaleList
 import java.util.Locale

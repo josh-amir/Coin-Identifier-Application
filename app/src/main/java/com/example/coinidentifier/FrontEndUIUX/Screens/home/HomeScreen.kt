@@ -40,6 +40,7 @@ import androidx.compose.material.icons.filled.CenterFocusWeak
 import androidx.compose.material.icons.filled.MonetizationOn
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.SmartToy
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material3.Button
@@ -48,6 +49,8 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -77,7 +80,6 @@ import com.example.coinidentifier.data.CoinArticle
 import com.example.coinidentifier.data.ContentDataManager
 import com.example.coinidentifier.data.TriviaArticle
 import com.example.coinidentifier.data.GuideArticle
-import androidx.compose.material.icons.filled.ArrowForward
 import androidx.compose.material3.IconButton
 
 // --- STYLES ---
@@ -114,6 +116,7 @@ fun HomeScreenContent(
     val context = LocalContext.current
 
     var searchQuery by remember { mutableStateOf("") }
+    var showAIChatbot by remember { mutableStateOf(false) }
 
     val bgBrush = remember(cs.surface, cs.background) {
         Brush.radialGradient(
@@ -122,14 +125,14 @@ fun HomeScreenContent(
         )
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .background(bgBrush)
-            .padding(16.dp)
-    ) {
-        Column {
+    Box(modifier = Modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .background(bgBrush)
+                .padding(16.dp)
+        ) {
             HomeHeader(
                 onProfileClick = onOpenProfile,
                 onNotificationClick = onOpenNotifications,
@@ -181,6 +184,50 @@ fun HomeScreenContent(
 
             Spacer(modifier = Modifier.height(16.dp))
         }
+
+        // Floating AI Chatbot Button
+        FloatingActionButton(
+            onClick = { showAIChatbot = true },
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(16.dp)
+                .size(64.dp),
+            containerColor = cs.primary,
+            elevation = FloatingActionButtonDefaults.elevation(
+                defaultElevation = 8.dp,
+                pressedElevation = 12.dp
+            )
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                // Pulsing animation for the AI icon
+                val infiniteTransition = rememberInfiniteTransition(label = "ai_pulse")
+                val scale by infiniteTransition.animateFloat(
+                    initialValue = 1f,
+                    targetValue = 1.1f,
+                    animationSpec = infiniteRepeatable(
+                        animation = tween(1000, easing = FastOutSlowInEasing),
+                        repeatMode = RepeatMode.Reverse
+                    ),
+                    label = "scale"
+                )
+
+                Icon(
+                    imageVector = Icons.Filled.SmartToy,
+                    contentDescription = "AI Assistant",
+                    tint = cs.onPrimary,
+                    modifier = Modifier
+                        .size(28.dp)
+                        .scale(scale)
+                )
+            }
+        }
+    }
+
+    // AI Chatbot Dialog
+    if (showAIChatbot) {
+        com.example.coinidentifier.ai.AIAssistantDialog(
+            onDismiss = { showAIChatbot = false }
+        )
     }
 }
 

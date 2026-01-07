@@ -282,18 +282,11 @@ fun MainAppScreen(
 
                 "Scan" -> CameraScreen(
                     onNavigateToResult = { imagePath, prediction ->
-                        // Store the result and navigate to CoinResult screen
-                        navController.navigate("result/$imagePath/${prediction?.coinType}")
+                        // Store the image path and convert prediction to a CoinResult using the helper
+                        capturedImagePath = imagePath
+                        coinResultToShow = prediction.toCoinResult()
 
-                        // Map prediction to CoinResult
-                        val predictionString = prediction.toString()
-                        coinResultToShow = when (predictionString.lowercase()) {
-                            "1 peso", "1peso", "₱1" -> MockCoinResults.getOnePeso()
-                            "5 peso", "5peso", "₱5" -> MockCoinResults.getFivePeso()
-                            "10 peso", "10peso", "₱10" -> MockCoinResults.getTenPeso()
-                            "20 peso", "20peso", "₱20" -> MockCoinResults.getTwentyPeso()
-                            else -> MockCoinResults.getOnePeso() // Default fallback
-                        }
+                        // Navigate to the result screen
                         currentScreen = "CoinResult"
                     },
                     onNavigateToSnapHistory = {

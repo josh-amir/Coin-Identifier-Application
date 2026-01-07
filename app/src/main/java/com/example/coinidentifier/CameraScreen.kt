@@ -276,6 +276,7 @@ fun CameraScreen(
     }
 
 
+
     fun capturePhoto() {
         if (focusState == FocusState.FOCUSED && imageCapture != null) {
             focusState = FocusState.CAPTURING

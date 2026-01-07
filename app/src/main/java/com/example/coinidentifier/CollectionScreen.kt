@@ -1,17 +1,13 @@
 package com.example.coinidentifier
 
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -29,11 +25,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.example.coinidentifier.data.*
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.*
 
-// Updated SnapHistoryItem to match database structure
 data class SnapHistoryItem(
     val id: String,
     val coinName: String,
@@ -57,22 +53,18 @@ fun CollectionsTabContent(
 ) {
     val cs = MaterialTheme.colorScheme
 
-    // FIXED: Use LazyColumn instead of Column with verticalScroll
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // Portfolio Card
         item {
             PortfolioCard(
                 totalValue = totalValue,
                 totalCoins = totalCoins
-                //onViewPortfolio =
             )
         }
 
-        // Collections Header
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -92,9 +84,7 @@ fun CollectionsTabContent(
             }
         }
 
-        // Collections Grid or Empty State
         if (collections.isEmpty()) {
-            // Empty state
             item {
                 Box(
                     modifier = Modifier
@@ -128,7 +118,6 @@ fun CollectionsTabContent(
                 }
             }
         } else {
-            // FIXED: Use items with chunked to create grid layout
             val chunkedCollections = collections.chunked(2)
 
             items(chunkedCollections) { rowItems ->
@@ -145,7 +134,6 @@ fun CollectionsTabContent(
                         }
                     }
 
-                    // Add empty space if odd number of items in row
                     if (rowItems.size == 1) {
                         Spacer(modifier = Modifier.weight(1f))
                     }
@@ -153,7 +141,6 @@ fun CollectionsTabContent(
             }
         }
 
-        // Bottom padding
         item {
             Spacer(modifier = Modifier.height(64.dp))
         }
@@ -162,7 +149,6 @@ fun CollectionsTabContent(
 
 @Composable
 fun PortfolioCard(totalValue: Double, totalCoins: Int, onViewPortfolio: () -> Unit = {}) {
-    val cs = MaterialTheme.colorScheme
     val gradient = Brush.verticalGradient(
         colors = listOf(
             Color(0xFF6A11CB),
@@ -245,8 +231,6 @@ fun CollectionCard(
     collection: CollectionCoin,
     onClick: () -> Unit
 ) {
-    val cs = MaterialTheme.colorScheme
-
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -343,6 +327,7 @@ fun CollectionsHelpDialog(
         }
     )
 }
+
 @Composable
 fun CollectionScreen(
     onOpenScanner: () -> Unit,
@@ -354,7 +339,6 @@ fun CollectionScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    // Services
     val authManager = remember { AuthManager(context) }
     val coinCaptureService = remember { CoinCaptureService(context) }
     val localStorage = remember { LocalCoinStorage(context) }
@@ -365,34 +349,80 @@ fun CollectionScreen(
     var showCreateDialog by remember { mutableStateOf(false) }
     var showHelpDialog by remember { mutableStateOf(false) }
 
-    // State for snap history
     var snapHistory by remember { mutableStateOf<List<SnapHistoryItem>>(emptyList()) }
     var isLoadingHistory by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    var refreshTrigger by remember { mutableStateOf(0) }
 
-    // Collections data
     val collections = remember {
         mutableStateListOf(
-            CollectionCoin(1, "Saved", 0, Color(0xFFFFCA28)),
-
+            CollectionCoin(1, "Saved", 0, Color(0xFFFFCA28))
         )
     }
 
     val totalVaultValue = 371.55
     val totalCoins = snapHistory.size
 
-    // Load snap history when screen opens or tab changes
-    LaunchedEffect(selectedTab) {
-        if (selectedTab == 1) {
+
+    val clearSnapHistory: () -> Unit = {
+        scope.launch {
+            try {
+                // First, get authentication info
+                val accessToken = authManager.getAccessToken()
+                val userId = authManager.getUserId()
+
+                // Clear local storage first
+                localStorage.clearAll()
+
+                // If user is logged in, also clear from cloud
+                if (!accessToken.isNullOrEmpty() && !userId.isNullOrEmpty()) {
+                    // Call the delete function from your service
+                    val result = coinCaptureService.deleteAllUserCaptures(accessToken, userId)
+
+                    if (result.isSuccess) {
+                        // Update UI
+                        snapHistory = emptyList()
+                        errorMessage = null
+                        // Show success message
+                        Toast.makeText(context, "History cleared successfully", Toast.LENGTH_SHORT).show()
+                    } else {
+                        // Still clear local, but show warning about cloud
+                        snapHistory = emptyList()
+                        Toast.makeText(context, "Local history cleared, but failed to clear cloud data", Toast.LENGTH_LONG).show()
+                    }
+                } else {
+                    // Just clear local storage
+                    snapHistory = emptyList()
+                    Toast.makeText(context, "Local history cleared", Toast.LENGTH_SHORT).show()
+                }
+
+                // Force refresh
+                refreshTrigger++
+
+            } catch (e: Exception) {
+                e.printStackTrace()
+                Toast.makeText(context, "Error clearing history: ${e.message}", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    // FIXED: Proper authentication and data loading
+    val loadSnapHistory = {
+        scope.launch {
             isLoadingHistory = true
             errorMessage = null
 
-            val userId = authManager.getUserId()
+            try {
+                // CRITICAL FIX: Get proper access token, not user ID
+                val accessToken = authManager.getAccessToken()
+                val userId = authManager.getUserId()
 
-            if (userId != null) {
-                // Load from Supabase
-                scope.launch {
-                    val result = coinCaptureService.getUserCoinCaptures(accessToken = userId, userId = userId)
+                if (!accessToken.isNullOrEmpty() && !userId.isNullOrEmpty()) {
+                    // User is logged in - load from Supabase
+                    val result = coinCaptureService.getUserCoinCaptures(
+                        accessToken = accessToken,  // Use actual JWT token
+                        userId = userId
+                    )
 
                     result.fold(
                         onSuccess = { captures ->
@@ -409,34 +439,52 @@ fun CollectionScreen(
                                     denomination = capture.denomination,
                                     confidence = capture.confidence
                                 )
-                            }
-                            isLoadingHistory = false
+                            }.sortedByDescending { it.id }
+                            errorMessage = null
                         },
                         onFailure = { error ->
-                            errorMessage = "Failed to load: ${error.message}"
-                            isLoadingHistory = false
+                            errorMessage = when {
+                                error.message?.contains("JWT") == true ->
+                                    "Authentication error. Please log in again."
+                                error.message?.contains("network") == true ->
+                                    "Network error. Check your connection."
+                                else ->
+                                    "Failed to load: ${error.message}"
+                            }
                         }
                     )
+                } else {
+                    // Not logged in - load from local storage
+                    val localCaptures = localStorage.getAll()
+                    snapHistory = localCaptures.map { local ->
+                        SnapHistoryItem(
+                            id = local.id,
+                            coinName = local.coinName,
+                            referencePrice = local.referencePrice,
+                            timestamp = formatLocalTimestamp(local.timestamp),
+                            imageUrl = null,
+                            localPath = local.localPath,
+                            country = local.country,
+                            year = local.year,
+                            denomination = local.denomination,
+                            confidence = local.confidence
+                        )
+                    }.sortedByDescending { it.id }
+                    errorMessage = null
                 }
-            } else {
-                // Load from local storage
-                val localCaptures = localStorage.getAll()
-                snapHistory = localCaptures.map { local ->
-                    SnapHistoryItem(
-                        id = local.id,
-                        coinName = local.coinName,
-                        referencePrice = local.referencePrice,
-                        timestamp = formatLocalTimestamp(local.timestamp),
-                        imageUrl = null,
-                        localPath = local.localPath,
-                        country = local.country,
-                        year = local.year,
-                        denomination = local.denomination,
-                        confidence = local.confidence
-                    )
-                }
+            } catch (e: Exception) {
+                e.printStackTrace()
+                errorMessage = "Unexpected error: ${e.localizedMessage}"
+            } finally {
                 isLoadingHistory = false
             }
+        }
+    }
+
+    // Load on tab change
+    LaunchedEffect(selectedTab, refreshTrigger) {
+        if (selectedTab == 1) {
+            loadSnapHistory()
         }
     }
 
@@ -516,10 +564,9 @@ fun CollectionScreen(
                     onIdentify = onOpenScanner,
                     onHistoryItemClick = onSnapHistoryItemClick,
                     onRetry = {
-                        // Trigger reload
-                        selectedTab = 0
-                        selectedTab = 1
-                    }
+                        refreshTrigger++
+                    },
+                    onClearHistory = clearSnapHistory
                 )
             }
         }
@@ -547,8 +594,6 @@ fun CollectionScreen(
         CollectionsHelpDialog(onDismiss = { showHelpDialog = false })
     }
 }
-
-// Updated SnapHistoryTabContent with loading states
 @Composable
 fun SnapHistoryTabContent(
     snapHistory: List<SnapHistoryItem>,
@@ -556,14 +601,16 @@ fun SnapHistoryTabContent(
     errorMessage: String?,
     onIdentify: () -> Unit,
     onHistoryItemClick: (SnapHistoryItem) -> Unit,
-    onRetry: () -> Unit
+    onRetry: () -> Unit,
+    // ADD THIS PARAMETER:
+    onClearHistory: () -> Unit = {}
 ) {
     val cs = MaterialTheme.colorScheme
+    var showClearConfirmDialog by remember { mutableStateOf(false) }
 
     Box(modifier = Modifier.fillMaxSize()) {
         when {
             isLoading -> {
-                // Loading state
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
@@ -581,7 +628,6 @@ fun SnapHistoryTabContent(
             }
 
             errorMessage != null -> {
-                // Error state
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
@@ -617,7 +663,6 @@ fun SnapHistoryTabContent(
             }
 
             snapHistory.isEmpty() -> {
-                // Empty state
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
@@ -649,12 +694,39 @@ fun SnapHistoryTabContent(
             }
 
             else -> {
-                // Show history list
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
+                    item {
+                        // ADDED: Clear history button at the top
+                        if (snapHistory.isNotEmpty()) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(bottom = 8.dp)
+                            ) {
+                                OutlinedButton(
+                                    onClick = { showClearConfirmDialog = true },
+                                    modifier = Modifier.align(Alignment.CenterEnd),
+                                    colors = ButtonDefaults.outlinedButtonColors(
+                                        contentColor = cs.error
+                                    ),
+                                    border = ButtonDefaults.outlinedButtonBorder.copy(width = 1.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Filled.Delete,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text("Clear History")
+                                }
+                            }
+                        }
+                    }
+
                     val groupedHistory = snapHistory.groupBy { it.timestamp }
 
                     groupedHistory.forEach { (timestamp, items) ->
@@ -701,10 +773,46 @@ fun SnapHistoryTabContent(
                 Text("Identify", fontWeight = FontWeight.Bold)
             }
         }
+
+        if (showClearConfirmDialog) {
+            AlertDialog(
+                onDismissRequest = { showClearConfirmDialog = false },
+                containerColor = cs.surface,
+                title = {
+                    Text(
+                        "Clear All History?",
+                        color = cs.onSurface,
+                        fontWeight = FontWeight.Bold
+                    )
+                },
+                text = {
+                    Text(
+                        "This will remove all your scan history from this device. This action cannot be undone.",
+                        color = cs.onSurfaceVariant,
+                        lineHeight = 20.sp
+                    )
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            onClearHistory()
+                            showClearConfirmDialog = false
+                        }
+                    ) {
+                        Text("Clear", color = cs.error, fontWeight = FontWeight.Bold)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showClearConfirmDialog = false }) {
+                        Text("Cancel", color = cs.onSurfaceVariant)
+                    }
+                }
+            )
+        }
     }
 }
 
-// Updated SnapHistoryCard with image loading
+
 @Composable
 private fun SnapHistoryCard(
     item: SnapHistoryItem,
@@ -727,7 +835,6 @@ private fun SnapHistoryCard(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Coin image
             Box(
                 modifier = Modifier
                     .size(64.dp)
@@ -753,7 +860,6 @@ private fun SnapHistoryCard(
 
             Spacer(modifier = Modifier.width(16.dp))
 
-            // Coin info
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     item.coinName,
@@ -776,7 +882,6 @@ private fun SnapHistoryCard(
                         color = cs.onSurfaceVariant
                     )
 
-                    // Show confidence if available
                     item.confidence?.let { conf ->
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
@@ -797,11 +902,32 @@ private fun SnapHistoryCard(
     }
 }
 
-// Helper functions
 fun formatTimestamp(isoDate: String): String {
     return try {
-        val inputFormat = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.getDefault())
-        val date = inputFormat.parse(isoDate) ?: return "Unknown"
+        val formats = listOf(
+            "yyyy-MM-dd'T'HH:mm:ss.SSSSSSXXX",  // With microseconds and timezone
+            "yyyy-MM-dd'T'HH:mm:ss.SSSSSS",     // With microseconds
+            "yyyy-MM-dd'T'HH:mm:ss.SSSXXX",     // With milliseconds and timezone
+            "yyyy-MM-dd'T'HH:mm:ss.SSS",        // With milliseconds
+            "yyyy-MM-dd'T'HH:mm:ssXXX",         // With timezone
+            "yyyy-MM-dd'T'HH:mm:ss",            // Basic format
+            "yyyy-MM-dd HH:mm:ss"               // Space separator
+        )
+
+        var date: Date? = null
+        for (format in formats) {
+            try {
+                val inputFormat = SimpleDateFormat(format, Locale.getDefault()).apply {
+                    timeZone = TimeZone.getTimeZone("UTC")
+                }
+                date = inputFormat.parse(isoDate)
+                if (date != null) break
+            } catch (e: Exception) {
+                continue
+            }
+        }
+
+        if (date == null) return "Unknown"
 
         val now = Calendar.getInstance()
         val captureDate = Calendar.getInstance().apply { time = date }
@@ -830,5 +956,3 @@ fun formatLocalTimestamp(timestamp: Long): String {
         else -> SimpleDateFormat("MMM dd, yyyy", Locale.getDefault()).format(Date(timestamp))
     }
 }
-
-// Keep all other composables (CollectionsTabContent, PortfolioCard, etc.) the same as before

@@ -1,6 +1,7 @@
 package com.example.coinidentifier
 
 import android.content.Context
+import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -28,6 +29,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -64,7 +66,6 @@ import com.example.coinidentifier.FrontEndUIUX.Theme.CoinIdentifierTheme
 import com.example.coinidentifier.data.CoinArticle
 import com.example.coinidentifier.data.GuideArticle
 import com.example.coinidentifier.data.TriviaArticle
-import android.content.Intent
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -101,6 +102,11 @@ class MainActivity : ComponentActivity() {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MainAppScreen(darkTheme: Boolean, onDarkThemeChange: (Boolean) -> Unit) {
+    val context = LocalContext.current
+    val sharedPreferences = remember {
+        context.getSharedPreferences("coin_app_prefs", Context.MODE_PRIVATE)
+    }
+
     var currentScreen by remember { mutableStateOf("Splash") }
 
     var selectedGuide by remember { mutableStateOf<GuideArticle?>(null) }
@@ -114,13 +120,15 @@ fun MainAppScreen(darkTheme: Boolean, onDarkThemeChange: (Boolean) -> Unit) {
     var currentCurrency by remember { mutableStateOf("PHP") }
     var showAddToCollectionDialog by remember { mutableStateOf(false) }
 
-    // Persistent collections state - survives navigation
+    // Persistent collections state - loads from SharedPreferences on startup
     val collections = remember {
-        mutableStateListOf(
-            com.example.coinidentifier.FrontEndUIUX.Screens.collection.Collection(
-                1, "Saved", 0, androidx.compose.ui.graphics.Color(0xFFFFCA28)
-            )
-        )
+        val savedCollections = loadCollectionsFromPreferences(sharedPreferences)
+        mutableStateListOf(*savedCollections.toTypedArray())
+    }
+
+    // Save collections whenever they change
+    LaunchedEffect(collections.size, collections.toList()) {
+        saveCollectionsToPreferences(sharedPreferences, collections)
     }
 
     val navigationHistory = remember { mutableStateListOf<String>() }
@@ -164,7 +172,6 @@ fun MainAppScreen(darkTheme: Boolean, onDarkThemeChange: (Boolean) -> Unit) {
         }
     }
 
-    val context = LocalContext.current
     val showBottomBar = currentScreen !in listOf("Splash", "Auth", "Login", "SignUp", "ContactSupport", "Search") &&
             selectedGuide == null && selectedCoin == null && selectedTrivia == null
 
@@ -411,14 +418,15 @@ fun MainAppScreen(darkTheme: Boolean, onDarkThemeChange: (Boolean) -> Unit) {
                         "Collection" -> CollectionScreen(
                             collections = collections,
                             onAddCollection = { name, color ->
-                                collections.add(
-                                    com.example.coinidentifier.FrontEndUIUX.Screens.collection.Collection(
-                                        id = collections.size + 1,
-                                        name = name,
-                                        coinCount = 0,
-                                        iconColor = color
-                                    )
+                                val newCollection = com.example.coinidentifier.FrontEndUIUX.Screens.collection.Collection(
+                                    id = collections.maxOfOrNull { it.id }?.plus(1) ?: 1,
+                                    name = name,
+                                    coinCount = 0,
+                                    iconColor = color
                                 )
+                                collections.add(newCollection)
+                                // Save immediately after adding
+                                saveCollectionsToPreferences(sharedPreferences, collections)
                             },
                             onOpenScanner = { navigateTo("Scan") },
                             onOpenCollectionDetail = { collection ->
@@ -519,3 +527,54 @@ fun MainAppScreen(darkTheme: Boolean, onDarkThemeChange: (Boolean) -> Unit) {
         }
     }
 }
+
+// ============================================
+// PERSISTENCE HELPER FUNCTIONS
+// ============================================
+
+private fun saveCollectionsToPreferences(
+    sharedPreferences: android.content.SharedPreferences,
+    collections: List<com.example.coinidentifier.FrontEndUIUX.Screens.collection.Collection>
+) {
+    val collectionsJson = collections.joinToString(separator = "|||") { collection ->
+        "${collection.id},${collection.name},${collection.coinCount},${collection.iconColor.value}"
+    }
+    sharedPreferences.edit {
+        putString("saved_collections", collectionsJson)
+    }
+}
+
+private fun loadCollectionsFromPreferences(
+    sharedPreferences: android.content.SharedPreferences
+): List<com.example.coinidentifier.FrontEndUIUX.Screens.collection.Collection> {
+    val collectionsJson = sharedPreferences.getString("saved_collections", null)
+
+    return if (collectionsJson.isNullOrEmpty()) {
+        // Return default collection if nothing is saved
+        listOf(
+            com.example.coinidentifier.FrontEndUIUX.Screens.collection.Collection(
+                1, "Saved", 0, androidx.compose.ui.graphics.Color(0xFFFFCA28)
+            )
+        )
+    } else {
+        try {
+            collectionsJson.split("|||").map { collectionStr ->
+                val parts = collectionStr.split(",")
+                com.example.coinidentifier.FrontEndUIUX.Screens.collection.Collection(
+                    id = parts[0].toInt(),
+                    name = parts[1],
+                    coinCount = parts[2].toInt(),
+                    iconColor = androidx.compose.ui.graphics.Color(parts[3].toULong())
+                )
+            }
+        } catch (_: Exception) {
+            // If parsing fails, return default collection
+            listOf(
+                com.example.coinidentifier.FrontEndUIUX.Screens.collection.Collection(
+                    1, "Saved", 0, androidx.compose.ui.graphics.Color(0xFFFFCA28)
+                )
+            )
+        }
+    }
+}
+

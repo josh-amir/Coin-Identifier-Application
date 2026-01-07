@@ -1,6 +1,7 @@
 package com.example.coinidentifier
 import android.Manifest
 import android.content.pm.PackageManager
+import android.os.Environment
 import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -60,27 +61,39 @@ fun CoinPrediction?.toCoinResult(): CoinResult {
         return MockCoinResults.getNotNGC().copy(confidence = 0f)
     }
 
-    return when (this.denomination.lowercase()) {
-        "1 peso", "one peso", "₱1" -> MockCoinResults.getOnePeso()
-        "5 peso", "five peso", "₱5" -> MockCoinResults.getFivePeso()
-        "10 peso", "ten peso", "₱10" -> MockCoinResults.getTenPeso()
-        "20 peso", "twenty peso", "₱20" -> MockCoinResults.getTwentyPeso()
+    // Map based on your actual CoinPrediction.coinType field
+    return when (this.coinType.lowercase()) {
+        "1 peso", "one peso", "₱1", "1" -> MockCoinResults.getOnePeso()
+        "5 peso", "five peso", "₱5", "5" -> MockCoinResults.getFivePeso()
+        "10 peso", "ten peso", "₱10", "10" -> MockCoinResults.getTenPeso()
+        "20 peso", "twenty peso", "₱20", "20" -> MockCoinResults.getTwentyPeso()
         else -> MockCoinResults.getNotNGC()
     }.copy(
         confidence = this.confidence,
-        // You can map other fields if available in CoinPrediction
-        // country = this.country,
-        // yearsOfMinting = this.year ?: "Unknown"
+        // Use the denomination from prediction if available
+        denomination = this.denomination ?: this.coinType,
+        // Add reference price from prediction
+        referencePrice = this.estimatedValue ?: "$0.67-$1.06"
     )
 }
 
 @Composable
 fun CameraScreen(
-    onResultReady: (imagePath: String, cloudUrl: String?,  prediction: CoinPrediction?) -> Unit = { _, _, _ -> },
+    onNavigateToResult: (imagePath: String, prediction: CoinPrediction?) -> Unit = { _, _ -> },
     onNavigateToSnapHistory: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+
+    var hasStoragePermission by remember {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.WRITE_EXTERNAL_STORAGE
+            ) == PackageManager.PERMISSION_GRANTED
+        )
+    }
+
 
     // Initialize services
     val supabaseService = remember { SupabaseService(context) }
@@ -96,6 +109,29 @@ fun CameraScreen(
                     == PackageManager.PERMISSION_GRANTED
         )
     }
+
+    // Permission launchers
+    val cameraPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        hasCameraPermission = granted
+    }
+
+    val storagePermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        hasStoragePermission = granted
+    }
+
+    LaunchedEffect(Unit) {
+        if (!hasCameraPermission) {
+            cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+        }
+        if (!hasStoragePermission) {
+            storagePermissionLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+        }
+    }
+
 
     var focusState by remember { mutableStateOf(FocusState.SEARCHING) }
     var capturedImagePath by remember { mutableStateOf<String?>(null) }
@@ -133,7 +169,16 @@ fun CameraScreen(
         if (focusState == FocusState.FOCUSED && imageCapture != null) {
             focusState = FocusState.CAPTURING
 
+            // Create proper directory for saving images
+            val storageDir = context.getExternalFilesDir(Environment.DIRECTORY_PICTURES)
+            if (storageDir != null && !storageDir.exists()) {
+                storageDir.mkdirs()
+            }
+
             val file = File(context.cacheDir, "coin_${System.currentTimeMillis()}.jpg")
+
+            Log.d("CameraScreen", "Saving image to: ${file.absolutePath}")
+
             val outputOptions = ImageCapture.OutputFileOptions.Builder(file).build()
 
             imageCapture?.takePicture(
@@ -142,140 +187,205 @@ fun CameraScreen(
                 object : ImageCapture.OnImageSavedCallback {
                     override fun onImageSaved(output: ImageCapture.OutputFileResults) {
                         capturedImagePath = file.absolutePath
+
+                        if (file.exists()) {
+                            Log.d("CameraScreen", "File saved successfully: ${file.length()} bytes")
+                        } else {
+                            Log.e("CameraScreen", "File doesn't exist after save!")
+                            return
+                        }
+
                         focusState = FocusState.FOCUSED
 
-                        val userId = authManager.getUserId()
-                        Log.d("CameraScreen", "User ID: $userId")
-
                         scope.launch {
-                            isAnalyzing = true
+                            try {
+                                isAnalyzing = true
 
-                            // Analyze the coin
-                            val prediction = if (coinAnalysisService.isBackendAvailable()) {
-                                Log.d("CameraScreen", "Using real Python backend")
-                                coinAnalysisService.analyzeCoin(file.absolutePath)
-                            } else {
-                                Log.d("CameraScreen", "Using mock analysis")
-                                coinAnalysisService.analyzeCoinMock(file.absolutePath)
-                            }
-
-                            isAnalyzing = false
-                            coinPrediction = prediction
-
-                            if (prediction == null) {
-                                Log.e("CameraScreen", "Analysis failed")
-                                return@launch
-                            }
-
-                            // Convert to CoinResult
-                            val coinResult = prediction.toCoinResult()
-                            val resultType = when {
-                                coinResult.isNGC -> ResultType.SUCCESS
-                                prediction.confidence < 0.3 -> ResultType.NOT_RECOGNIZED
-                                else -> ResultType.NOT_NGC
-                            }
-
-                            // Build coin name
-                            val coinName = "${prediction.denomination}, ${prediction.country}, ${prediction.year}"
-                            val referencePrice = prediction.estimatedValue
-
-                            if (userId != null) {
-                                // User is signed in - save to cloud
-                                uploadState = UploadState.UPLOADING
-                                uploadProgress = 0.1f
-
-                                try {
-                                    // Test connection
-                                    val isConnected = supabaseService.testConnection()
-                                    if (!isConnected) {
-                                        throw Exception("Cannot connect to Supabase")
-                                    }
-
-                                    uploadProgress = 0.3f
-
-                                    // Upload image to Supabase storage
-                                    val cloudUrl = supabaseService.uploadImage(
-                                        file.absolutePath,
-                                        userId
-                                    )
-
-                                    if (cloudUrl.isBlank()) {
-                                        throw Exception("Upload returned empty URL")
-                                    }
-
-                                    uploadProgress = 0.6f
-
-                                    // Save coin capture metadata to database
-                                    val coinCaptureService = CoinCaptureService(context)
-                                    val saveResult = coinCaptureService.saveCoinCapture(
-                                        userId = userId,
-                                        coinName = coinName,
-                                        referencePrice = referencePrice ?: "",
-                                        country = prediction.country,
-                                        year = prediction.year,
-                                        denomination = prediction.denomination,
-                                        confidence = prediction.confidence,
-                                        imageUrl = cloudUrl,
-                                        localPath = file.absolutePath,
-                                        collectionId = null // Can be assigned later
-                                    )
-
-                                    uploadProgress = 1.0f
-                                    delay(300)
-
-                                    saveResult.fold(
-                                        onSuccess = { capture ->
-                                            capturedCloudUrl = cloudUrl
-                                            uploadState = UploadState.SUCCESS
-                                            Log.d("CameraScreen", "Saved capture: ${capture.id}")
-
-                                            // Notify parent
-                                            onResultReady(file.absolutePath, cloudUrl, prediction)
-                                        },
-                                        onFailure = { error ->
-                                            Log.e("CameraScreen", "Save failed: ${error.message}")
-                                            uploadState = UploadState.FAILED
-                                            onResultReady(file.absolutePath, cloudUrl, prediction)
-                                        }
-                                    )
-
-                                } catch (e: Exception) {
-                                    Log.e("CameraScreen", "Upload failed: ${e.message}", e)
-                                    uploadState = UploadState.FAILED
-
-                                    // Save locally as fallback
-                                    val localStorage = LocalCoinStorage(context)
-                                    localStorage.saveLocal(
-                                        coinName = coinName,
-                                        referencePrice = referencePrice ?: "",
-                                        country = prediction.country,
-                                        year = prediction.year,
-                                        denomination = prediction.denomination,
-                                        confidence = prediction.confidence,
-                                        localPath = file.absolutePath
-                                    )
-
-                                    onResultReady(file.absolutePath, null, prediction)
-                                } finally {
-                                    delay(1000)
-                                    uploadState = UploadState.IDLE
-                                    uploadProgress = 0f
+                                // Step 1: Analyze the coin
+                                val prediction = if (coinAnalysisService.isBackendAvailable()) {
+                                    Log.d("CameraScreen", "Using real Python backend")
+                                    coinAnalysisService.analyzeCoin(file.absolutePath)
+                                } else {
+                                    Log.d("CameraScreen", "Using mock analysis")
+                                    coinAnalysisService.analyzeCoinMock(file.absolutePath)
                                 }
-                            } else {
-                                // User not signed in - save locally only
-                                val localStorage = LocalCoinStorage(context)
-                                localStorage.saveLocal(
-                                    coinName = coinName,
-                                    referencePrice = referencePrice ?: "",
-                                    country = prediction.country,
-                                    year = prediction.year,
-                                    denomination = prediction.denomination,
-                                    confidence = prediction.confidence,
-                                    localPath = file.absolutePath
-                                )
 
-                                showAuthRequired = true
-                                onResultReady(file.absolutePath, null, prediction)
+                                isAnalyzing = false
+
+                                if (prediction == null) {
+                                    Log.e("CameraScreen", "Analysis failed")
+                                    // Navigate anyway with null prediction
+                                    onNavigateToResult(file.absolutePath, null)
+                                    return@launch
+                                }
+
+                                coinPrediction = prediction
+                                Log.d("CameraScreen", "Prediction: ${prediction.coinType}, confidence: ${prediction.confidence}")
+
+                                // Step 2: Build coin data
+                                val coinName = "${prediction.denomination ?: prediction.coinType}, ${prediction.country}, ${prediction.year}"
+                                val referencePrice = prediction.estimatedValue ?: "$0.67-$1.06"
+
+                                Log.d("CameraScreen", "Coin name: $coinName, Price: $referencePrice")
+
+                                val userId = authManager.getUserId()
+                                Log.d("CameraScreen", "User ID: $userId")
+
+                                // Step 3: Save the coin data
+                                if (userId != null) {
+                                    // User is signed in - save to cloud
+                                    uploadState = UploadState.UPLOADING
+                                    uploadProgress = 0.1f
+
+                                    try {
+                                        Log.d("CameraScreen", "Testing Supabase connection...")
+                                        val isConnected = supabaseService.testConnection()
+
+                                        if (!isConnected) {
+                                            throw Exception("Cannot connect to Supabase")
+                                        }
+
+                                        Log.d("CameraScreen", "Connection OK, uploading image...")
+                                        uploadProgress = 0.3f
+
+                                        // Upload image to Supabase storage
+                                        val cloudUrl = supabaseService.uploadImage(
+                                            file.absolutePath,
+                                            userId
+                                        )
+
+                                        if (cloudUrl.isBlank()) {
+                                            throw Exception("Upload returned empty URL")
+                                        }
+
+                                        Log.d("CameraScreen", "Image uploaded to: $cloudUrl")
+                                        uploadProgress = 0.6f
+
+                                        // Save coin capture metadata to database
+                                        Log.d("CameraScreen", "Saving coin metadata...")
+                                        val coinCaptureService = CoinCaptureService(context)
+                                        val saveResult = coinCaptureService.saveCoinCapture(
+                                            userId = userId,
+                                            coinName = coinName,
+                                            referencePrice = referencePrice,
+                                            country = prediction.country,
+                                            year = prediction.year,
+                                            denomination = prediction.denomination ?: prediction.coinType,
+                                            confidence = prediction.confidence,
+                                            imageUrl = cloudUrl,
+                                            localPath = file.absolutePath,
+                                            collectionId = null
+                                        )
+
+                                        uploadProgress = 1.0f
+                                        delay(300)
+
+                                        saveResult.fold(
+                                            onSuccess = { capture ->
+                                                capturedCloudUrl = cloudUrl
+                                                uploadState = UploadState.SUCCESS
+                                                Log.d("CameraScreen", "✅ SUCCESS: Saved capture to Supabase: ${capture.id}")
+
+                                                delay(1500) // Show success message
+                                                uploadState = UploadState.IDLE
+
+                                                // NOW navigate after successful save
+                                                onNavigateToResult(file.absolutePath, prediction)
+                                            },
+                                            onFailure = { error ->
+                                                Log.e("CameraScreen", "❌ FAILED: Save to Supabase failed: ${error.message}", error)
+                                                uploadState = UploadState.FAILED
+
+                                                // Fallback to local storage
+                                                Log.d("CameraScreen", "Falling back to local storage...")
+                                                val localStorage = LocalCoinStorage(context)
+                                                val localCapture = localStorage.saveLocal(
+                                                    coinName = coinName,
+                                                    referencePrice = referencePrice,
+                                                    country = prediction.country,
+                                                    year = prediction.year,
+                                                    denomination = prediction.denomination ?: prediction.coinType,
+                                                    confidence = prediction.confidence,
+                                                    localPath = file.absolutePath
+                                                )
+
+                                                Log.d("CameraScreen", "✅ Saved locally with ID: ${localCapture.id}")
+
+                                                delay(1500)
+                                                uploadState = UploadState.IDLE
+
+                                                // Navigate after local save
+                                                onNavigateToResult(file.absolutePath, prediction)
+                                            }
+                                        )
+
+                                    } catch (e: Exception) {
+                                        Log.e("CameraScreen", "❌ Upload/Save error: ${e.message}", e)
+                                        uploadState = UploadState.FAILED
+
+                                        // Save locally as fallback
+                                        Log.d("CameraScreen", "Exception caught, saving locally...")
+                                        try {
+                                            val localStorage = LocalCoinStorage(context)
+                                            val localCapture = localStorage.saveLocal(
+                                                coinName = coinName,
+                                                referencePrice = referencePrice,
+                                                country = prediction.country,
+                                                year = prediction.year,
+                                                denomination = prediction.denomination ?: prediction.coinType,
+                                                confidence = prediction.confidence,
+                                                localPath = file.absolutePath
+                                            )
+
+                                            Log.d("CameraScreen", "✅ Saved locally with ID: ${localCapture.id}")
+                                        } catch (localError: Exception) {
+                                            Log.e("CameraScreen", "❌ Local save also failed: ${localError.message}", localError)
+                                        }
+
+                                        delay(1500)
+                                        uploadState = UploadState.IDLE
+
+                                        // Navigate anyway
+                                        onNavigateToResult(file.absolutePath, prediction)
+                                    }
+                                } else {
+                                    // User not signed in - save locally only
+                                    Log.d("CameraScreen", "No user ID, saving locally...")
+
+                                    try {
+                                        val localStorage = LocalCoinStorage(context)
+                                        val localCapture = localStorage.saveLocal(
+                                            coinName = coinName,
+                                            referencePrice = referencePrice,
+                                            country = prediction.country,
+                                            year = prediction.year,
+                                            denomination = prediction.denomination ?: prediction.coinType,
+                                            confidence = prediction.confidence,
+                                            localPath = file.absolutePath
+                                        )
+
+                                        Log.d("CameraScreen", "✅ Saved locally with ID: ${localCapture.id}")
+
+                                        // Show auth required dialog
+                                        showAuthRequired = true
+                                        delay(500)
+
+                                        // Navigate after local save
+                                        onNavigateToResult(file.absolutePath, prediction)
+
+                                    } catch (e: Exception) {
+                                        Log.e("CameraScreen", "❌ Local save failed: ${e.message}", e)
+                                        // Navigate anyway
+                                        onNavigateToResult(file.absolutePath, prediction)
+                                    }
+                                }
+
+                            } catch (e: Exception) {
+                                Log.e("CameraScreen", "❌ Critical error in capture flow: ${e.message}", e)
+                                isAnalyzing = false
+                                uploadState = UploadState.IDLE
+                                // Navigate with null prediction
+                                onNavigateToResult(file.absolutePath, null)
                             }
                         }
                     }
@@ -283,11 +393,25 @@ fun CameraScreen(
                     override fun onError(exc: ImageCaptureException) {
                         focusState = FocusState.FOCUSED
                         Log.e("CameraScreen", "Capture failed: ${exc.message}", exc)
+                        when (exc.imageCaptureError) {
+                            ImageCapture.ERROR_CAMERA_CLOSED -> {
+                                Log.e("CameraScreen", "Camera was closed")
+                            }
+
+                            ImageCapture.ERROR_FILE_IO -> {
+                                Log.e("CameraScreen", "File I/O error - check permissions")
+                            }
+
+                            else -> {
+                                Log.e("CameraScreen", "Unknown error: ${exc.cause}")
+                            }
+                        }
                     }
                 }
             )
         }
     }
+
 
     Box(modifier = Modifier.fillMaxSize()) {
         if (hasCameraPermission) {

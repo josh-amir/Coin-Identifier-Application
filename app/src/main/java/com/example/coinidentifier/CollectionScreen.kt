@@ -57,86 +57,102 @@ fun CollectionsTabContent(
 ) {
     val cs = MaterialTheme.colorScheme
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp)
+    // FIXED: Use LazyColumn instead of Column with verticalScroll
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         // Portfolio Card
-        PortfolioCard(totalValue = totalValue, totalCoins = totalCoins)
-
-        Spacer(modifier = Modifier.height(24.dp))
+        item {
+            PortfolioCard(totalValue = totalValue, totalCoins = totalCoins)
+        }
 
         // Collections Header
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                "My Collections",
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Bold,
-                color = cs.onBackground
-            )
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    "My Collections",
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = cs.onBackground
+                )
 
-            TextButton(onClick = onAddCollection) {
-                Text("Add New")
+                TextButton(onClick = onAddCollection) {
+                    Text("Add New")
+                }
             }
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
-
-        // Collections Grid
+        // Collections Grid or Empty State
         if (collections.isEmpty()) {
             // Empty state
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(200.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(cs.surfaceVariant.copy(alpha = 0.3f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+            item {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(200.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(cs.surfaceVariant.copy(alpha = 0.3f)),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        Icons.Filled.FolderOpen,
-                        contentDescription = null,
-                        tint = cs.onSurfaceVariant,
-                        modifier = Modifier.size(48.dp)
-                    )
-                    Text(
-                        "No collections yet",
-                        fontSize = 16.sp,
-                        color = cs.onSurfaceVariant
-                    )
-                    Text(
-                        "Create your first collection",
-                        fontSize = 14.sp,
-                        color = cs.onSurfaceVariant.copy(alpha = 0.7f)
-                    )
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            Icons.Filled.FolderOpen,
+                            contentDescription = null,
+                            tint = cs.onSurfaceVariant,
+                            modifier = Modifier.size(48.dp)
+                        )
+                        Text(
+                            "No collections yet",
+                            fontSize = 16.sp,
+                            color = cs.onSurfaceVariant
+                        )
+                        Text(
+                            "Create your first collection",
+                            fontSize = 14.sp,
+                            color = cs.onSurfaceVariant.copy(alpha = 0.7f)
+                        )
+                    }
                 }
             }
         } else {
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(2),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-                horizontalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                items(collections) { collection ->
-                    CollectionCard(
-                        collection = collection,
-                        onClick = { onCollectionClick(collection) }
-                    )
+            // FIXED: Use items with chunked to create grid layout
+            val chunkedCollections = collections.chunked(2)
+
+            items(chunkedCollections) { rowItems ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    rowItems.forEach { collection ->
+                        Box(modifier = Modifier.weight(1f)) {
+                            CollectionCard(
+                                collection = collection,
+                                onClick = { onCollectionClick(collection) }
+                            )
+                        }
+                    }
+
+                    // Add empty space if odd number of items in row
+                    if (rowItems.size == 1) {
+                        Spacer(modifier = Modifier.weight(1f))
+                    }
                 }
             }
         }
 
-        Spacer(modifier = Modifier.height(80.dp))
+        // Bottom padding
+        item {
+            Spacer(modifier = Modifier.height(64.dp))
+        }
     }
 }
 
@@ -207,7 +223,7 @@ fun PortfolioCard(totalValue: Double, totalCoins: Int) {
                     ) {
                         Text(
                             "View Portfolio",
-                            fontSize = 12.sp,
+                            fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color.White
                         )
@@ -528,7 +544,7 @@ fun CollectionScreen(
 
 // Updated SnapHistoryTabContent with loading states
 @Composable
-private fun SnapHistoryTabContent(
+fun SnapHistoryTabContent(
     snapHistory: List<SnapHistoryItem>,
     isLoading: Boolean,
     errorMessage: String?,
@@ -776,7 +792,7 @@ private fun SnapHistoryCard(
 }
 
 // Helper functions
-private fun formatTimestamp(isoDate: String): String {
+fun formatTimestamp(isoDate: String): String {
     return try {
         val inputFormat = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.getDefault())
         val date = inputFormat.parse(isoDate) ?: return "Unknown"
@@ -797,7 +813,7 @@ private fun formatTimestamp(isoDate: String): String {
     }
 }
 
-private fun formatLocalTimestamp(timestamp: Long): String {
+fun formatLocalTimestamp(timestamp: Long): String {
     val now = System.currentTimeMillis()
     val diffInDays = ((now - timestamp) / (1000 * 60 * 60 * 24)).toInt()
 

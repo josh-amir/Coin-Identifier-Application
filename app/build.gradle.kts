@@ -115,6 +115,17 @@ dependencies {
 
     // For image compression
     implementation("id.zelory:compressor:3.0.1")
+    // Supabase
+    implementation("io.github.jan-tennert.supabase:postgrest-kt:2.0.0") // or latest version
+    implementation("io.github.jan-tennert.supabase:storage-kt:2.0.0")
+    implementation("io.github.jan-tennert.supabase:realtime-kt:2.0.0")
+
+    // Ktor (required by Supabase)
+    implementation("io.ktor:ktor-client-android:2.3.7")
+    implementation("io.ktor:ktor-client-core:2.3.7")
+    implementation("io.ktor:ktor-utils:2.3.7")
+    // Kotlinx Serialization
+
 
 
 }

@@ -71,7 +71,6 @@ class MainActivity : ComponentActivity() {
         }
     }
 }
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MainAppScreen(
@@ -79,15 +78,20 @@ fun MainAppScreen(
     onDarkThemeChange: (Boolean) -> Unit
 ) {
     var currentScreen by remember { mutableStateOf("Splash") }
+    var collectionInitialTab by remember { mutableStateOf(0) } // ADD THIS
     var selectedCoin by remember { mutableStateOf<CoinArticle?>(null) }
     var selectedGuide by remember { mutableStateOf<com.example.coinidentifier.data.GuideArticle?>(null) }
     var selectedTrivia by remember { mutableStateOf<com.example.coinidentifier.data.TriviaArticle?>(null) }
+
+    // ADD: State for coin result navigation
+    var coinResultToShow by remember { mutableStateOf<CoinResult?>(null) }
+    var capturedImagePath by remember { mutableStateOf<String?>(null) }
 
     val context = LocalContext.current
     val authManager = remember { AuthManager(context) }
 
     val showBottomBar = when (currentScreen) {
-        "Splash", "Auth", "Login", "SignUp", "CoinDetail", "GuideDetail", "TriviaDetail" -> false
+        "Splash", "Auth", "Login", "SignUp", "CoinDetail", "GuideDetail", "TriviaDetail", "CoinResult" -> false
         else -> true
     }
 
@@ -98,7 +102,6 @@ fun MainAppScreen(
                     containerColor = MaterialTheme.colorScheme.surface,
                     contentColor = MaterialTheme.colorScheme.onSurface
                 ) {
-
                     NavigationBarItem(
                         icon = {
                             Icon(
@@ -132,13 +135,15 @@ fun MainAppScreen(
                             Text(
                                 "Collection",
                                 fontSize = 10.sp,
-                                maxLines = 1,
                                 color = if (currentScreen == "Collection") MaterialTheme.colorScheme.primary
                                 else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         },
                         selected = currentScreen == "Collection",
-                        onClick = { currentScreen = "Collection" }
+                        onClick = {
+                            collectionInitialTab = 0 // Reset to Collections tab
+                            currentScreen = "Collection"
+                        }
                     )
 
                     NavigationBarItem(
@@ -217,38 +222,34 @@ fun MainAppScreen(
                 "Auth" -> AuthScreen(
                     onLoginSuccess = {
                         Toast.makeText(context, "Welcome back!", Toast.LENGTH_SHORT).show()
-                        currentScreen = "Home"},
+                        currentScreen = "Home"
+                    },
                     onSkip = { currentScreen = "Home" },
                     authManager = authManager,
-
                 )
 
                 "Home" -> {
                     if (selectedCoin != null) {
-                        // Show coin detail from home
                         CoinDetailScreen(
                             coin = selectedCoin!!,
                             onBack = { selectedCoin = null }
                         )
                     } else if (selectedGuide != null) {
-                        // Show guide detail from home
                         GuideDetailScreen(
                             guide = selectedGuide!!,
                             onBack = { selectedGuide = null }
                         )
                     } else if (selectedTrivia != null) {
-                        // Show trivia detail from home
                         TriviaDetailScreen(
                             trivia = selectedTrivia!!,
                             onBack = { selectedTrivia = null }
                         )
                     } else {
-                        // Show home screen
                         HomeScreenContent(
                             onStartScan = { currentScreen = "Scan" },
                             onCoinClick = { coin ->
                                 selectedCoin = coin
-                                currentScreen = "Home" // Stay on home but show detail
+                                currentScreen = "Home"
                             },
                             onGuideClick = { guide ->
                                 selectedGuide = guide
@@ -263,13 +264,25 @@ fun MainAppScreen(
                 }
 
                 "Scan" -> CameraScreen(
-                    onResultReady = { imagePath, cloudUrl, prediction ->
-                        // Optionally navigate somewhere or show toast
-                        Toast.makeText(context, "Coin captured!", Toast.LENGTH_SHORT).show()
+                    onNavigateToResult = { imagePath, prediction ->
+                        // Store the result and navigate to CoinResult screen
+                        capturedImagePath = imagePath
+
+                        // Map prediction to CoinResult
+                        val predictionString = prediction.toString()
+                        coinResultToShow = when (predictionString.lowercase()) {
+                            "1 peso", "1peso", "₱1" -> MockCoinResults.getOnePeso()
+                            "5 peso", "5peso", "₱5" -> MockCoinResults.getFivePeso()
+                            "10 peso", "10peso", "₱10" -> MockCoinResults.getTenPeso()
+                            "20 peso", "20peso", "₱20" -> MockCoinResults.getTwentyPeso()
+                            else -> MockCoinResults.getOnePeso() // Default fallback
+                        }
+
+                        currentScreen = "CoinResult"
                     },
                     onNavigateToSnapHistory = {
+                        collectionInitialTab = 1 // Set to Snap History tab
                         currentScreen = "Collection"
-                        // Set initialTab to 1 to show Snap History
                     }
                 )
 
@@ -283,7 +296,16 @@ fun MainAppScreen(
                 "Team" -> DevelopersScreen()
 
                 "Collection" -> CollectionScreen(
-                    onOpenScanner = { currentScreen = "Scan" }
+                    onOpenScanner = { currentScreen = "Scan" },
+                    onOpenCollectionDetail = { collection ->
+                        // Handle collection detail navigation if needed
+                        Toast.makeText(context, "Opening ${collection.name}", Toast.LENGTH_SHORT).show()
+                    },
+                    onSnapHistoryItemClick = { snapItem ->
+                        // Handle snap history item click if needed
+                        Toast.makeText(context, "Clicked ${snapItem.coinName}", Toast.LENGTH_SHORT).show()
+                    },
+                    initialTab = collectionInitialTab // Move to end to match signature
                 )
 
                 "Explore" -> {
@@ -306,7 +328,7 @@ fun MainAppScreen(
                         ExploreScreen(
                             onCoinClick = { coin ->
                                 selectedCoin = coin
-                                currentScreen = "Explore" // Stay on explore but show detail
+                                currentScreen = "Explore"
                             },
                             onGuideClick = { guide ->
                                 selectedGuide = guide
@@ -355,8 +377,25 @@ fun MainAppScreen(
                         )
                     }
                 }
+
+                // ADD: CoinResult screen
+                "CoinResult" -> {
+                    coinResultToShow?.let { result ->
+                        CoinResultScreen(
+                            coinResult = result,
+                            resultType = if (result.isNGC) ResultType.SUCCESS else ResultType.NOT_NGC,
+                            capturedImagePath = capturedImagePath,
+                            onScanAgain = { currentScreen = "Scan" },
+                            onAddToCollection = {
+                                Toast.makeText(context, "Added to collection!", Toast.LENGTH_SHORT).show()
+                                collectionInitialTab = 1 // Go to Snap History
+                                currentScreen = "Collection"
+                            },
+                            onBack = { currentScreen = "Scan" }
+                        )
+                    }
+                }
             }
         }
     }
 }
-

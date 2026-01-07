@@ -26,7 +26,7 @@ data class CoinCapture(
     val confidence: Float? = null,
     val image_url: String,
     val local_path: String? = null,
-    val created_at: String,
+    val created_at: String = "",
     val collection_id: String? = null
 )
 
@@ -45,9 +45,11 @@ data class InsertCoinCaptureRequest(
 )
 
 class CoinCaptureService(private val context: Context) {
-    private val supabaseUrl = BuildConfig.SUPABASE_URL
-    private val supabaseKey = BuildConfig.SUPABASE_ANON_KEY
-
+    companion object {
+        private const val TAG = "CoinCaptureService"
+        private val supabaseUrl = BuildConfig.SUPABASE_URL
+        private val supabaseKey = BuildConfig.SUPABASE_ANON_KEY
+    }
     private val client = HttpClient {
         // Ktor configuration
     }

@@ -51,7 +51,6 @@ fun SettingsScreen(
     onDarkThemeEnabledChange: (Boolean) -> Unit,
     currentCurrency: String = "PHP",
     onCurrencyChange: (String) -> Unit = {},
-    currentLanguage: String = "en",
     onContactSupport: () -> Unit = {}
 ) {
     val context = LocalContext.current
@@ -70,18 +69,6 @@ fun SettingsScreen(
     val notificationsEnabled by settingsManager.notificationsEnabled.collectAsState()
     val hapticFeedback by settingsManager.hapticFeedback.collectAsState()
     val ttsEnabled by settingsManager.ttsEnabled.collectAsState()
-
-    var displayLanguage by remember {
-        mutableStateOf(
-            when(currentLanguage) {
-                "tl" -> "Filipino (Tagalog)"
-                "ceb" -> "Cebuano"
-                else -> "English"
-            }
-        )
-    }
-
-    var showLanguageDialog by remember { mutableStateOf(false) }
     var showClearHistoryDialog by remember { mutableStateOf(false) }
     var showPrivacyDialog by remember { mutableStateOf(false) }
     var showAboutDialog by remember { mutableStateOf(false) }
@@ -93,14 +80,6 @@ fun SettingsScreen(
     DisposableEffect(Unit) {
         onDispose {
             soundHelper.release()
-        }
-    }
-
-    LaunchedEffect(currentLanguage) {
-        displayLanguage = when(currentLanguage) {
-            "tl" -> "Filipino (Tagalog)"
-            "ceb" -> "Cebuano"
-            else -> "English"
         }
     }
 
@@ -133,16 +112,6 @@ fun SettingsScreen(
             onCheckedChange = {
                 // if (hapticFeedback) // hapticHelper.performHapticFeedback()
                 onDarkThemeEnabledChange(it)
-            }
-        )
-
-        SettingsItem(
-            icon = Icons.Outlined.Language,
-            title = "Language",
-            value = displayLanguage,
-            onClick = {
-                // if (hapticFeedback) // hapticHelper.performHapticFeedback()
-                showLanguageDialog = true
             }
         )
 
@@ -338,40 +307,6 @@ fun SettingsScreen(
         }
 
         Spacer(modifier = Modifier.height(80.dp))
-    }
-
-    if (showLanguageDialog) {
-        SimpleOptionDialog(
-            title = "Select Language",
-            options = listOf("English", "Filipino (Tagalog)", "Cebuano"),
-            onOptionSelected = { selected ->
-                displayLanguage = selected
-                showLanguageDialog = false
-
-                val code = when (selected) {
-                    "Filipino (Tagalog)" -> "tl"
-                    "Cebuano" -> "ceb"
-                    else -> "en"
-                }
-
-                // Save language preference BEFORE restarting
-                settingsManager.setCurrentLanguage(code)
-
-                // Set locale and restart app
-                LocaleHelper.setLocale(context, code)
-
-                Toast.makeText(context, "Restarting app to apply language...", Toast.LENGTH_SHORT).show()
-
-                // Restart the app with delay to show toast
-                android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
-                    val intent = Intent(context, MainActivity::class.java)
-                    intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
-                    context.startActivity(intent)
-                    (context as? Activity)?.finish()
-                }, 500) // 500ms delay
-            },
-            onDismiss = { showLanguageDialog = false }
-        )
     }
 
     if (showClearHistoryDialog) {

@@ -422,7 +422,6 @@ fun MainAppScreen(darkTheme: Boolean, onDarkThemeChange: (Boolean) -> Unit) {
                             onDarkThemeEnabledChange = onDarkThemeChange,
                             currentCurrency = currentCurrency,
                             onCurrencyChange = { newCurrency -> currentCurrency = newCurrency },
-                            currentLanguage = currentLanguage,
                             onContactSupport = { navigateTo("ContactSupport") }
                         )
 

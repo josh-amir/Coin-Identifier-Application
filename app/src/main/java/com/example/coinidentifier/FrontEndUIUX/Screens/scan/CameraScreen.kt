@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -40,6 +41,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import com.example.coinidentifier.R
 import com.example.coinidentifier.utils.SettingsManager
+import com.example.coinidentifier.utils.HapticFeedbackHelper
 import kotlinx.coroutines.delay
 
 // ============================================
@@ -65,6 +67,7 @@ fun CameraScreen(
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val cs = MaterialTheme.colorScheme
+    val view = LocalView.current // GET COMPOSE VIEW FOR HAPTICS
 
     androidx.activity.compose.BackHandler(onBack = onClose)
 
@@ -72,6 +75,7 @@ fun CameraScreen(
     val settingsManager = remember { SettingsManager.getInstance(context) }
     val soundHelper = remember { com.example.coinidentifier.utils.SoundHelper(context) }
     val ttsHelper = remember { com.example.coinidentifier.utils.TTSHelper(context) }
+    val hapticHelper = remember { HapticFeedbackHelper(context) } // ADD THIS
 
     val showGrid by settingsManager.showGrid.collectAsState()
     val soundEnabled by settingsManager.soundEnabled.collectAsState()
@@ -191,14 +195,14 @@ fun CameraScreen(
             BottomControlsBar(
                 onCaptureClick = {
                     if (focusState == FocusState.FOCUSED && capturedImagePath == null) {
-                        // Play sound if enabled
-                        if (soundEnabled) {
-                            soundHelper.playScanSound()
+                        // ✅ TRIGGER HAPTIC FEEDBACK (FIXED)
+                        if (hapticEnabled) {
+                            hapticHelper.performHapticFeedback(HapticFeedbackHelper.HapticType.CLICK)
                         }
 
-                        // Trigger haptic feedback if enabled
-                        if (hapticEnabled) {
-                            performHapticFeedback(context)
+                        // ✅ PLAY CAMERA SHUTTER SOUND (FIXED)
+                        if (soundEnabled) {
+                            soundHelper.playScanSound()
                         }
 
                         // Trigger TTS feedback if enabled
@@ -330,7 +334,7 @@ fun TopControlsBar(
 }
 
 // ============================================
-// FOCUS FRAME - FIXED: Green text when FOCUSED, removed double border
+// FOCUS FRAME
 // ============================================
 
 @Composable
@@ -355,7 +359,7 @@ fun FocusFrame(
         modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        // Status Message - FIXED: Green text when FOCUSED
+        // Status Message
         AnimatedContent(
             targetState = focusState,
             transitionSpec = {
@@ -366,7 +370,7 @@ fun FocusFrame(
             Surface(
                 color = when (state) {
                     FocusState.SEARCHING -> Color.White.copy(alpha = 0.9f)
-                    FocusState.FOCUSED -> Color(0xFF4CAF50).copy(alpha = 0.95f) // Green background
+                    FocusState.FOCUSED -> Color(0xFF4CAF50).copy(alpha = 0.95f)
                     FocusState.CAPTURING -> cs.primary.copy(alpha = 0.95f)
                 },
                 shape = RoundedCornerShape(20.dp)
@@ -377,7 +381,7 @@ fun FocusFrame(
                         FocusState.FOCUSED -> "Nailed it! Now take a shot"
                         FocusState.CAPTURING -> "Capturing..."
                     },
-                    color = if (state == FocusState.SEARCHING) Color.Black else Color.White, // White text on green
+                    color = if (state == FocusState.SEARCHING) Color.Black else Color.White,
                     fontWeight = FontWeight.Bold,
                     fontSize = 14.sp,
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp)
@@ -387,21 +391,18 @@ fun FocusFrame(
 
         Spacer(modifier = Modifier.height(24.dp))
 
-        // FIXED: Just corner brackets, no border box
         Box(
             modifier = Modifier.size(280.dp),
             contentAlignment = Alignment.Center
         ) {
-            // Corner Brackets ONLY
             CornerBrackets(
                 color = when (focusState) {
                     FocusState.SEARCHING -> Color.White.copy(alpha = alpha)
-                    FocusState.FOCUSED -> Color(0xFF4CAF50) // Green brackets
+                    FocusState.FOCUSED -> Color(0xFF4CAF50)
                     FocusState.CAPTURING -> cs.primary
                 }
             )
 
-            // Center crosshair
             Icon(
                 imageVector = Icons.Filled.Add,
                 contentDescription = null,
@@ -412,7 +413,6 @@ fun FocusFrame(
     }
 }
 
-// FIXED: Removed duplicate border, just brackets
 @Composable
 fun BoxScope.CornerBrackets(color: Color) {
     val bracketLength = 40.dp
@@ -686,7 +686,6 @@ fun SnapTipsDialog(onDismiss: () -> Unit) {
                     "Got It",
                     fontWeight = FontWeight.Bold,
                     fontSize = 16.sp,
-                    modifier = Modifier.padding(vertical = 4.dp),
                     color = cs.onPrimary
                 )
             }
@@ -893,7 +892,6 @@ fun GridOverlay(modifier: Modifier = Modifier) {
             val strokeWidth = 2f
             val gridColor = Color.White.copy(alpha = 0.5f)
 
-            // Vertical lines (divide into thirds)
             val verticalStep = size.width / 3
             for (i in 1..2) {
                 val x = verticalStep * i
@@ -905,7 +903,6 @@ fun GridOverlay(modifier: Modifier = Modifier) {
                 )
             }
 
-            // Horizontal lines (divide into thirds)
             val horizontalStep = size.height / 3
             for (i in 1..2) {
                 val y = horizontalStep * i
@@ -918,26 +915,4 @@ fun GridOverlay(modifier: Modifier = Modifier) {
             }
         }
     )
-}
-
-// ============================================
-// HAPTIC FEEDBACK HELPER
-// ============================================
-
-private fun performHapticFeedback(context: android.content.Context) {
-    try {
-        // Get the root view to perform haptic feedback
-        val activity = context as? android.app.Activity
-        activity?.window?.decorView?.findViewById<View>(android.R.id.content)?.let { view ->
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                // Use more modern haptic feedback for Android 11+
-                view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
-            } else {
-                // Use standard click feedback for older versions
-                view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-            }
-        }
-    } catch (e: Exception) {
-        // Silently fail if haptic feedback is not available
-    }
 }

@@ -1,58 +1,81 @@
 package com.example.coinidentifier.utils
 
 import android.content.Context
-import android.media.MediaPlayer
 import android.media.AudioAttributes
+import android.media.AudioManager
+import android.media.MediaActionSound
 
+/**
+ * Enhanced SoundHelper that uses Android's built-in camera shutter sound
+ * for better user experience
+ */
 class SoundHelper(private val context: Context) {
 
-    private var scanSound: MediaPlayer? = null
-    private var successSound: MediaPlayer? = null
+    private var mediaActionSound: MediaActionSound? = null
+    private val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
 
+    init {
+        try {
+            // Use Android's built-in camera shutter sound
+            mediaActionSound = MediaActionSound().apply {
+                load(MediaActionSound.SHUTTER_CLICK)
+                load(MediaActionSound.FOCUS_COMPLETE)
+            }
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+    }
+
+    /**
+     * Plays camera shutter sound (when taking photo)
+     */
     fun playScanSound() {
         try {
-            scanSound?.release()
-            scanSound = MediaPlayer().apply {
-                setAudioAttributes(
-                    AudioAttributes.Builder()
-                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                        .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
-                        .build()
-                )
-                // Using system sound - replace with custom sound if needed
-                setDataSource(context, android.provider.Settings.System.DEFAULT_NOTIFICATION_URI)
-                prepare()
-                start()
+            // Check if device is not in silent mode
+            if (audioManager.ringerMode != AudioManager.RINGER_MODE_SILENT) {
+                mediaActionSound?.play(MediaActionSound.SHUTTER_CLICK)
             }
         } catch (e: Exception) {
             e.printStackTrace()
         }
     }
 
+    /**
+     * Plays success sound (when coin is identified)
+     */
     fun playSuccessSound() {
         try {
-            successSound?.release()
-            successSound = MediaPlayer().apply {
-                setAudioAttributes(
-                    AudioAttributes.Builder()
-                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                        .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
-                        .build()
-                )
-                setDataSource(context, android.provider.Settings.System.DEFAULT_NOTIFICATION_URI)
-                prepare()
-                start()
+            // Check if device is not in silent mode
+            if (audioManager.ringerMode != AudioManager.RINGER_MODE_SILENT) {
+                mediaActionSound?.play(MediaActionSound.FOCUS_COMPLETE)
             }
         } catch (e: Exception) {
             e.printStackTrace()
         }
     }
 
+    /**
+     * Plays focus sound (when coin is detected/focused)
+     */
+    fun playFocusSound() {
+        try {
+            if (audioManager.ringerMode != AudioManager.RINGER_MODE_SILENT) {
+                mediaActionSound?.play(MediaActionSound.FOCUS_COMPLETE)
+            }
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+    }
+
+    /**
+     * Release resources
+     */
     fun release() {
-        scanSound?.release()
-        successSound?.release()
-        scanSound = null
-        successSound = null
+        try {
+            mediaActionSound?.release()
+            mediaActionSound = null
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
     }
 }
-

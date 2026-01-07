@@ -93,20 +93,6 @@ fun ExploreScreen(
                                 modifier = Modifier.padding(top = 2.dp)
                             )
                         }
-
-                        // Stats indicator
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            StatsChip(
-                                value = ContentDataManager.guideArticles.size.toString(),
-                                label = "Guides",
-                                cs = cs
-                            )
-                            StatsChip(
-                                value = ContentDataManager.coinArticles.size.toString(),
-                                label = "Coins",
-                                cs = cs
-                            )
-                        }
                     }
 
                     Spacer(modifier = Modifier.height(16.dp))
@@ -171,46 +157,18 @@ fun ExploreScreen(
             },
             divider = {}
         ) {
-            listOf(
-                Triple(0, Icons.AutoMirrored.Filled.MenuBook, "Guides"),
-                Triple(1, Icons.Filled.MonetizationOn, "Coins"),
-                Triple(2, Icons.Filled.Lightbulb, "Trivia")
-            ).forEach { (index, icon, label) ->
+            listOf("Guides", "Coins", "Trivia").forEachIndexed { index, label ->
                 Tab(
                     selected = selectedTab == index,
                     onClick = { selectedTab = index },
-                    modifier = Modifier.padding(vertical = 14.dp)
+                    modifier = Modifier.padding(vertical = 12.dp)
                 ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(if (selectedTab == index) 42.dp else 38.dp)
-                                .clip(CircleShape)
-                                .background(
-                                    if (selectedTab == index)
-                                        cs.primaryContainer
-                                    else
-                                        cs.surfaceVariant.copy(alpha = 0.5f)
-                                ),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                icon,
-                                contentDescription = null,
-                                modifier = Modifier.size(if (selectedTab == index) 22.dp else 20.dp),
-                                tint = if (selectedTab == index) cs.onPrimaryContainer else cs.onSurfaceVariant
-                            )
-                        }
-                        Text(
-                            label,
-                            fontSize = if (selectedTab == index) 13.sp else 12.sp,
-                            fontWeight = if (selectedTab == index) FontWeight.Bold else FontWeight.Medium,
-                            color = if (selectedTab == index) cs.primary else cs.onSurfaceVariant.copy(alpha = 0.7f)
-                        )
-                    }
+                    Text(
+                        label,
+                        fontSize = if (selectedTab == index) 16.sp else 14.sp,
+                        fontWeight = if (selectedTab == index) FontWeight.Bold else FontWeight.Medium,
+                        color = if (selectedTab == index) cs.primary else cs.onSurfaceVariant
+                    )
                 }
             }
         }
@@ -222,34 +180,6 @@ fun ExploreScreen(
             0 -> GuidesTabContent(searchQuery, onGuideClick)
             1 -> CoinsTabContent(searchQuery, onCoinClick)
             2 -> TriviaTabContent(searchQuery, onTriviaClick)
-        }
-    }
-}
-
-@Composable
-private fun StatsChip(value: String, label: String, cs: ColorScheme) {
-    Card(
-        shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = cs.secondaryContainer.copy(alpha = 0.5f)
-        )
-    ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text(
-                value,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.ExtraBold,
-                color = cs.onSecondaryContainer
-            )
-            Text(
-                label,
-                fontSize = 10.sp,
-                color = cs.onSecondaryContainer.copy(alpha = 0.7f),
-                fontWeight = FontWeight.Medium
-            )
         }
     }
 }

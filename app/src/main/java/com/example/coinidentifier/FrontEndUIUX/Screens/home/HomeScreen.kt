@@ -153,8 +153,8 @@ fun HomeScreenContent(
             Spacer(modifier = Modifier.height(24.dp))
             HeroSection(onStartScan)
 
-            Spacer(modifier = Modifier.height(24.dp))
-            StatsSection(currentCurrency = currentCurrency)
+            //Spacer(modifier = Modifier.height(24.dp))
+            //StatsSection(currentCurrency = currentCurrency)
 
             Spacer(modifier = Modifier.height(32.dp))
             PesoCoinGuidesSection(
@@ -455,7 +455,7 @@ private fun HeroSection(onStartScan: () -> Unit) {
     }
 }
 
-@Composable
+/*Composable
 private fun StatsSection(currentCurrency: String) {
     val cs = MaterialTheme.colorScheme
     val context = LocalContext.current
@@ -517,7 +517,7 @@ private fun StatItem(value: String, label: String) {
         )
     }
 }
-
+*/
 @Composable
 private fun PesoCoinGuidesSection(onViewAll: () -> Unit, onGuideClick: (GuideArticle) -> Unit) {
     val cs = MaterialTheme.colorScheme

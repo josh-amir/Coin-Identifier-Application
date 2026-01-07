@@ -71,7 +71,6 @@ fun SettingsScreen(
     val hapticFeedback by settingsManager.hapticFeedback.collectAsState()
     val ttsEnabled by settingsManager.ttsEnabled.collectAsState()
 
-    var displayCurrency by remember { mutableStateOf(currentCurrency) }
     var displayLanguage by remember {
         mutableStateOf(
             when(currentLanguage) {
@@ -82,7 +81,6 @@ fun SettingsScreen(
         )
     }
 
-    var showCurrencyDialog by remember { mutableStateOf(false) }
     var showLanguageDialog by remember { mutableStateOf(false) }
     var showClearHistoryDialog by remember { mutableStateOf(false) }
     var showPrivacyDialog by remember { mutableStateOf(false) }
@@ -96,11 +94,6 @@ fun SettingsScreen(
         onDispose {
             soundHelper.release()
         }
-    }
-
-    // Update display values when props change
-    LaunchedEffect(currentCurrency) {
-        displayCurrency = currentCurrency
     }
 
     LaunchedEffect(currentLanguage) {
@@ -239,21 +232,6 @@ fun SettingsScreen(
         )
 
         SettingsItem(
-            icon = Icons.Outlined.Paid,
-            title = "Currency Display",
-            value = when(displayCurrency) {
-                "USD" -> "USD ($)"
-                "EUR" -> "EUR (€)"
-                "JPY" -> "JPY (¥)"
-                else -> "PHP (₱)"
-            },
-            onClick = {
-                // if (hapticFeedback) // hapticHelper.performHapticFeedback()
-                showCurrencyDialog = true
-            }
-        )
-
-        SettingsItem(
             icon = Icons.Outlined.Delete,
             title = "Clear Scan History",
             onClick = {
@@ -360,27 +338,6 @@ fun SettingsScreen(
         }
 
         Spacer(modifier = Modifier.height(80.dp))
-    }
-
-    // --- DIALOGS ---
-    if (showCurrencyDialog) {
-        SimpleOptionDialog(
-            title = "Select Currency",
-            options = listOf("PHP (₱)", "USD ($)", "EUR (€)", "JPY (¥)"),
-            onOptionSelected = { selected ->
-                val currencyCode = when(selected) {
-                    "USD ($)" -> "USD"
-                    "EUR (€)" -> "EUR"
-                    "JPY (¥)" -> "JPY"
-                    else -> "PHP"
-                }
-                displayCurrency = currencyCode
-                onCurrencyChange(currencyCode)
-                showCurrencyDialog = false
-                Toast.makeText(context, "Currency changed to $currencyCode", Toast.LENGTH_SHORT).show()
-            },
-            onDismiss = { showCurrencyDialog = false }
-        )
     }
 
     if (showLanguageDialog) {
@@ -679,7 +636,6 @@ fun AboutDialog(
 fun ProfileSection(onOpenProfile: () -> Unit) {
     val cs = MaterialTheme.colorScheme
 
-    // Premium gradient background
     val gradientBrush = Brush.linearGradient(
         colors = listOf(
             cs.primary.copy(alpha = 0.15f),
@@ -707,7 +663,7 @@ fun ProfileSection(onOpenProfile: () -> Unit) {
                     .padding(20.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Avatar with border and badge
+                // Avatar with border
                 Box {
                     Box(
                         modifier = Modifier
@@ -754,31 +710,12 @@ fun ProfileSection(onOpenProfile: () -> Unit) {
                         color = cs.onSurface
                     )
                     Spacer(modifier = Modifier.height(4.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            Icons.Filled.Stars,
-                            contentDescription = null,
-                            tint = cs.primary,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            "Elite Collector",
-                            fontSize = 13.sp,
-                            color = cs.onSurfaceVariant,
-                            fontWeight = FontWeight.Medium
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    // Stats row
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(16.dp)
-                    ) {
-                        StatItem("24", "Coins", cs)
-                        StatItem("5", "Collections", cs)
-                        StatItem("89", "Points", cs)
-                    }
+                    Text(
+                        "Edit Profile",
+                        fontSize = 14.sp,
+                        color = cs.primary,
+                        fontWeight = FontWeight.Medium
+                    )
                 }
 
                 Icon(
@@ -789,23 +726,6 @@ fun ProfileSection(onOpenProfile: () -> Unit) {
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun StatItem(value: String, label: String, cs: ColorScheme) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(
-            value,
-            fontSize = 16.sp,
-            fontWeight = FontWeight.Bold,
-            color = cs.onSurface
-        )
-        Text(
-            label,
-            fontSize = 11.sp,
-            color = cs.onSurfaceVariant
-        )
     }
 }
 

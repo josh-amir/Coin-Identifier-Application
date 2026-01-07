@@ -182,7 +182,7 @@ fun MainAppScreen(darkTheme: Boolean, onDarkThemeChange: (Boolean) -> Unit) {
     }
 
     val showBottomBar = currentScreen !in listOf("Splash", "Auth", "Login", "SignUp", "ContactSupport", "Search") &&
-            selectedGuide == null && selectedCoin == null && selectedTrivia == null && selectedCollection == null
+            selectedGuide == null && selectedCoin == null && selectedTrivia == null
 
     Scaffold(
         bottomBar = {
@@ -210,9 +210,11 @@ fun MainAppScreen(darkTheme: Boolean, onDarkThemeChange: (Boolean) -> Unit) {
                             },
                             selected = currentScreen == name,
                             onClick = {
-                                if (selectedCollection != null) {
-                                    selectedCollection = null
-                                }
+                                // CLEAR ALL SELECTED ITEMS FIRST
+                                selectedCollection = null
+                                selectedGuide = null
+                                selectedCoin = null
+                                selectedTrivia = null
                                 navigateTo(name)
                             }
                         )
@@ -240,9 +242,11 @@ fun MainAppScreen(darkTheme: Boolean, onDarkThemeChange: (Boolean) -> Unit) {
                         label = { },
                         selected = currentScreen == "Scan",
                         onClick = {
-                            if (selectedCollection != null) {
-                                selectedCollection = null
-                            }
+                            // CLEAR ALL SELECTED ITEMS FIRST
+                            selectedCollection = null
+                            selectedGuide = null
+                            selectedCoin = null
+                            selectedTrivia = null
                             navigateTo("Scan")
                         }
                     )

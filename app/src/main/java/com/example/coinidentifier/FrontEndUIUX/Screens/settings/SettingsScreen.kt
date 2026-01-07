@@ -1,4 +1,4 @@
-﻿package com.example.coinidentifier.FrontEndUIUX.Screens.settings
+package com.example.coinidentifier.FrontEndUIUX.Screens.settings
 
 import android.app.Activity
 import android.content.Intent
@@ -40,7 +40,7 @@ import com.example.coinidentifier.utils.LocaleHelper
 import com.example.coinidentifier.ai.AIAssistantDialog
 import com.example.coinidentifier.utils.SettingsManager
 import com.example.coinidentifier.utils.ExportManager
-import com.example.coinidentifier.utils.HapticFeedbackHelper
+// import com.example.coinidentifier.utils.HapticFeedbackHelper
 import com.example.coinidentifier.utils.SoundHelper
 import kotlinx.coroutines.launch
 
@@ -61,7 +61,7 @@ fun SettingsScreen(
     // Initialize managers
     val settingsManager = remember { SettingsManager.getInstance(context) }
     val exportManager = remember { ExportManager(context) }
-    val hapticHelper = remember { HapticFeedbackHelper(context) }
+    // val hapticHelper = remember { HapticFeedbackHelper(context) }
     val soundHelper = remember { SoundHelper(context) }
 
     // Collect settings state
@@ -142,7 +142,7 @@ fun SettingsScreen(
             title = "Dark Mode",
             checked = darkThemeEnabled,
             onCheckedChange = {
-                if (hapticFeedback) hapticHelper.performHapticFeedback()
+                // if (hapticFeedback) // hapticHelper.performHapticFeedback()
                 onDarkThemeEnabledChange(it)
             }
         )
@@ -152,7 +152,7 @@ fun SettingsScreen(
             title = "Language",
             value = displayLanguage,
             onClick = {
-                if (hapticFeedback) hapticHelper.performHapticFeedback()
+                // if (hapticFeedback) // hapticHelper.performHapticFeedback()
                 showLanguageDialog = true
             }
         )
@@ -167,7 +167,7 @@ fun SettingsScreen(
             title = "High Quality Camera",
             checked = highQualityCamera,
             onCheckedChange = {
-                if (hapticFeedback) hapticHelper.performHapticFeedback()
+                // if (hapticFeedback) // hapticHelper.performHapticFeedback()
                 settingsManager.setHighQualityCamera(it)
                 Toast.makeText(
                     context,
@@ -182,7 +182,7 @@ fun SettingsScreen(
             title = "Camera Grid Overlay",
             checked = showGrid,
             onCheckedChange = {
-                if (hapticFeedback) hapticHelper.performHapticFeedback()
+                // if (hapticFeedback) // hapticHelper.performHapticFeedback()
                 settingsManager.setShowGrid(it)
                 Toast.makeText(
                     context,
@@ -197,7 +197,7 @@ fun SettingsScreen(
             title = "Auto-Identify",
             checked = autoIdentify,
             onCheckedChange = {
-                if (hapticFeedback) hapticHelper.performHapticFeedback()
+                // if (hapticFeedback) // hapticHelper.performHapticFeedback()
                 settingsManager.setAutoIdentify(it)
                 Toast.makeText(
                     context,
@@ -212,7 +212,7 @@ fun SettingsScreen(
             title = "Identification Confidence",
             value = "${(confidenceThreshold * 100).toInt()}%",
             onClick = {
-                if (hapticFeedback) hapticHelper.performHapticFeedback()
+                // if (hapticFeedback) // hapticHelper.performHapticFeedback()
                 showConfidenceDialog = true
             }
         )
@@ -222,7 +222,7 @@ fun SettingsScreen(
             title = "Scanner Sound",
             checked = soundEnabled,
             onCheckedChange = {
-                if (hapticFeedback) hapticHelper.performHapticFeedback()
+                // if (hapticFeedback) // hapticHelper.performHapticFeedback()
                 settingsManager.setSoundEnabled(it)
                 if (it) soundHelper.playScanSound()
                 Toast.makeText(
@@ -238,7 +238,7 @@ fun SettingsScreen(
             title = "Haptic Feedback",
             checked = hapticFeedback,
             onCheckedChange = {
-                hapticHelper.performHapticFeedback()
+                // hapticHelper.performHapticFeedback()
                 settingsManager.setHapticFeedback(it)
                 Toast.makeText(
                     context,
@@ -258,7 +258,7 @@ fun SettingsScreen(
             title = "Auto-Save Scans",
             checked = autoSaveEnabled,
             onCheckedChange = {
-                if (hapticFeedback) hapticHelper.performHapticFeedback()
+                // if (hapticFeedback) // hapticHelper.performHapticFeedback()
                 settingsManager.setAutoSaveEnabled(it)
                 Toast.makeText(
                     context,
@@ -278,7 +278,7 @@ fun SettingsScreen(
                 else -> "PHP (₱)"
             },
             onClick = {
-                if (hapticFeedback) hapticHelper.performHapticFeedback()
+                // if (hapticFeedback) // hapticHelper.performHapticFeedback()
                 showCurrencyDialog = true
             }
         )
@@ -287,7 +287,7 @@ fun SettingsScreen(
             icon = Icons.Outlined.Delete,
             title = "Clear Scan History",
             onClick = {
-                if (hapticFeedback) hapticHelper.performHapticFeedback()
+                // if (hapticFeedback) // hapticHelper.performHapticFeedback()
                 showClearHistoryDialog = true
             }
         )
@@ -297,7 +297,7 @@ fun SettingsScreen(
             title = "Export Collection",
             value = "CSV/JSON",
             onClick = {
-                if (hapticFeedback) hapticHelper.performHapticFeedback()
+                // if (hapticFeedback) // hapticHelper.performHapticFeedback()
                 showExportDialog = true
             }
         )
@@ -306,7 +306,7 @@ fun SettingsScreen(
             icon = Icons.Outlined.Backup,
             title = "Backup & Restore",
             onClick = {
-                if (hapticFeedback) hapticHelper.performHapticFeedback()
+                // if (hapticFeedback) // hapticHelper.performHapticFeedback()
                 showBackupDialog = true
             }
         )
@@ -321,7 +321,7 @@ fun SettingsScreen(
             title = "Push Notifications",
             checked = notificationsEnabled,
             onCheckedChange = {
-                if (hapticFeedback) hapticHelper.performHapticFeedback()
+                // if (hapticFeedback) // hapticHelper.performHapticFeedback()
                 settingsManager.setNotificationsEnabled(it)
                 Toast.makeText(
                     context,
@@ -368,7 +368,7 @@ fun SettingsScreen(
 
         SettingsItem(
             icon = Icons.Outlined.Info,
-            title = "About Barya",
+            title = "About Sinsilyo",
             value = "v1.0",
             onClick = { showAboutDialog = true }
         )
@@ -377,7 +377,7 @@ fun SettingsScreen(
 
         Button(
             onClick = {
-                if (hapticFeedback) hapticHelper.performHapticFeedback()
+                // if (hapticFeedback) // hapticHelper.performHapticFeedback()
                 Toast.makeText(context, "Signed out securely.", Toast.LENGTH_SHORT).show()
             },
             colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
@@ -465,9 +465,7 @@ fun SettingsScreen(
     }
 
     if (showPrivacyDialog) {
-        InfoDialog(
-            title = "Privacy Policy",
-            content = "Barya processes images locally.",
+        PrivacyPolicyDialog(
             onDismiss = { showPrivacyDialog = false }
         )
     }
@@ -506,7 +504,7 @@ fun SettingsScreen(
 
                     if (uri != null) {
                         if (soundEnabled) soundHelper.playSuccessSound()
-                        if (hapticFeedback) hapticHelper.performHapticFeedback(HapticFeedbackHelper.HapticType.SUCCESS)
+                        // if (hapticFeedback) hapticHelper.performHapticFeedback(HapticFeedbackHelper.HapticType.SUCCESS)
 
                         val mimeType = when(format) {
                             "CSV" -> "text/csv"
@@ -517,7 +515,7 @@ fun SettingsScreen(
 
                         Toast.makeText(context, "Collection exported successfully!", Toast.LENGTH_SHORT).show()
                     } else {
-                        if (hapticFeedback) hapticHelper.performHapticFeedback(HapticFeedbackHelper.HapticType.ERROR)
+                        // if (hapticFeedback) hapticHelper.performHapticFeedback(HapticFeedbackHelper.HapticType.ERROR)
                         Toast.makeText(context, "Export failed", Toast.LENGTH_SHORT).show()
                     }
                 }
@@ -534,18 +532,18 @@ fun SettingsScreen(
                     val uri = exportManager.createBackup()
                     if (uri != null) {
                         if (soundEnabled) soundHelper.playSuccessSound()
-                        if (hapticFeedback) hapticHelper.performHapticFeedback(HapticFeedbackHelper.HapticType.SUCCESS)
+                        // if (hapticFeedback) hapticHelper.performHapticFeedback(HapticFeedbackHelper.HapticType.SUCCESS)
                         exportManager.shareFile(uri, "application/octet-stream")
                         Toast.makeText(context, "Backup created successfully!", Toast.LENGTH_SHORT).show()
                     } else {
-                        if (hapticFeedback) hapticHelper.performHapticFeedback(HapticFeedbackHelper.HapticType.ERROR)
+                        // if (hapticFeedback) hapticHelper.performHapticFeedback(HapticFeedbackHelper.HapticType.ERROR)
                         Toast.makeText(context, "Backup failed", Toast.LENGTH_SHORT).show()
                     }
                 }
             },
             onRestore = {
                 showBackupDialog = false
-                if (hapticFeedback) hapticHelper.performHapticFeedback()
+                // if (hapticFeedback) hapticHelper.performHapticFeedback()
                 Toast.makeText(context, "Select backup file to restore", Toast.LENGTH_SHORT).show()
                 // TODO: Implement file picker for restore
             },
@@ -563,7 +561,7 @@ fun SettingsScreen(
         ConfidenceThresholdDialog(
             currentThreshold = confidenceThreshold,
             onSave = { newThreshold ->
-                if (hapticFeedback) hapticHelper.performHapticFeedback()
+                // if (hapticFeedback) // hapticHelper.performHapticFeedback()
                 settingsManager.setConfidenceThreshold(newThreshold)
                 showConfidenceDialog = false
                 Toast.makeText(context, "Confidence threshold updated to ${(newThreshold * 100).toInt()}%", Toast.LENGTH_SHORT).show()
@@ -639,7 +637,7 @@ fun ConfidenceThresholdDialog(
                 Spacer(modifier = Modifier.height(16.dp))
 
                 Text(
-                    "⚡ Higher threshold = more accurate but fewer auto-identifications",
+                    "💡 Higher threshold = more accurate but fewer auto-identifications",
                     fontSize = 12.sp,
                     color = cs.onSurfaceVariant,
                     lineHeight = 16.sp
@@ -740,7 +738,7 @@ fun AboutDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = MaterialTheme.colorScheme.surface,
-        title = { Text("About Barya", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold) },
+        title = { Text("About Sinsilyo", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold) },
         text = {
             Column(
                 modifier = Modifier
@@ -1165,6 +1163,157 @@ fun ExportDialog(
 }
 
 @Composable
+fun PrivacyPolicyDialog(
+    onDismiss: () -> Unit
+) {
+    val cs = MaterialTheme.colorScheme
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Card(
+            modifier = Modifier
+                .fillMaxWidth(0.95f)
+                .fillMaxHeight(0.9f),
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = cs.surface)
+        ) {
+            Column(
+                modifier = Modifier.fillMaxSize()
+            ) {
+                // Header
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(cs.primaryContainer)
+                        .padding(20.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            Icons.Outlined.PrivacyTip,
+                            contentDescription = null,
+                            tint = cs.primary,
+                            modifier = Modifier.size(28.dp)
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Text(
+                            "Privacy Policy",
+                            fontSize = 22.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = cs.onSurface
+                        )
+                    }
+                    IconButton(onClick = onDismiss) {
+                        Icon(
+                            Icons.Filled.Close,
+                            contentDescription = "Close",
+                            tint = cs.onSurfaceVariant
+                        )
+                    }
+                }
+
+                // Content
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(20.dp)
+                ) {
+                    Text(
+                        "Last Updated: January 2025",
+                        fontSize = 13.sp,
+                        color = cs.onSurfaceVariant,
+                        fontWeight = FontWeight.Medium
+                    )
+
+                    Spacer(modifier = Modifier.height(20.dp))
+
+                    PrivacySectionInDialog(
+                        title = "Introduction",
+                        content = "Welcome to Sinsilyo. We are committed to protecting your privacy and ensuring the security of your personal information. This Privacy Policy explains how we collect, use, store, and protect your information when you use our Coin Identifier app."
+                    )
+
+                    PrivacySectionInDialog(
+                        title = "Information We Collect",
+                        content = """
+                            • Camera and Photos: To identify coins through image recognition
+                            • User Collections: To maintain your personal coin collections
+                            • Device Information: To ensure app functionality
+                            • Usage Analytics: To improve app features (optional)
+                        """.trimIndent()
+                    )
+
+                    PrivacySectionInDialog(
+                        title = "Data Storage",
+                        content = "All your personal data, including photos and collections, is stored locally on your device. We do not store your photos or collection data on our servers. You maintain full control over your data."
+                    )
+
+                    PrivacySectionInDialog(
+                        title = "Data Sharing",
+                        content = "We DO NOT sell, trade, or rent your personal information to third parties. Your data remains private and secure on your device."
+                    )
+
+                    PrivacySectionInDialog(
+                        title = "Your Rights",
+                        content = """
+                            • Access: View all data stored within the app
+                            • Deletion: Delete specific items or your entire collection
+                            • Opt-Out: Disable analytics in settings
+                            • Camera Permissions: Revoke access in device settings
+                        """.trimIndent()
+                    )
+
+                    PrivacySectionInDialog(
+                        title = "Contact Us",
+                        content = "If you have questions about this Privacy Policy, please contact us at support@sinsilyo.app"
+                    )
+
+                    Spacer(modifier = Modifier.height(32.dp))
+
+                    // Close button at bottom
+                    Button(
+                        onClick = onDismiss,
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = cs.primary)
+                    ) {
+                        Text("I Understand", fontWeight = FontWeight.Bold)
+                    }
+
+                    Spacer(modifier = Modifier.height(16.dp))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PrivacySectionInDialog(
+    title: String,
+    content: String
+) {
+    val cs = MaterialTheme.colorScheme
+
+    Column(modifier = Modifier.padding(bottom = 18.dp)) {
+        Text(
+            title,
+            fontSize = 17.sp,
+            fontWeight = FontWeight.Bold,
+            color = cs.onSurface
+        )
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(
+            content,
+            fontSize = 14.sp,
+            color = cs.onSurfaceVariant,
+            lineHeight = 20.sp
+        )
+    }
+}
+
+@Composable
 fun BackupRestoreDialog(
     onBackup: () -> Unit,
     onRestore: () -> Unit,
@@ -1264,7 +1413,7 @@ fun BackupRestoreDialog(
                 }
 
                 Text(
-                    "⛔ Restoring will replace current data",
+                    "⚠ Restoring will replace current data",
                     fontSize = 12.sp,
                     color = cs.error,
                     modifier = Modifier.padding(top = 4.dp)

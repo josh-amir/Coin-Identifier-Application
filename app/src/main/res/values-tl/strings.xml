@@ -1,0 +1,41 @@
+<resources>
+    <!-- Filipino (Tagalog) translations -->
+    <string name="app_name">Sinsilyo</string>
+
+    <!-- Navigation -->
+    <string name="nav_home">Bahay</string>
+    <string name="nav_collection">Koleksyon</string>
+    <string name="nav_scan">I-scan</string>
+    <string name="nav_explore">Tuklasin</string>
+    <string name="nav_settings">Mga Setting</string>
+
+    <!-- Common -->
+    <string name="save">I-save</string>
+    <string name="cancel">Kanselahin</string>
+    <string name="delete">Tanggalin</string>
+    <string name="close">Isara</string>
+    <string name="ok">OK</string>
+    <string name="yes">Oo</string>
+    <string name="no">Hindi</string>
+
+    <!-- Settings Screen -->
+    <string name="settings_title">Mga Setting</string>
+    <string name="appearance">Hitsura</string>
+    <string name="dark_mode">Dark Mode</string>
+    <string name="language">Wika</string>
+    <string name="camera_scanning">Kamera at Pag-scan</string>
+    <string name="data_storage">Data at Storage</string>
+    <string name="notifications">Mga Notification</string>
+    <string name="support">Suporta</string>
+    <string name="about">Tungkol sa</string>
+
+    <!-- Language names -->
+    <string name="lang_english">English</string>
+    <string name="lang_filipino">Filipino (Tagalog)</string>
+    <string name="lang_cebuano">Cebuano</string>
+
+    <!-- Messages -->
+    <string name="language_changed">Wika ay nabago na</string>
+    <string name="restarting_app">Ire-restart ang app upang ilapat ang wika...</string>
+</resources>
+

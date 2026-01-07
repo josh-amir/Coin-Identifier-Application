@@ -1,6 +1,7 @@
 package com.example.coinidentifier.FrontEndUIUX.Screens.settings
 
 import android.app.Activity
+import android.content.Context
 import android.content.Intent
 import android.widget.Toast
 import androidx.compose.animation.*
@@ -15,7 +16,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForwardIos
-import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
@@ -30,7 +30,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -398,16 +397,21 @@ fun SettingsScreen(
                     else -> "en"
                 }
 
+                // Save language preference BEFORE restarting
+                settingsManager.setCurrentLanguage(code)
+
                 // Set locale and restart app
                 LocaleHelper.setLocale(context, code)
 
                 Toast.makeText(context, "Restarting app to apply language...", Toast.LENGTH_SHORT).show()
 
-                // Restart the app
-                val intent = Intent(context, MainActivity::class.java)
-                intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
-                context.startActivity(intent)
-                (context as? Activity)?.finish()
+                // Restart the app with delay to show toast
+                android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+                    val intent = Intent(context, MainActivity::class.java)
+                    intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+                    context.startActivity(intent)
+                    (context as? Activity)?.finish()
+                }, 500) // 500ms delay
             },
             onDismiss = { showLanguageDialog = false }
         )
@@ -418,14 +422,35 @@ fun SettingsScreen(
             onDismissRequest = { showClearHistoryDialog = false },
             containerColor = MaterialTheme.colorScheme.surface,
             title = { Text("Clear History?", color = MaterialTheme.colorScheme.primary) },
-            text = { Text("This will delete your logs.", color = MaterialTheme.colorScheme.onSurface) },
+            text = {
+                Column {
+                    Text("This will delete:", color = MaterialTheme.colorScheme.onSurface)
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text("• All scan history", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("• Coin identification logs", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text("Collections will NOT be deleted.",
+                        color = MaterialTheme.colorScheme.primary,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium)
+                }
+            },
             confirmButton = {
                 TextButton(
                     onClick = {
+                        // Clear scan history from SharedPreferences
+                        val prefs = context.getSharedPreferences("coin_app_prefs", Context.MODE_PRIVATE)
+                        prefs.edit().apply {
+                            remove("scan_history")
+                            putString("scan_history", "[]") // Empty JSON array
+                            apply()
+                        }
+
                         showClearHistoryDialog = false
-                        Toast.makeText(context, "Cleared.", Toast.LENGTH_SHORT).show()
+                        if (soundEnabled) soundHelper.playSuccessSound()
+                        Toast.makeText(context, "Scan history cleared successfully!", Toast.LENGTH_SHORT).show()
                     }
-                ) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+                ) { Text("Delete", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold) }
             },
             dismissButton = {
                 TextButton(onClick = { showClearHistoryDialog = false }) {

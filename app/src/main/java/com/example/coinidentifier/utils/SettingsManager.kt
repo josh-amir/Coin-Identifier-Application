@@ -37,6 +37,10 @@ class SettingsManager(context: Context) {
     private val _confidenceThreshold = MutableStateFlow(prefs.getFloat("confidence_threshold", 0.7f))
     val confidenceThreshold: StateFlow<Float> = _confidenceThreshold
 
+    // Language preference (default: English)
+    private val _currentLanguage = MutableStateFlow(prefs.getString("app_language", "en") ?: "en")
+    val currentLanguage: StateFlow<String> = _currentLanguage
+
     // Update functions
     fun setSoundEnabled(enabled: Boolean) {
         _soundEnabled.value = enabled
@@ -81,6 +85,15 @@ class SettingsManager(context: Context) {
     fun setConfidenceThreshold(threshold: Float) {
         _confidenceThreshold.value = threshold
         prefs.edit().putFloat("confidence_threshold", threshold).apply()
+    }
+
+    fun setCurrentLanguage(languageCode: String) {
+        _currentLanguage.value = languageCode
+        prefs.edit().putString("app_language", languageCode).apply()
+    }
+
+    fun getCurrentLanguage(): String {
+        return prefs.getString("app_language", "en") ?: "en"
     }
 
     companion object {

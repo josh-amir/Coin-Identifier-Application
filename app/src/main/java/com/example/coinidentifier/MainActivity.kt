@@ -66,8 +66,19 @@ import com.example.coinidentifier.FrontEndUIUX.Theme.CoinIdentifierTheme
 import com.example.coinidentifier.data.CoinArticle
 import com.example.coinidentifier.data.GuideArticle
 import com.example.coinidentifier.data.TriviaArticle
+import com.example.coinidentifier.utils.LocaleHelper
+import com.example.coinidentifier.utils.SettingsManager
 
 class MainActivity : ComponentActivity() {
+
+    override fun attachBaseContext(newBase: Context) {
+        // Apply saved language before activity is created
+        val settingsManager = SettingsManager.getInstance(newBase)
+        val languageCode = settingsManager.getCurrentLanguage()
+        LocaleHelper.setLocale(newBase, languageCode)
+        super.attachBaseContext(newBase)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
@@ -106,6 +117,10 @@ fun MainAppScreen(darkTheme: Boolean, onDarkThemeChange: (Boolean) -> Unit) {
     val sharedPreferences = remember {
         context.getSharedPreferences("coin_app_prefs", Context.MODE_PRIVATE)
     }
+
+    // Initialize SettingsManager to get saved language
+    val settingsManager = remember { SettingsManager.getInstance(context) }
+    var currentLanguage by remember { mutableStateOf(settingsManager.getCurrentLanguage()) }
 
     var currentScreen by remember { mutableStateOf("Splash") }
 
@@ -402,6 +417,7 @@ fun MainAppScreen(darkTheme: Boolean, onDarkThemeChange: (Boolean) -> Unit) {
                             onDarkThemeEnabledChange = onDarkThemeChange,
                             currentCurrency = currentCurrency,
                             onCurrencyChange = { newCurrency -> currentCurrency = newCurrency },
+                            currentLanguage = currentLanguage,
                             onContactSupport = { navigateTo("ContactSupport") }
                         )
 

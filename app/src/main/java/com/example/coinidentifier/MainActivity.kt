@@ -258,6 +258,15 @@ fun MainAppScreen(
                             onTriviaClick = { trivia ->
                                 selectedTrivia = trivia
                                 currentScreen = "Home"
+                            },
+                            authManager = authManager,
+                            onNavigateToCollection = {
+                                collectionInitialTab = 0 // Set to Collections tab
+                                currentScreen = "Collection"
+                            },
+                            onOpenSearch = { query ->
+                                // Handle search navigation if needed
+                                Toast.makeText(context, "Search: $query", Toast.LENGTH_SHORT).show()
                             }
                         )
                     }

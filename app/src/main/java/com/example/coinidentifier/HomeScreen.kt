@@ -76,6 +76,9 @@ import com.example.coinidentifier.data.TriviaArticle
 import com.example.coinidentifier.data.GuideArticle
 import androidx.compose.material.icons.filled.ArrowForward
 import androidx.compose.material3.IconButton
+import androidx.compose.runtime.LaunchedEffect
+import com.example.coinidentifier.data.AuthManager
+import com.example.coinidentifier.data.CollectionCoin
 
 // --- STYLES ---
 val TitleStyle = TextStyle(
@@ -90,6 +93,16 @@ val SubtitleStyle = TextStyle(
     color = Color.LightGray
 )
 
+
+fun getMockUserCoins(): List<Coin> {
+    return listOf(
+        Coin("1", "One Peso Coin", "2023", 1.0),
+        Coin("2", "Five Peso Coin", "2022", 5.0),
+        Coin("3", "Ten Peso Coin", "2021", 10.0),
+        Coin("4", "One Peso Coin", "2020", 1.0), // Duplicate type
+        Coin("5", "Twenty Peso Coin", "2023", 20.0)
+    )
+}
 @Composable
 fun HomeScreenContent(
     onStartScan: () -> Unit,
@@ -102,15 +115,29 @@ fun HomeScreenContent(
     onNavigateToHowToUse: () -> Unit = {},
     onNavigateToGuides: () -> Unit = {},
     onNavigateToHistory: () -> Unit = {},
-    onNavigateToTrivia: () -> Unit = {}, // ADD THIS
+    onNavigateToTrivia: () -> Unit = {},
     onCoinClick: (CoinArticle) -> Unit,
     onGuideClick: (GuideArticle) -> Unit,
-    onTriviaClick: (TriviaArticle) -> Unit
+    onTriviaClick: (TriviaArticle) -> Unit,
+    authManager: AuthManager,
+    onNavigateToCollection: () -> Unit = {}
 ) {
     val cs = MaterialTheme.colorScheme
     val context = LocalContext.current
 
     var searchQuery by remember { mutableStateOf("") }
+    var isLoggedIn by remember { mutableStateOf(false) }
+    var userCoins by remember { mutableStateOf<List<CollectionCoin>>(emptyList()) }
+
+    // Check login status when screen loads
+    LaunchedEffect(Unit) {
+        isLoggedIn = authManager.isUserLoggedIn()
+        // TODO: Load user coins from database/ViewModel here
+        // For now, we'll use mock data when logged in
+        if (isLoggedIn) {
+            userCoins = getMockUserCoins() // Replace with actual data loading
+        }
+    }
 
     val bgBrush = remember(cs.surface, cs.background) {
         Brush.radialGradient(
@@ -145,6 +172,15 @@ fun HomeScreenContent(
             )
 
             Spacer(modifier = Modifier.height(24.dp))
+
+            if (isLoggedIn && userCoins.isNotEmpty()) {
+                CollectionSummarySection(
+                    coins = userCoins,
+                    onSeeAllClick = onNavigateToCollection,
+                    modifier = Modifier.padding(bottom = 24.dp)
+                )
+            }
+
             HeroSection(onStartScan)
 
             Spacer(modifier = Modifier.height(24.dp))
@@ -180,6 +216,167 @@ fun HomeScreenContent(
         }
     }
 }
+
+
+@Composable
+fun CollectionSummarySection(
+    coins: List<Coin>,
+    onSeeAllClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val cs = MaterialTheme.colorScheme
+
+    val uniqueCoins = coins.distinctBy { it.id }.size
+    val totalValue = coins.sumOf { it.estimatedValue ?: 0.0 }
+    val recentCoins = coins.take(2)
+
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = cs.surfaceVariant.copy(alpha = 0.8f)
+        ),
+        shape = RoundedCornerShape(20.dp),
+        border = BorderStroke(1.dp, cs.outline.copy(alpha = 0.3f))
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp)
+        ) {
+            // Header
+            Row(
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = "Your Coin Collection",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = cs.onSurface
+                )
+                Text(
+                    text = "See All",
+                    color = cs.primary,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.clickable { onSeeAllClick() }
+                )
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // Stats Row
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column {
+                    Text(
+                        text = uniqueCoins.toString(),
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = cs.primary
+                    )
+                    Text(
+                        text = "Unique Coins",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = cs.onSurfaceVariant
+                    )
+                }
+
+                Column(
+                    horizontalAlignment = Alignment.End
+                ) {
+                    Text(
+                        text = "₱${String.format("%.2f", totalValue)}",
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = cs.primary
+                    )
+                    Text(
+                        text = "Total Value",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = cs.onSurfaceVariant
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            // Recent Coins Preview
+            if (recentCoins.isNotEmpty()) {
+                Text(
+                    text = "Recently Added:",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = cs.onSurfaceVariant
+                )
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    recentCoins.forEach { coin ->
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clip(CircleShape)
+                                    .background(cs.surface.copy(alpha = 0.9f))
+                                    .border(1.dp, cs.outline.copy(alpha = 0.2f), CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "₱",
+                                    fontSize = 18.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = cs.primary
+                                )
+                            }
+
+                            Spacer(modifier = Modifier.width(12.dp))
+
+                            Column(
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text(
+                                    text = coin.name,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.Medium,
+                                    color = cs.onSurface
+                                )
+                                Text(
+                                    text = coin.year ?: "",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = cs.onSurfaceVariant
+                                )
+                            }
+
+                            Text(
+                                text = "₱${String.format("%.2f", coin.estimatedValue ?: 0.0)}",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = cs.primary
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+data class Coin(
+    val id: String,
+    val name: String,
+    val year: String? = null,
+    val estimatedValue: Double? = null,
+    val imageUrl: String? = null,
+    val addedDate: String? = null
+)
+
 
 @Composable
 private fun HomeHeader(

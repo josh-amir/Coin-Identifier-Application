@@ -65,7 +65,11 @@ fun CollectionsTabContent(
     ) {
         // Portfolio Card
         item {
-            PortfolioCard(totalValue = totalValue, totalCoins = totalCoins)
+            PortfolioCard(
+                totalValue = totalValue,
+                totalCoins = totalCoins
+                //onViewPortfolio =
+            )
         }
 
         // Collections Header
@@ -157,7 +161,7 @@ fun CollectionsTabContent(
 }
 
 @Composable
-fun PortfolioCard(totalValue: Double, totalCoins: Int) {
+fun PortfolioCard(totalValue: Double, totalCoins: Int, onViewPortfolio: () -> Unit = {}) {
     val cs = MaterialTheme.colorScheme
     val gradient = Brush.verticalGradient(
         colors = listOf(
@@ -219,11 +223,13 @@ fun PortfolioCard(totalValue: Double, totalCoins: Int) {
                         modifier = Modifier
                             .clip(CircleShape)
                             .background(Color.White.copy(alpha = 0.2f))
-                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                            .clickable(onClick = onViewPortfolio)
+                            .padding(horizontal = 12.dp, vertical = 2.dp),
+                        contentAlignment = Alignment.Center
                     ) {
                         Text(
                             "View Portfolio",
-                            fontSize = 10.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color.White
                         )

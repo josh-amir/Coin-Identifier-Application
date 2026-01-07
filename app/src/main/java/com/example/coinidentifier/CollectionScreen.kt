@@ -5,13 +5,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -33,7 +28,6 @@ import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.*
 
-// Updated SnapHistoryItem to match database structure
 data class SnapHistoryItem(
     val id: String,
     val coinName: String,
@@ -57,22 +51,18 @@ fun CollectionsTabContent(
 ) {
     val cs = MaterialTheme.colorScheme
 
-    // FIXED: Use LazyColumn instead of Column with verticalScroll
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // Portfolio Card
         item {
             PortfolioCard(
                 totalValue = totalValue,
                 totalCoins = totalCoins
-                //onViewPortfolio =
             )
         }
 
-        // Collections Header
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -92,9 +82,7 @@ fun CollectionsTabContent(
             }
         }
 
-        // Collections Grid or Empty State
         if (collections.isEmpty()) {
-            // Empty state
             item {
                 Box(
                     modifier = Modifier
@@ -128,7 +116,6 @@ fun CollectionsTabContent(
                 }
             }
         } else {
-            // FIXED: Use items with chunked to create grid layout
             val chunkedCollections = collections.chunked(2)
 
             items(chunkedCollections) { rowItems ->
@@ -145,7 +132,6 @@ fun CollectionsTabContent(
                         }
                     }
 
-                    // Add empty space if odd number of items in row
                     if (rowItems.size == 1) {
                         Spacer(modifier = Modifier.weight(1f))
                     }
@@ -153,7 +139,6 @@ fun CollectionsTabContent(
             }
         }
 
-        // Bottom padding
         item {
             Spacer(modifier = Modifier.height(64.dp))
         }
@@ -162,7 +147,6 @@ fun CollectionsTabContent(
 
 @Composable
 fun PortfolioCard(totalValue: Double, totalCoins: Int, onViewPortfolio: () -> Unit = {}) {
-    val cs = MaterialTheme.colorScheme
     val gradient = Brush.verticalGradient(
         colors = listOf(
             Color(0xFF6A11CB),
@@ -245,8 +229,6 @@ fun CollectionCard(
     collection: CollectionCoin,
     onClick: () -> Unit
 ) {
-    val cs = MaterialTheme.colorScheme
-
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -343,6 +325,7 @@ fun CollectionsHelpDialog(
         }
     )
 }
+
 @Composable
 fun CollectionScreen(
     onOpenScanner: () -> Unit,
@@ -354,7 +337,6 @@ fun CollectionScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    // Services
     val authManager = remember { AuthManager(context) }
     val coinCaptureService = remember { CoinCaptureService(context) }
     val localStorage = remember { LocalCoinStorage(context) }
@@ -365,34 +347,36 @@ fun CollectionScreen(
     var showCreateDialog by remember { mutableStateOf(false) }
     var showHelpDialog by remember { mutableStateOf(false) }
 
-    // State for snap history
+    // FIXED: Better state management for snap history
     var snapHistory by remember { mutableStateOf<List<SnapHistoryItem>>(emptyList()) }
     var isLoadingHistory by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    var refreshTrigger by remember { mutableStateOf(0) }
 
-    // Collections data
     val collections = remember {
         mutableStateListOf(
-            CollectionCoin(1, "Saved", 0, Color(0xFFFFCA28)),
-
+            CollectionCoin(1, "Saved", 0, Color(0xFFFFCA28))
         )
     }
 
     val totalVaultValue = 371.55
     val totalCoins = snapHistory.size
 
-    // Load snap history when screen opens or tab changes
-    LaunchedEffect(selectedTab) {
-        if (selectedTab == 1) {
+    // FIXED: Load history function
+    val loadSnapHistory = {
+        scope.launch {
             isLoadingHistory = true
             errorMessage = null
 
             val userId = authManager.getUserId()
 
-            if (userId != null) {
-                // Load from Supabase
-                scope.launch {
-                    val result = coinCaptureService.getUserCoinCaptures(accessToken = userId, userId = userId)
+            try {
+                if (userId != null) {
+                    // Load from Supabase
+                    val result = coinCaptureService.getUserCoinCaptures(
+                        accessToken = userId,
+                        userId = userId
+                    )
 
                     result.fold(
                         onSuccess = { captures ->
@@ -413,30 +397,40 @@ fun CollectionScreen(
                             isLoadingHistory = false
                         },
                         onFailure = { error ->
-                            errorMessage = "Failed to load: ${error.message}"
+                            errorMessage = error.message ?: "Failed to load history"
                             isLoadingHistory = false
                         }
                     )
+                } else {
+                    // Load from local storage
+                    val localCaptures = localStorage.getAll()
+                    snapHistory = localCaptures.map { local ->
+                        SnapHistoryItem(
+                            id = local.id,
+                            coinName = local.coinName,
+                            referencePrice = local.referencePrice,
+                            timestamp = formatLocalTimestamp(local.timestamp),
+                            imageUrl = null,
+                            localPath = local.localPath,
+                            country = local.country,
+                            year = local.year,
+                            denomination = local.denomination,
+                            confidence = local.confidence
+                        )
+                    }
+                    isLoadingHistory = false
                 }
-            } else {
-                // Load from local storage
-                val localCaptures = localStorage.getAll()
-                snapHistory = localCaptures.map { local ->
-                    SnapHistoryItem(
-                        id = local.id,
-                        coinName = local.coinName,
-                        referencePrice = local.referencePrice,
-                        timestamp = formatLocalTimestamp(local.timestamp),
-                        imageUrl = null,
-                        localPath = local.localPath,
-                        country = local.country,
-                        year = local.year,
-                        denomination = local.denomination,
-                        confidence = local.confidence
-                    )
-                }
+            } catch (e: Exception) {
+                errorMessage = "Unexpected error: ${e.message}"
                 isLoadingHistory = false
             }
+        }
+    }
+
+    // FIXED: Load on tab change with proper trigger
+    LaunchedEffect(selectedTab, refreshTrigger) {
+        if (selectedTab == 1) {
+            loadSnapHistory()
         }
     }
 
@@ -516,9 +510,7 @@ fun CollectionScreen(
                     onIdentify = onOpenScanner,
                     onHistoryItemClick = onSnapHistoryItemClick,
                     onRetry = {
-                        // Trigger reload
-                        selectedTab = 0
-                        selectedTab = 1
+                        refreshTrigger++
                     }
                 )
             }
@@ -548,7 +540,6 @@ fun CollectionScreen(
     }
 }
 
-// Updated SnapHistoryTabContent with loading states
 @Composable
 fun SnapHistoryTabContent(
     snapHistory: List<SnapHistoryItem>,
@@ -563,7 +554,6 @@ fun SnapHistoryTabContent(
     Box(modifier = Modifier.fillMaxSize()) {
         when {
             isLoading -> {
-                // Loading state
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
@@ -581,7 +571,6 @@ fun SnapHistoryTabContent(
             }
 
             errorMessage != null -> {
-                // Error state
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
@@ -617,7 +606,6 @@ fun SnapHistoryTabContent(
             }
 
             snapHistory.isEmpty() -> {
-                // Empty state
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
@@ -649,7 +637,6 @@ fun SnapHistoryTabContent(
             }
 
             else -> {
-                // Show history list
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(16.dp),
@@ -704,7 +691,6 @@ fun SnapHistoryTabContent(
     }
 }
 
-// Updated SnapHistoryCard with image loading
 @Composable
 private fun SnapHistoryCard(
     item: SnapHistoryItem,
@@ -727,7 +713,6 @@ private fun SnapHistoryCard(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Coin image
             Box(
                 modifier = Modifier
                     .size(64.dp)
@@ -753,7 +738,6 @@ private fun SnapHistoryCard(
 
             Spacer(modifier = Modifier.width(16.dp))
 
-            // Coin info
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     item.coinName,
@@ -776,7 +760,6 @@ private fun SnapHistoryCard(
                         color = cs.onSurfaceVariant
                     )
 
-                    // Show confidence if available
                     item.confidence?.let { conf ->
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
@@ -797,11 +780,31 @@ private fun SnapHistoryCard(
     }
 }
 
-// Helper functions
+// FIXED: Better timestamp parsing with multiple format support
 fun formatTimestamp(isoDate: String): String {
     return try {
-        val inputFormat = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.getDefault())
-        val date = inputFormat.parse(isoDate) ?: return "Unknown"
+        // Try multiple ISO 8601 formats
+        val formats = listOf(
+            "yyyy-MM-dd'T'HH:mm:ss.SSSSSS",  // With microseconds
+            "yyyy-MM-dd'T'HH:mm:ss.SSS",      // With milliseconds
+            "yyyy-MM-dd'T'HH:mm:ss",          // Without milliseconds
+            "yyyy-MM-dd HH:mm:ss"             // Space separator
+        )
+        
+        var date: Date? = null
+        for (format in formats) {
+            try {
+                val inputFormat = SimpleDateFormat(format, Locale.getDefault()).apply {
+                    timeZone = TimeZone.getTimeZone("UTC")
+                }
+                date = inputFormat.parse(isoDate)
+                if (date != null) break
+            } catch (e: Exception) {
+                continue
+            }
+        }
+        
+        if (date == null) return "Unknown"
 
         val now = Calendar.getInstance()
         val captureDate = Calendar.getInstance().apply { time = date }
@@ -830,5 +833,3 @@ fun formatLocalTimestamp(timestamp: Long): String {
         else -> SimpleDateFormat("MMM dd, yyyy", Locale.getDefault()).format(Date(timestamp))
     }
 }
-
-// Keep all other composables (CollectionsTabContent, PortfolioCard, etc.) the same as before

@@ -347,7 +347,6 @@ fun CollectionScreen(
     var showCreateDialog by remember { mutableStateOf(false) }
     var showHelpDialog by remember { mutableStateOf(false) }
 
-    // FIXED: Better state management for snap history
     var snapHistory by remember { mutableStateOf<List<SnapHistoryItem>>(emptyList()) }
     var isLoadingHistory by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
@@ -362,19 +361,21 @@ fun CollectionScreen(
     val totalVaultValue = 371.55
     val totalCoins = snapHistory.size
 
-    // FIXED: Load history function
+    // FIXED: Proper authentication and data loading
     val loadSnapHistory = {
         scope.launch {
             isLoadingHistory = true
             errorMessage = null
 
-            val userId = authManager.getUserId()
-
             try {
-                if (userId != null) {
-                    // Load from Supabase
+                // CRITICAL FIX: Get proper access token, not user ID
+                val accessToken = authManager.getAccessToken()
+                val userId = authManager.getUserId()
+
+                if (!accessToken.isNullOrEmpty() && !userId.isNullOrEmpty()) {
+                    // User is logged in - load from Supabase
                     val result = coinCaptureService.getUserCoinCaptures(
-                        accessToken = userId,
+                        accessToken = accessToken,  // Use actual JWT token
                         userId = userId
                     )
 
@@ -393,16 +394,22 @@ fun CollectionScreen(
                                     denomination = capture.denomination,
                                     confidence = capture.confidence
                                 )
-                            }
-                            isLoadingHistory = false
+                            }.sortedByDescending { it.id }
+                            errorMessage = null
                         },
                         onFailure = { error ->
-                            errorMessage = error.message ?: "Failed to load history"
-                            isLoadingHistory = false
+                            errorMessage = when {
+                                error.message?.contains("JWT") == true -> 
+                                    "Authentication error. Please log in again."
+                                error.message?.contains("network") == true -> 
+                                    "Network error. Check your connection."
+                                else -> 
+                                    "Failed to load: ${error.message}"
+                            }
                         }
                     )
                 } else {
-                    // Load from local storage
+                    // Not logged in - load from local storage
                     val localCaptures = localStorage.getAll()
                     snapHistory = localCaptures.map { local ->
                         SnapHistoryItem(
@@ -417,17 +424,19 @@ fun CollectionScreen(
                             denomination = local.denomination,
                             confidence = local.confidence
                         )
-                    }
-                    isLoadingHistory = false
+                    }.sortedByDescending { it.id }
+                    errorMessage = null
                 }
             } catch (e: Exception) {
-                errorMessage = "Unexpected error: ${e.message}"
+                e.printStackTrace()
+                errorMessage = "Unexpected error: ${e.localizedMessage}"
+            } finally {
                 isLoadingHistory = false
             }
         }
     }
 
-    // FIXED: Load on tab change with proper trigger
+    // Load on tab change
     LaunchedEffect(selectedTab, refreshTrigger) {
         if (selectedTab == 1) {
             loadSnapHistory()
@@ -780,15 +789,16 @@ private fun SnapHistoryCard(
     }
 }
 
-// FIXED: Better timestamp parsing with multiple format support
 fun formatTimestamp(isoDate: String): String {
     return try {
-        // Try multiple ISO 8601 formats
         val formats = listOf(
-            "yyyy-MM-dd'T'HH:mm:ss.SSSSSS",  // With microseconds
-            "yyyy-MM-dd'T'HH:mm:ss.SSS",      // With milliseconds
-            "yyyy-MM-dd'T'HH:mm:ss",          // Without milliseconds
-            "yyyy-MM-dd HH:mm:ss"             // Space separator
+            "yyyy-MM-dd'T'HH:mm:ss.SSSSSSXXX",  // With microseconds and timezone
+            "yyyy-MM-dd'T'HH:mm:ss.SSSSSS",     // With microseconds
+            "yyyy-MM-dd'T'HH:mm:ss.SSSXXX",     // With milliseconds and timezone
+            "yyyy-MM-dd'T'HH:mm:ss.SSS",        // With milliseconds
+            "yyyy-MM-dd'T'HH:mm:ssXXX",         // With timezone
+            "yyyy-MM-dd'T'HH:mm:ss",            // Basic format
+            "yyyy-MM-dd HH:mm:ss"               // Space separator
         )
         
         var date: Date? = null

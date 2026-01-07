@@ -38,8 +38,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.core.content.edit
 import com.example.coinidentifier.FrontEndUIUX.Screens.auth.AuthScreen
 import com.example.coinidentifier.FrontEndUIUX.Screens.collection.CollectionScreen
+import com.example.coinidentifier.FrontEndUIUX.Screens.collection.CollectionDetailScreen
 import com.example.coinidentifier.FrontEndUIUX.Screens.explore.CoinDetailScreen
 import com.example.coinidentifier.FrontEndUIUX.Screens.explore.ExploreScreen
 import com.example.coinidentifier.FrontEndUIUX.Screens.explore.GuideDetailScreen
@@ -49,6 +51,9 @@ import com.example.coinidentifier.FrontEndUIUX.Screens.info.AudioAssistanceInfoS
 import com.example.coinidentifier.FrontEndUIUX.Screens.info.HowToUseSinsilyoScreen
 import com.example.coinidentifier.FrontEndUIUX.Screens.notifications.NotificationsScreen
 import com.example.coinidentifier.FrontEndUIUX.Screens.profile.ProfileScreen
+import com.example.coinidentifier.FrontEndUIUX.Screens.results.CoinResultScreen
+import com.example.coinidentifier.FrontEndUIUX.Screens.results.MockCoinResults
+import com.example.coinidentifier.FrontEndUIUX.Screens.results.ResultType
 import com.example.coinidentifier.FrontEndUIUX.Screens.scan.CameraScreen
 import com.example.coinidentifier.FrontEndUIUX.Screens.settings.DevelopersScreen
 import com.example.coinidentifier.FrontEndUIUX.Screens.settings.SettingsScreen
@@ -68,7 +73,7 @@ class MainActivity : ComponentActivity() {
             val context = LocalContext.current
 
             val sharedPreferences = remember {
-                context.getSharedPreferences("app_settings", Context.MODE_PRIVATE)
+                context.getSharedPreferences("app_settings", MODE_PRIVATE)
             }
 
             val systemDark = isSystemInDarkTheme()
@@ -80,11 +85,11 @@ class MainActivity : ComponentActivity() {
                 Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     MainAppScreen(
                         darkTheme = darkTheme,
-                        onDarkThemeChange = { newDetails ->
-                            darkTheme = newDetails
-                            sharedPreferences.edit()
-                                .putBoolean("dark_mode_key", newDetails)
-                                .apply()
+                        onDarkThemeChange = { newTheme ->
+                            darkTheme = newTheme
+                            sharedPreferences.edit {
+                                putBoolean("dark_mode_key", newTheme)
+                            }
                         }
                     )
                 }
@@ -101,10 +106,22 @@ fun MainAppScreen(darkTheme: Boolean, onDarkThemeChange: (Boolean) -> Unit) {
     var selectedGuide by remember { mutableStateOf<GuideArticle?>(null) }
     var selectedCoin by remember { mutableStateOf<CoinArticle?>(null) }
     var selectedTrivia by remember { mutableStateOf<TriviaArticle?>(null) }
+    var selectedCollection by remember { mutableStateOf<com.example.coinidentifier.FrontEndUIUX.Screens.collection.Collection?>(null) }
 
     var exploreTabIndex by remember { mutableStateOf(0) }
-    var searchQuery by remember { mutableStateOf("") }  // ADD THIS LINE
+    var collectionTabIndex by remember { mutableStateOf(0) }
+    var searchQuery by remember { mutableStateOf("") }
     var currentCurrency by remember { mutableStateOf("PHP") }
+    var showAddToCollectionDialog by remember { mutableStateOf(false) }
+
+    // Persistent collections state - survives navigation
+    val collections = remember {
+        mutableStateListOf(
+            com.example.coinidentifier.FrontEndUIUX.Screens.collection.Collection(
+                1, "Saved", 0, androidx.compose.ui.graphics.Color(0xFFFFCA28)
+            )
+        )
+    }
 
     val navigationHistory = remember { mutableStateListOf<String>() }
 
@@ -117,6 +134,9 @@ fun MainAppScreen(darkTheme: Boolean, onDarkThemeChange: (Boolean) -> Unit) {
 
             if (destination == "Explore" && tabIndex != null) {
                 exploreTabIndex = tabIndex
+            }
+            if (destination == "Collection" && tabIndex != null) {
+                collectionTabIndex = tabIndex
             }
         }
     }
@@ -352,7 +372,7 @@ fun MainAppScreen(darkTheme: Boolean, onDarkThemeChange: (Boolean) -> Unit) {
 
                         // CAMERA SCREEN - Navigate to results after capture
                         "Scan" -> CameraScreen(
-                            onResultReady = { imagePath ->
+                            onResultReady = { _ ->
                                 // For now, navigate to a mock result screen
                                 // Later, backend will determine which coin was scanned
                                 currentScreen = "ScanResult"
@@ -389,11 +409,22 @@ fun MainAppScreen(darkTheme: Boolean, onDarkThemeChange: (Boolean) -> Unit) {
                         )
 
                         "Collection" -> CollectionScreen(
+                            collections = collections,
+                            onAddCollection = { name, color ->
+                                collections.add(
+                                    com.example.coinidentifier.FrontEndUIUX.Screens.collection.Collection(
+                                        id = collections.size + 1,
+                                        name = name,
+                                        coinCount = 0,
+                                        iconColor = color
+                                    )
+                                )
+                            },
                             onOpenScanner = { navigateTo("Scan") },
                             onOpenCollectionDetail = { collection ->
                                 selectedCollection = collection
                             },
-                            initialTab = collectionTabIndex,  // ADD THIS
+                            initialTab = collectionTabIndex,
                             onSnapHistoryItemClick = { historyItem ->
                                 // TODO: Show coin detail from history
                                 Toast.makeText(
@@ -439,41 +470,41 @@ fun MainAppScreen(darkTheme: Boolean, onDarkThemeChange: (Boolean) -> Unit) {
                         // RESULT SCREEN - Change MockCoinResults here to test different coins!
                         "ScanResult" -> {
                             CoinResultScreen(
-                            coinResult = MockCoinResults.getOnePeso(),  // ← Change to test: getOnePeso(), getFivePeso(), getTenPeso(), getTwentyPeso(), getNotNGC()
-                            resultType = ResultType.SUCCESS,  // ← Change to test: SUCCESS, NOT_NGC, NOT_RECOGNIZED
-                            capturedImagePath = null,  // ← Will show blank circle until backend provides image
-                            onScanAgain = { currentScreen = "Scan" },
-                            onAddToCollection = {
-                                showAddToCollectionDialog = true  // SHOW DIALOG
-                            },
-                            onBack = { currentScreen = "Home" }
-                        )
-
-                        // ADD TO MY COINS DIALOG
-                        if (showAddToCollectionDialog) {
-                            AddToCollectionDialog(
-                                onDismiss = { showAddToCollectionDialog = false },
-                                onSelectCollection = { collection ->
-                                    Toast.makeText(
-                                        context,
-                                        "Added to ${collection.name}!",
-                                        Toast.LENGTH_SHORT
-                                    ).show()
-                                    showAddToCollectionDialog = false
-                                    // Backend will actually add the coin
+                                coinResult = MockCoinResults.getOnePeso(),  // ← Change to test: getOnePeso(), getFivePeso(), getTenPeso(), getTwentyPeso(), getNotNGC()
+                                resultType = ResultType.SUCCESS,  // ← Change to test: SUCCESS, NOT_NGC, NOT_RECOGNIZED
+                                capturedImagePath = null,  // ← Will show blank circle until backend provides image
+                                onScanAgain = { currentScreen = "Scan" },
+                                onAddToCollection = {
+                                    showAddToCollectionDialog = true  // SHOW DIALOG
                                 },
-                                onCreateNew = {
-                                    showAddToCollectionDialog = false
-                                    navigateTo("Collection", tabIndex = 0) // Go to collections tab
-                                    Toast.makeText(
-                                        context,
-                                        "Create a new collection",
-                                        Toast.LENGTH_SHORT
-                                    ).show()
-                                }
+                                onBack = { currentScreen = "Home" }
                             )
+
+                            // ADD TO MY COINS DIALOG
+                            if (showAddToCollectionDialog) {
+                                AddToCollectionDialog(
+                                    onDismiss = { showAddToCollectionDialog = false },
+                                    onSelectCollection = { collection: com.example.coinidentifier.FrontEndUIUX.Screens.collection.Collection ->
+                                        Toast.makeText(
+                                            context,
+                                            "Added to ${collection.name}!",
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                        showAddToCollectionDialog = false
+                                        // Backend will actually add the coin
+                                    },
+                                    onCreateNew = {
+                                        showAddToCollectionDialog = false
+                                        navigateTo("Collection", tabIndex = 0) // Go to collections tab
+                                        Toast.makeText(
+                                            context,
+                                            "Create a new collection",
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    }
+                                )
+                            }
                         }
-                    }
 
                         else -> {
                             if (navigationHistory.isNotEmpty()) {

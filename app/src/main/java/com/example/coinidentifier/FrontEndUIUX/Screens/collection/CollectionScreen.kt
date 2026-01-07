@@ -3,6 +3,8 @@ package com.example.coinidentifier.FrontEndUIUX.Screens.collection
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -11,10 +13,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Label
+import androidx.compose.material.icons.automirrored.filled.TrendingUp
+import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
-import androidx.compose.material.icons.automirrored.filled.Label
-import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material3.*
 import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.runtime.*
@@ -58,26 +61,22 @@ data class SnapHistoryItem(
 
 @Composable
 fun CollectionScreen(
+    collections: MutableList<Collection>,
+    onAddCollection: (String, Color) -> Unit,
     onOpenScanner: () -> Unit,
     onOpenCollectionDetail: (Collection) -> Unit = {},
     onSnapHistoryItemClick: (SnapHistoryItem) -> Unit = {},
-    initialTab: Int = 0  // ADD THIS: 0 = Collections, 1 = Snap History
+    initialTab: Int = 0  // 0 = Collections, 1 = Snap History
 ) {
     val cs = MaterialTheme.colorScheme
 
-    var selectedTab by remember { mutableStateOf(initialTab) }  // CHANGE THIS
+    var selectedTab by remember { mutableStateOf(initialTab) }
     val tabs = listOf("Collections", "Snap history")
 
     var showCreateDialog by remember { mutableStateOf(false) }
     var showSearchDialog by remember { mutableStateOf(false) }
     var showSettingsSheet by remember { mutableStateOf(false) }
 
-    // Sample collections data (backend will populate this later)
-    val collections = remember {
-        mutableStateListOf(
-            Collection(1, "Saved", 0, Color(0xFFFFCA28))
-        )
-    }
 
     // MOCK SNAP HISTORY (coins that were "scanned")
     val snapHistory = remember {
@@ -110,9 +109,10 @@ fun CollectionScreen(
     }
 
     // Mock data for total vault value (backend will calculate)
-    val totalVaultValue = 371.55
-    val totalCoins = 6
-    
+    // TODO: Use these values when implementing vault summary UI
+    // val totalVaultValue = 371.55
+    // val totalCoins = 6
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -238,15 +238,8 @@ fun CollectionScreen(
         CreateCollectionDialog(
             onDismiss = { showCreateDialog = false },
             onCreate = { collectionName, selectedColor ->
-                // Backend will handle creating the collection
-                collections.add(
-                    Collection(
-                        id = collections.size + 1,
-                        name = collectionName,
-                        coinCount = 0,
-                        iconColor = selectedColor
-                    )
-                )
+                // Use the callback from parent to add collection
+                onAddCollection(collectionName, selectedColor)
                 showCreateDialog = false
             }
         )
@@ -258,7 +251,7 @@ fun CollectionScreen(
             collections = collections,
             onDismiss = { showSearchDialog = false },
             onCollectionClick = { collection ->
-                // TODO: Navigate to collection details
+                onOpenCollectionDetail(collection)
                 showSearchDialog = false
             }
         )
@@ -275,7 +268,8 @@ fun CollectionScreen(
 @Composable
 private fun CollectionsTabContent(
     collections: List<Collection>,
-    onAddCollection: () -> Unit
+    onAddCollection: () -> Unit,
+    onCollectionClick: (Collection) -> Unit
 ) {
     val cs = MaterialTheme.colorScheme
 
@@ -298,10 +292,7 @@ private fun CollectionsTabContent(
                 items(collections) { collection ->
                     CollectionCard(
                         collection = collection,
-                        onClick = {
-                            // TODO: Backend will navigate to collection details
-                            // For now, just a placeholder
-                        }
+                        onClick = { onCollectionClick(collection) }
                     )
                 }
             }
@@ -491,7 +482,7 @@ private fun SnapHistoryCard(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     // Price indicator with green bars (like your reference)
                     Icon(
-                        Icons.Filled.TrendingUp,
+                        Icons.AutoMirrored.Filled.TrendingUp,
                         contentDescription = null,
                         tint = Color(0xFF4CAF50),
                         modifier = Modifier.size(16.dp)
@@ -520,8 +511,6 @@ private fun CollectionCard(
     collection: Collection,
     onClick: () -> Unit
 ) {
-    var isPressed by remember { mutableStateOf(false) }
-
     // Create gradient overlay for visual depth
     val gradientOverlay = Brush.verticalGradient(
         colors = listOf(
@@ -535,13 +524,10 @@ private fun CollectionCard(
             .fillMaxWidth()
             .aspectRatio(1f)
             .shadow(
-                elevation = if (isPressed) 2.dp else 6.dp,
+                elevation = 6.dp,
                 shape = RoundedCornerShape(20.dp)
             )
-            .clickable {
-                isPressed = !isPressed
-                onClick()
-            },
+            .clickable { onClick() },
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = collection.iconColor)
     ) {

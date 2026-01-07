@@ -67,12 +67,9 @@ fun SettingsScreen(
     // Collect settings state
     val soundEnabled by settingsManager.soundEnabled.collectAsState()
     val autoSaveEnabled by settingsManager.autoSaveEnabled.collectAsState()
-    val highQualityCamera by settingsManager.highQualityCamera.collectAsState()
-    val autoIdentify by settingsManager.autoIdentify.collectAsState()
     val showGrid by settingsManager.showGrid.collectAsState()
     val notificationsEnabled by settingsManager.notificationsEnabled.collectAsState()
     val hapticFeedback by settingsManager.hapticFeedback.collectAsState()
-    val confidenceThreshold by settingsManager.confidenceThreshold.collectAsState()
 
     var displayCurrency by remember { mutableStateOf(currentCurrency) }
     var displayLanguage by remember {
@@ -93,7 +90,6 @@ fun SettingsScreen(
     var showExportDialog by remember { mutableStateOf(false) }
     var showBackupDialog by remember { mutableStateOf(false) }
     var showAIAssistantDialog by remember { mutableStateOf(false) }
-    var showConfidenceDialog by remember { mutableStateOf(false) }
 
     // Cleanup
     DisposableEffect(Unit) {
@@ -163,21 +159,6 @@ fun SettingsScreen(
         SettingsSectionTitle("Camera & Scanning")
 
         SettingsSwitchItem(
-            icon = Icons.Outlined.CameraAlt,
-            title = "High Quality Camera",
-            checked = highQualityCamera,
-            onCheckedChange = {
-                // if (hapticFeedback) // hapticHelper.performHapticFeedback()
-                settingsManager.setHighQualityCamera(it)
-                Toast.makeText(
-                    context,
-                    if (it) "High quality mode enabled" else "Standard quality mode",
-                    Toast.LENGTH_SHORT
-                ).show()
-            }
-        )
-
-        SettingsSwitchItem(
             icon = Icons.Outlined.GridOn,
             title = "Camera Grid Overlay",
             checked = showGrid,
@@ -189,31 +170,6 @@ fun SettingsScreen(
                     if (it) "Grid overlay enabled" else "Grid overlay disabled",
                     Toast.LENGTH_SHORT
                 ).show()
-            }
-        )
-
-        SettingsSwitchItem(
-            icon = Icons.Outlined.AutoAwesome,
-            title = "Auto-Identify",
-            checked = autoIdentify,
-            onCheckedChange = {
-                // if (hapticFeedback) // hapticHelper.performHapticFeedback()
-                settingsManager.setAutoIdentify(it)
-                Toast.makeText(
-                    context,
-                    if (it) "Will auto-identify after capture" else "Manual identification",
-                    Toast.LENGTH_SHORT
-                ).show()
-            }
-        )
-
-        SettingsItem(
-            icon = Icons.Outlined.Speed,
-            title = "Identification Confidence",
-            value = "${(confidenceThreshold * 100).toInt()}%",
-            onClick = {
-                // if (hapticFeedback) // hapticHelper.performHapticFeedback()
-                showConfidenceDialog = true
             }
         )
 
@@ -556,108 +512,6 @@ fun SettingsScreen(
             onDismiss = { showAIAssistantDialog = false }
         )
     }
-
-    if (showConfidenceDialog) {
-        ConfidenceThresholdDialog(
-            currentThreshold = confidenceThreshold,
-            onSave = { newThreshold ->
-                // if (hapticFeedback) // hapticHelper.performHapticFeedback()
-                settingsManager.setConfidenceThreshold(newThreshold)
-                showConfidenceDialog = false
-                Toast.makeText(context, "Confidence threshold updated to ${(newThreshold * 100).toInt()}%", Toast.LENGTH_SHORT).show()
-            },
-            onDismiss = { showConfidenceDialog = false }
-        )
-    }
-}
-
-@Composable
-fun ConfidenceThresholdDialog(
-    currentThreshold: Float,
-    onSave: (Float) -> Unit,
-    onDismiss: () -> Unit
-) {
-    var threshold by remember { mutableFloatStateOf(currentThreshold) }
-    val cs = MaterialTheme.colorScheme
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = cs.surface,
-        title = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    Icons.Outlined.Speed,
-                    contentDescription = null,
-                    tint = cs.primary,
-                    modifier = Modifier.size(24.dp)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text("Confidence Threshold", color = cs.onSurface, fontWeight = FontWeight.Bold)
-            }
-        },
-        text = {
-            Column {
-                Text(
-                    "Minimum confidence for auto-identification",
-                    color = cs.onSurfaceVariant,
-                    fontSize = 14.sp,
-                    modifier = Modifier.padding(bottom = 16.dp)
-                )
-
-                Text(
-                    "${(threshold * 100).toInt()}%",
-                    fontSize = 32.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = cs.primary,
-                    modifier = Modifier.fillMaxWidth(),
-                    textAlign = TextAlign.Center
-                )
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                Slider(
-                    value = threshold,
-                    onValueChange = { threshold = it },
-                    valueRange = 0.5f..0.95f,
-                    colors = SliderDefaults.colors(
-                        thumbColor = cs.primary,
-                        activeTrackColor = cs.primary,
-                        inactiveTrackColor = cs.surfaceVariant
-                    )
-                )
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text("50%", fontSize = 12.sp, color = cs.onSurfaceVariant)
-                    Text("95%", fontSize = 12.sp, color = cs.onSurfaceVariant)
-                }
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                Text(
-                    "💡 Higher threshold = more accurate but fewer auto-identifications",
-                    fontSize = 12.sp,
-                    color = cs.onSurfaceVariant,
-                    lineHeight = 16.sp
-                )
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = { onSave(threshold) },
-                colors = ButtonDefaults.buttonColors(containerColor = cs.primary)
-            ) {
-                Text("Save")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel", color = cs.onSurfaceVariant)
-            }
-        }
-    )
 }
 
 

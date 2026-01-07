@@ -40,11 +40,13 @@ import androidx.compose.material.icons.filled.CenterFocusWeak
 import androidx.compose.material.icons.filled.MonetizationOn
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -52,6 +54,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -663,6 +666,31 @@ private fun CoinHistoryCard(coin: CoinArticle, onClick: () -> Unit) {
 @Composable
 private fun ExchangeRatesSection() {
     val cs = MaterialTheme.colorScheme
+    var exchangeRates by remember { mutableStateOf<com.example.coinidentifier.api.ExchangeRates?>(null) }
+    var isLoading by remember { mutableStateOf(true) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+    var lastUpdateTime by remember { mutableStateOf("") }
+
+    // Fetch exchange rates on first composition and refresh every 5 minutes
+    LaunchedEffect(Unit) {
+        while (true) {
+            isLoading = true
+            when (val result = com.example.coinidentifier.api.ExchangeRateService.fetchExchangeRates()) {
+                is com.example.coinidentifier.api.ExchangeRateResult.Success -> {
+                    exchangeRates = result.rates
+                    errorMessage = null
+                    val sdf = java.text.SimpleDateFormat("h:mm a", java.util.Locale.getDefault())
+                    lastUpdateTime = sdf.format(result.rates.lastUpdate)
+                }
+                is com.example.coinidentifier.api.ExchangeRateResult.Error -> {
+                    errorMessage = result.message
+                }
+                else -> {}
+            }
+            isLoading = false
+            kotlinx.coroutines.delay(300000) // Refresh every 5 minutes (300000 ms)
+        }
+    }
 
     Column {
         Row(
@@ -680,21 +708,46 @@ private fun ExchangeRatesSection() {
                     )
                 }
                 Text(
-                    text = "Helpful for tourists and travelers",
+                    text = if (lastUpdateTime.isNotEmpty()) "Updated at $lastUpdateTime" else "Helpful for tourists and travelers",
                     style = SubtitleStyle.copy(fontSize = 12.sp),
                     color = cs.onSurfaceVariant
                 )
             }
-            Text(
-                text = "Live",
-                color = cs.primary,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold,
+
+            // Animated "Live" badge with pulse effect
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .clip(RoundedCornerShape(8.dp))
                     .background(cs.primary.copy(alpha = 0.15f))
                     .padding(horizontal = 8.dp, vertical = 4.dp)
-            )
+            ) {
+                // Pulsing dot indicator
+                val infiniteTransition = rememberInfiniteTransition(label = "live_pulse")
+                val alpha by infiniteTransition.animateFloat(
+                    initialValue = 0.3f,
+                    targetValue = 1f,
+                    animationSpec = infiniteRepeatable(
+                        animation = tween(1000, easing = FastOutSlowInEasing),
+                        repeatMode = RepeatMode.Reverse
+                    ),
+                    label = "pulse_alpha"
+                )
+
+                Box(
+                    modifier = Modifier
+                        .size(8.dp)
+                        .clip(CircleShape)
+                        .background(cs.primary.copy(alpha = alpha))
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+                Text(
+                    text = "Live",
+                    color = cs.primary,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
         }
 
         Spacer(modifier = Modifier.height(16.dp))
@@ -706,11 +759,61 @@ private fun ExchangeRatesSection() {
             border = BorderStroke(1.dp, cs.outline.copy(alpha = 0.30f))
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
-                ExchangeRateItem("USD", "$1.00", "₱57.50")
-                Spacer(modifier = Modifier.height(12.dp))
-                ExchangeRateItem("EUR", "€1.00", "₱62.30")
-                Spacer(modifier = Modifier.height(12.dp))
-                ExchangeRateItem("JPY", "¥100", "₱38.40")
+                if (isLoading && exchangeRates == null) {
+                    // Show loading state
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 20.dp),
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(32.dp),
+                            color = cs.primary
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Text(
+                            "Fetching live rates...",
+                            color = cs.onSurfaceVariant,
+                            fontSize = 14.sp
+                        )
+                    }
+                } else if (errorMessage != null) {
+                    // Show error with fallback rates
+                    Column {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                Icons.Filled.Warning,
+                                contentDescription = null,
+                                tint = Color(0xFFFF9800),
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                "Using cached rates",
+                                fontSize = 12.sp,
+                                color = cs.onSurfaceVariant
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(12.dp))
+                        // Show fallback or last known rates
+                        ExchangeRateItem("USD", "$1.00", "₱${String.format(java.util.Locale.US, "%.2f", exchangeRates?.usd ?: 57.50)}")
+                        Spacer(modifier = Modifier.height(12.dp))
+                        ExchangeRateItem("EUR", "€1.00", "₱${String.format(java.util.Locale.US, "%.2f", exchangeRates?.eur ?: 62.30)}")
+                        Spacer(modifier = Modifier.height(12.dp))
+                        ExchangeRateItem("JPY", "¥100", "₱${String.format(java.util.Locale.US, "%.2f", exchangeRates?.jpy ?: 38.40)}")
+                    }
+                } else if (exchangeRates != null) {
+                    // Show live rates
+                    ExchangeRateItem("USD", "$1.00", "₱${String.format(java.util.Locale.US, "%.2f", exchangeRates!!.usd)}")
+                    Spacer(modifier = Modifier.height(12.dp))
+                    ExchangeRateItem("EUR", "€1.00", "₱${String.format(java.util.Locale.US, "%.2f", exchangeRates!!.eur)}")
+                    Spacer(modifier = Modifier.height(12.dp))
+                    ExchangeRateItem("JPY", "¥100", "₱${String.format(java.util.Locale.US, "%.2f", exchangeRates!!.jpy)}")
+                }
             }
         }
     }

@@ -70,6 +70,7 @@ fun SettingsScreen(
     val showGrid by settingsManager.showGrid.collectAsState()
     val notificationsEnabled by settingsManager.notificationsEnabled.collectAsState()
     val hapticFeedback by settingsManager.hapticFeedback.collectAsState()
+    val ttsEnabled by settingsManager.ttsEnabled.collectAsState()
 
     var displayCurrency by remember { mutableStateOf(currentCurrency) }
     var displayLanguage by remember {
@@ -199,6 +200,20 @@ fun SettingsScreen(
                 Toast.makeText(
                     context,
                     if (it) "Haptic feedback enabled" else "Haptic feedback disabled",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        )
+
+        SettingsSwitchItem(
+            icon = Icons.Outlined.RecordVoiceOver,
+            title = "Voice Announcements",
+            checked = ttsEnabled,
+            onCheckedChange = {
+                settingsManager.setTTSEnabled(it)
+                Toast.makeText(
+                    context,
+                    if (it) "Voice announcements enabled" else "Voice announcements disabled",
                     Toast.LENGTH_SHORT
                 ).show()
             }

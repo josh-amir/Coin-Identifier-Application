@@ -205,11 +205,30 @@ fun CoinResultScreen(
     onBack: () -> Unit = {}
 ) {
     val cs = MaterialTheme.colorScheme
+    val context = androidx.compose.ui.platform.LocalContext.current
     var isVisible by remember { mutableStateOf(false) }
+
+    // Initialize TTS and settings
+    val ttsHelper = remember { com.example.coinidentifier.utils.TTSHelper(context) }
+    val settingsManager = remember { com.example.coinidentifier.utils.SettingsManager.getInstance(context) }
+    val ttsEnabled by settingsManager.ttsEnabled.collectAsState()
+
+    // Cleanup TTS resources
+    DisposableEffect(Unit) {
+        onDispose {
+            ttsHelper.release()
+        }
+    }
 
     LaunchedEffect(Unit) {
         delay(100)
         isVisible = true
+
+        // Announce coin identification result if TTS is enabled
+        if (ttsEnabled && resultType == ResultType.SUCCESS) {
+            delay(500) // Small delay for smoother experience
+            ttsHelper.announceCoin(coinResult.denomination)
+        }
     }
 
     Box(modifier = Modifier.fillMaxSize()) {

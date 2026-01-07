@@ -31,6 +31,9 @@ class SettingsManager(context: Context) {
     private val _hapticFeedback = MutableStateFlow(prefs.getBoolean("haptic_feedback", true))
     val hapticFeedback: StateFlow<Boolean> = _hapticFeedback
 
+    private val _ttsEnabled = MutableStateFlow(prefs.getBoolean("tts_enabled", true))
+    val ttsEnabled: StateFlow<Boolean> = _ttsEnabled
+
     private val _confidenceThreshold = MutableStateFlow(prefs.getFloat("confidence_threshold", 0.7f))
     val confidenceThreshold: StateFlow<Float> = _confidenceThreshold
 
@@ -70,6 +73,11 @@ class SettingsManager(context: Context) {
         prefs.edit().putBoolean("haptic_feedback", enabled).apply()
     }
 
+    fun setTTSEnabled(enabled: Boolean) {
+        _ttsEnabled.value = enabled
+        prefs.edit().putBoolean("tts_enabled", enabled).apply()
+    }
+
     fun setConfidenceThreshold(threshold: Float) {
         _confidenceThreshold.value = threshold
         prefs.edit().putFloat("confidence_threshold", threshold).apply()
@@ -86,4 +94,3 @@ class SettingsManager(context: Context) {
         }
     }
 }
-

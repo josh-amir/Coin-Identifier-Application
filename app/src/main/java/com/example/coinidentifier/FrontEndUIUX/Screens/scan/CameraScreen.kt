@@ -2,6 +2,9 @@ package com.example.coinidentifier.FrontEndUIUX.Screens.scan
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.os.Build
+import android.view.HapticFeedbackConstants
+import android.view.View
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.*
@@ -22,6 +25,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -34,6 +39,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import com.example.coinidentifier.R
+import com.example.coinidentifier.utils.SettingsManager
 import kotlinx.coroutines.delay
 
 // ============================================
@@ -58,6 +64,24 @@ fun CameraScreen(
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val cs = MaterialTheme.colorScheme
+
+    // Settings Manager
+    val settingsManager = remember { SettingsManager.getInstance(context) }
+    val soundHelper = remember { com.example.coinidentifier.utils.SoundHelper(context) }
+    val ttsHelper = remember { com.example.coinidentifier.utils.TTSHelper(context) }
+
+    val showGrid by settingsManager.showGrid.collectAsState()
+    val soundEnabled by settingsManager.soundEnabled.collectAsState()
+    val hapticEnabled by settingsManager.hapticFeedback.collectAsState()
+    val ttsEnabled by settingsManager.ttsEnabled.collectAsState()
+
+    // Cleanup sound resources
+    DisposableEffect(Unit) {
+        onDispose {
+            soundHelper.release()
+            ttsHelper.release()
+        }
+    }
 
     // Permission state
     var hasCameraPermission by remember {
@@ -128,6 +152,11 @@ fun CameraScreen(
                     .background(Color.Black.copy(alpha = 0.3f))
             )
 
+            // Grid Overlay (if enabled)
+            if (showGrid) {
+                GridOverlay(modifier = Modifier.fillMaxSize())
+            }
+
             // Top Bar (Flash & Close)
             TopControlsBar(
                 isFlashOn = isFlashOn,
@@ -159,6 +188,21 @@ fun CameraScreen(
             BottomControlsBar(
                 onCaptureClick = {
                     if (focusState == FocusState.FOCUSED && capturedImagePath == null) {
+                        // Play sound if enabled
+                        if (soundEnabled) {
+                            soundHelper.playScanSound()
+                        }
+
+                        // Trigger haptic feedback if enabled
+                        if (hapticEnabled) {
+                            performHapticFeedback(context)
+                        }
+
+                        // Trigger TTS feedback if enabled
+                        if (ttsEnabled) {
+                            ttsHelper.speak("Coin focused. Capturing image.")
+                        }
+
                         capturedImagePath = "mock_coin_${System.currentTimeMillis()}"
                     }
                 },
@@ -832,5 +876,65 @@ fun PermissionDeniedScreen(onRequestPermission: () -> Unit) {
                 Text("Grant Permission", fontWeight = FontWeight.Bold, color = cs.onPrimary)
             }
         }
+    }
+}
+
+// ============================================
+// GRID OVERLAY COMPONENT
+// ============================================
+
+@Composable
+fun GridOverlay(modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier.drawBehind {
+            val strokeWidth = 2f
+            val gridColor = Color.White.copy(alpha = 0.5f)
+
+            // Vertical lines (divide into thirds)
+            val verticalStep = size.width / 3
+            for (i in 1..2) {
+                val x = verticalStep * i
+                drawLine(
+                    color = gridColor,
+                    start = Offset(x, 0f),
+                    end = Offset(x, size.height),
+                    strokeWidth = strokeWidth
+                )
+            }
+
+            // Horizontal lines (divide into thirds)
+            val horizontalStep = size.height / 3
+            for (i in 1..2) {
+                val y = horizontalStep * i
+                drawLine(
+                    color = gridColor,
+                    start = Offset(0f, y),
+                    end = Offset(size.width, y),
+                    strokeWidth = strokeWidth
+                )
+            }
+        }
+    )
+}
+
+// ============================================
+// HAPTIC FEEDBACK HELPER
+// ============================================
+
+private fun performHapticFeedback(context: android.content.Context) {
+    try {
+        // Get the root view to perform haptic feedback
+        val activity = context as? android.app.Activity
+        activity?.window?.decorView?.findViewById<View>(android.R.id.content)?.let { view ->
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                // Use more modern haptic feedback for Android 11+
+                view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+            } else {
+                // Use standard click feedback for older versions
+                view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            }
+        }
+    } catch (e: Exception) {
+        // Silently fail if haptic feedback is not available
     }
 }

@@ -1,5 +1,6 @@
 package com.example.coinidentifier.FrontEndUIUX.Screens.explore
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -20,6 +21,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -320,15 +323,27 @@ private fun GuideArticleCardLandscape(guide: GuideArticle, onClick: () -> Unit) 
         elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
-            // IMAGE PLACEHOLDER - NOW 65% HEIGHT
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .fillMaxHeight(0.65f) // INCREASED FROM 0.6f
-                    .background(Brush.verticalGradient(listOf(cs.primaryContainer, cs.primary.copy(alpha = 0.4f)))),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(Icons.AutoMirrored.Filled.MenuBook, contentDescription = null, tint = cs.primary, modifier = Modifier.size(56.dp))
+            // ACTUAL IMAGE - NOW 65% HEIGHT
+            if (guide.imageUrl != null) {
+                Image(
+                    painter = painterResource(id = guide.imageUrl),
+                    contentDescription = guide.title,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .fillMaxHeight(0.65f),
+                    contentScale = ContentScale.Crop
+                )
+            } else {
+                // Fallback gradient background with icon if no image
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .fillMaxHeight(0.65f)
+                        .background(Brush.verticalGradient(listOf(cs.primaryContainer, cs.primary.copy(alpha = 0.4f)))),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.AutoMirrored.Filled.MenuBook, contentDescription = null, tint = cs.primary, modifier = Modifier.size(56.dp))
+                }
             }
 
             // CONTENT AT BOTTOM
@@ -392,37 +407,59 @@ private fun CoinArticleCardEnhanced(coin: CoinArticle, onClick: () -> Unit) {
             modifier = Modifier.padding(20.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Coin image with gradient background
-            Box(
-                modifier = Modifier
-                    .size(100.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(
-                        Brush.radialGradient(
-                            colors = listOf(
-                                Color(0xFFFFD700),
-                                Color(0xFFB8860B)
+            // Coin image
+            if (coin.imageUrl != null) {
+                Image(
+                    painter = painterResource(id = coin.imageUrl),
+                    contentDescription = coin.name,
+                    modifier = Modifier
+                        .size(100.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .border(
+                            width = 2.dp,
+                            brush = Brush.linearGradient(
+                                colors = listOf(
+                                    Color(0xFFFFE44D),
+                                    Color(0xFFD4AF37)
+                                )
+                            ),
+                            shape = RoundedCornerShape(16.dp)
+                        ),
+                    contentScale = ContentScale.Crop
+                )
+            } else {
+                // Fallback with gradient background
+                Box(
+                    modifier = Modifier
+                        .size(100.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(
+                            Brush.radialGradient(
+                                colors = listOf(
+                                    Color(0xFFFFD700),
+                                    Color(0xFFB8860B)
+                                )
                             )
                         )
-                    )
-                    .border(
-                        width = 2.dp,
-                        brush = Brush.linearGradient(
-                            colors = listOf(
-                                Color(0xFFFFE44D),
-                                Color(0xFFD4AF37)
-                            )
+                        .border(
+                            width = 2.dp,
+                            brush = Brush.linearGradient(
+                                colors = listOf(
+                                    Color(0xFFFFE44D),
+                                    Color(0xFFD4AF37)
+                                )
+                            ),
+                            shape = RoundedCornerShape(16.dp)
                         ),
-                        shape = RoundedCornerShape(16.dp)
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    Icons.AutoMirrored.Filled.MenuBook,
-                    contentDescription = null,
-                    tint = cs.primary,
-                    modifier = Modifier.size(56.dp)
-                )
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        Icons.Filled.MonetizationOn,
+                        contentDescription = null,
+                        tint = cs.primary,
+                        modifier = Modifier.size(56.dp)
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.width(16.dp))
@@ -509,41 +546,39 @@ private fun TriviaArticleCard(trivia: TriviaArticle, onClick: () -> Unit) {
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Column {
-            // Header image with gradient
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(140.dp)
-                    .background(
-                        Brush.horizontalGradient(
-                            colors = listOf(
-                                Color(0xFFFFA726),
-                                Color(0xFFFF7043)
-                            )
-                        )
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                // Decorative circles in background
+            // Header image
+            if (trivia.imageUrl != null) {
+                Image(
+                    painter = painterResource(id = trivia.imageUrl),
+                    contentDescription = trivia.title,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(140.dp),
+                    contentScale = ContentScale.Crop
+                )
+            } else {
+                // Fallback gradient with icon
                 Box(
                     modifier = Modifier
-                        .fillMaxSize()
+                        .fillMaxWidth()
+                        .height(140.dp)
                         .background(
-                            Brush.radialGradient(
+                            Brush.horizontalGradient(
                                 colors = listOf(
-                                    Color.White.copy(alpha = 0.1f),
-                                    Color.Transparent
-                                ),
-                                radius = 200f
+                                    Color(0xFFFFA726),
+                                    Color(0xFFFF7043)
+                                )
                             )
-                        )
-                )
-                Icon(
-                    Icons.Filled.Lightbulb,
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(56.dp)
-                )
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        Icons.Filled.Lightbulb,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(56.dp)
+                    )
+                }
             }
 
             Column(modifier = Modifier.padding(20.dp)) {

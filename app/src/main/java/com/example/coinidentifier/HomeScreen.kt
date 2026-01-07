@@ -37,6 +37,7 @@ import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.CenterFocusWeak
+import androidx.compose.material.icons.filled.Collections
 import androidx.compose.material.icons.filled.MonetizationOn
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
@@ -45,6 +46,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -74,11 +76,14 @@ import com.example.coinidentifier.data.CoinArticle
 import com.example.coinidentifier.data.ContentDataManager
 import com.example.coinidentifier.data.TriviaArticle
 import com.example.coinidentifier.data.GuideArticle
-import androidx.compose.material.icons.filled.ArrowForward
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.text.style.TextAlign
 import com.example.coinidentifier.data.AuthManager
+import com.example.coinidentifier.data.CoinCapture
 import com.example.coinidentifier.data.CollectionCoin
+
 
 // --- STYLES ---
 val TitleStyle = TextStyle(
@@ -120,30 +125,43 @@ fun HomeScreenContent(
     onGuideClick: (GuideArticle) -> Unit,
     onTriviaClick: (TriviaArticle) -> Unit,
     authManager: AuthManager,
-    onNavigateToCollection: () -> Unit = {}
+    onNavigateToCollection: () -> Unit = {},
+    viewModel: HomeViewModel? = null
 ) {
     val cs = MaterialTheme.colorScheme
     val context = LocalContext.current
 
     var searchQuery by remember { mutableStateOf("") }
-    var isLoggedIn by remember { mutableStateOf(false) }
-    var userCoins by remember { mutableStateOf<List<CollectionCoin>>(emptyList()) }
 
-    // Check login status when screen loads
-    LaunchedEffect(Unit) {
-        isLoggedIn = authManager.isUserLoggedIn()
-        // TODO: Load user coins from database/ViewModel here
-        // For now, we'll use mock data when logged in
-        if (isLoggedIn) {
-            userCoins = getMockUserCoins() // Replace with actual data loading
+
+    var isLoggedIn by remember { mutableStateOf(false) }
+    var userCoins by remember { mutableStateOf<List<CoinCapture>>(emptyList()) }
+    var isLoading by remember { mutableStateOf(false) }
+
+    if (viewModel != null) {
+        // FIX: Use safe calls with let
+        viewModel?.let { vm ->
+            val vmIsLoggedIn by vm.isLoggedIn.collectAsState()
+            val vmUserCoins by vm.userCoins.collectAsState()
+            val vmIsLoading by vm.isLoading.collectAsState()
+
+            isLoggedIn = vmIsLoggedIn
+            userCoins = vmUserCoins
+            isLoading = vmIsLoading
         }
     }
+
 
     val bgBrush = remember(cs.surface, cs.background) {
         Brush.radialGradient(
             colors = listOf(cs.surface, cs.background),
             radius = 1500f
         )
+    }
+
+    // Refresh data when screen appears
+    LaunchedEffect(Unit) {
+        viewModel?.loadUserCoins()
     }
 
     Column(
@@ -172,6 +190,30 @@ fun HomeScreenContent(
             )
 
             Spacer(modifier = Modifier.height(24.dp))
+            if (isLoading) {
+                // Show loading indicator
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(200.dp)
+                        .padding(bottom = 24.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator(color = cs.primary)
+                }
+            } else if (isLoggedIn && userCoins.isNotEmpty()) {
+                CollectionSummarySection(
+                    coins = userCoins,
+                    onSeeAllClick = onNavigateToCollection,
+                    modifier = Modifier.padding(bottom = 24.dp)
+                )
+            } else if (!isLoggedIn) {
+                // Show demo/guest view
+                GuestCollectionSection(
+                    onNavigateToCollection = onNavigateToCollection,
+                    modifier = Modifier.padding(bottom = 24.dp)
+                )
+            }
 
             if (isLoggedIn && userCoins.isNotEmpty()) {
                 CollectionSummarySection(
@@ -216,18 +258,75 @@ fun HomeScreenContent(
         }
     }
 }
+@Composable
+fun GuestCollectionSection(
+    onNavigateToCollection: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val cs = MaterialTheme.colorScheme
 
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = cs.surfaceVariant.copy(alpha = 0.8f)
+        ),
+        shape = RoundedCornerShape(20.dp),
+        border = BorderStroke(1.dp, cs.outline.copy(alpha = 0.3f))
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Icon(
+                Icons.Filled.Collections,
+                contentDescription = null,
+                tint = cs.primary,
+                modifier = Modifier.size(48.dp)
+            )
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            Text(
+                text = "Your Coin Collection",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = cs.onSurface
+            )
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Text(
+                text = "Sign in to save and track your coin collection",
+                style = MaterialTheme.typography.bodyMedium,
+                color = cs.onSurfaceVariant,
+                textAlign = TextAlign.Center
+            )
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            Button(
+                onClick = onNavigateToCollection,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = cs.primary
+                ),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("View Demo Collection")
+            }
+        }
+    }
+}
 
 @Composable
 fun CollectionSummarySection(
-    coins: List<Coin>,
+    coins: List<CoinCapture>,
     onSeeAllClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val cs = MaterialTheme.colorScheme
 
     val uniqueCoins = coins.distinctBy { it.id }.size
-    val totalValue = coins.sumOf { it.estimatedValue ?: 0.0 }
+    val totalValue = coins.sumOf { it.reference_price?.toDoubleOrNull() ?: 0.0 }
     val recentCoins = coins.take(2)
 
     Card(
@@ -342,20 +441,20 @@ fun CollectionSummarySection(
                                 modifier = Modifier.weight(1f)
                             ) {
                                 Text(
-                                    text = coin.name,
+                                    text = coin.coin_name,
                                     style = MaterialTheme.typography.bodyMedium,
                                     fontWeight = FontWeight.Medium,
                                     color = cs.onSurface
                                 )
                                 Text(
-                                    text = coin.year ?: "",
+                                    text = coin.reference_price ?: "",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = cs.onSurfaceVariant
                                 )
                             }
 
                             Text(
-                                text = "₱${String.format("%.2f", coin.estimatedValue ?: 0.0)}",
+                                text = "₱${String.format("%.2f", coin.reference_price ?: 0.0)}",
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = cs.primary

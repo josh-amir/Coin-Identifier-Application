@@ -85,6 +85,7 @@ fun CameraScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
+
     var hasStoragePermission by remember {
         mutableStateOf(
             ContextCompat.checkSelfPermission(
@@ -99,6 +100,8 @@ fun CameraScreen(
     val supabaseService = remember { SupabaseService(context) }
     val authManager = remember { AuthManager(context) }
     val coinAnalysisService = remember { CoinAnalysisService(context) }
+    val session by remember { mutableStateOf(authManager.getCurrentSession()) }
+    val accessToken = session?.accessToken ?: ""
 
 
     // States
@@ -145,7 +148,6 @@ fun CameraScreen(
     var isAnalyzing by remember { mutableStateOf(false) }
     var coinPrediction by remember { mutableStateOf<CoinPrediction?>(null) }
 
-    // Mock focus detection
     LaunchedEffect(Unit) {
         focusState = FocusState.SEARCHING
         delay(2000)
@@ -263,9 +265,10 @@ fun CameraScreen(
 
                                         // Save coin capture metadata to database
                                         Log.d("CameraScreen", "Saving coin metadata...")
+
                                         val coinCaptureService = CoinCaptureService(context)
                                         val saveResult = coinCaptureService.saveCoinCapture(
-                                            userId = userId,
+                                            accessToken = accessToken,
                                             coinName = coinName,
                                             referencePrice = referencePrice,
                                             country = prediction.country,

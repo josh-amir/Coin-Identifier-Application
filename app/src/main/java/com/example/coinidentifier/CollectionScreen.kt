@@ -392,7 +392,7 @@ fun CollectionScreen(
             if (userId != null) {
                 // Load from Supabase
                 scope.launch {
-                    val result = coinCaptureService.getUserCoinCaptures(userId)
+                    val result = coinCaptureService.getUserCoinCaptures(accessToken = userId, userId = userId)
 
                     result.fold(
                         onSuccess = { captures ->

@@ -6,7 +6,22 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
+data class AuthSession(
+    val userId: String,
+    val email: String? = null,
+    val accessToken: String? = null,
+    val refreshToken: String? = null
+)
+
 class AuthManager(private val context: Context) {
+
+    companion object {
+        private const val KEY_USER_ID = "user_id"
+        private const val KEY_USER_EMAIL = "user_email"
+        private const val KEY_ACCESS_TOKEN = "access_token"
+        private const val KEY_REFRESH_TOKEN = "refresh_token"
+        private const val KEY_SESSION_EXPIRY = "session_expiry"
+    }
 
     private val prefs: SharedPreferences =
         context.getSharedPreferences("auth_prefs", Context.MODE_PRIVATE)
@@ -18,16 +33,87 @@ class AuthManager(private val context: Context) {
     val currentUserId: StateFlow<String?> = _currentUserId.asStateFlow()
 
     /**
-     * Save user data and mark as logged in
+     * Save user session data
      */
-    fun saveUserData(userId: String, email: String) {
-        prefs.edit()
-            .putString("user_id", userId)
-            .putString("user_email", email)
-            .apply()
+    fun saveSession(
+        userId: String,
+        email: String? = null,
+        accessToken: String? = null,
+        refreshToken: String? = null,
+        expiresIn: Long? = null
+    ) {
+        val editor = prefs.edit()
+            .putString(KEY_USER_ID, userId)
+
+        email?.let { editor.putString(KEY_USER_EMAIL, it) }
+        accessToken?.let { editor.putString(KEY_ACCESS_TOKEN, it) }
+        refreshToken?.let { editor.putString(KEY_REFRESH_TOKEN, it) }
+
+        expiresIn?.let {
+            val expiryTime = System.currentTimeMillis() + (it * 1000)
+            editor.putLong(KEY_SESSION_EXPIRY, expiryTime)
+        }
+
+        editor.apply()
 
         setLoggedIn(true)
         _currentUserId.value = userId
+    }
+
+    /**
+     * Get current session including access token
+     */
+    fun getCurrentSession(): AuthSession? {
+        val userId = prefs.getString(KEY_USER_ID, null) ?: return null
+
+        // Check if session is expired
+        val expiryTime = prefs.getLong(KEY_SESSION_EXPIRY, 0L)
+        if (expiryTime > 0 && System.currentTimeMillis() > expiryTime) {
+            // Session expired, clear tokens
+            clearTokens()
+            return null
+        }
+
+        return AuthSession(
+            userId = userId,
+            email = prefs.getString(KEY_USER_EMAIL, null),
+            accessToken = prefs.getString(KEY_ACCESS_TOKEN, null),
+            refreshToken = prefs.getString(KEY_REFRESH_TOKEN, null)
+        )
+    }
+
+    /**
+     * Update access token
+     */
+    fun updateAccessToken(newAccessToken: String, expiresIn: Long? = null) {
+        prefs.edit()
+            .putString(KEY_ACCESS_TOKEN, newAccessToken)
+            .apply()
+
+        expiresIn?.let {
+            val expiryTime = System.currentTimeMillis() + (it * 1000)
+            prefs.edit()
+                .putLong(KEY_SESSION_EXPIRY, expiryTime)
+                .apply()
+        }
+    }
+
+    /**
+     * Clear only tokens while keeping user ID and email
+     */
+    fun clearTokens() {
+        prefs.edit()
+            .remove(KEY_ACCESS_TOKEN)
+            .remove(KEY_REFRESH_TOKEN)
+            .remove(KEY_SESSION_EXPIRY)
+            .apply()
+    }
+
+    /**
+     * Check if user has a valid session (has userId AND accessToken)
+     */
+    fun hasValidSession(): Boolean {
+        return getCurrentSession()?.accessToken != null
     }
 
     /**
@@ -66,7 +152,11 @@ class AuthManager(private val context: Context) {
         val demoUserId = "demo_user_${System.currentTimeMillis()}"
         val demoEmail = "demo@example.com"
 
-        saveUserData(demoUserId, demoEmail)
+        saveSession(
+            userId = demoUserId,
+            email = demoEmail,
+            accessToken = "demo_access_token_${System.currentTimeMillis()}"
+        )
     }
 
     /**
@@ -80,14 +170,21 @@ class AuthManager(private val context: Context) {
      * Get stored user ID
      */
     fun getUserId(): String? {
-        return prefs.getString("user_id", null)
+        return prefs.getString(KEY_USER_ID, null)
     }
 
     /**
      * Get stored user email
      */
     fun getUserEmail(): String? {
-        return prefs.getString("user_email", null)
+        return prefs.getString(KEY_USER_EMAIL, null)
+    }
+
+    /**
+     * Get stored access token
+     */
+    fun getAccessToken(): String? {
+        return prefs.getString(KEY_ACCESS_TOKEN, null)
     }
 
     /**
@@ -95,8 +192,9 @@ class AuthManager(private val context: Context) {
      */
     fun getUserData(): Map<String, String?> {
         return mapOf(
-            "user_id" to getUserId(),
-            "user_email" to getUserEmail()
+            KEY_USER_ID to getUserId(),
+            KEY_USER_EMAIL to getUserEmail(),
+            KEY_ACCESS_TOKEN to getAccessToken()
         )
     }
 
@@ -121,7 +219,7 @@ class AuthManager(private val context: Context) {
      */
     fun updateUserId(newUserId: String) {
         prefs.edit()
-            .putString("user_id", newUserId)
+            .putString(KEY_USER_ID, newUserId)
             .apply()
 
         _currentUserId.value = newUserId
@@ -132,7 +230,7 @@ class AuthManager(private val context: Context) {
      */
     fun updateUserEmail(newEmail: String) {
         prefs.edit()
-            .putString("user_email", newEmail)
+            .putString(KEY_USER_EMAIL, newEmail)
             .apply()
     }
 }

@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.coinidentifier.data.AuthManager
 import com.example.coinidentifier.data.CoinArticle
+import com.example.coinidentifier.data.CoinCaptureService
 import com.example.coinidentifier.ui.theme.CoinIdentifierTheme
 
 
@@ -65,7 +66,9 @@ class MainActivity : ComponentActivity() {
                     MainAppScreen(
                         darkTheme = darkTheme,
                         onDarkThemeChange = { darkTheme = it }
+
                     )
+
                 }
             }
         }
@@ -89,10 +92,15 @@ fun MainAppScreen(
 
     val context = LocalContext.current
     val authManager = remember { AuthManager(context) }
+    val coinCaptureService = remember { CoinCaptureService(context) }
 
     val showBottomBar = when (currentScreen) {
         "Splash", "Auth", "Login", "SignUp", "CoinDetail", "GuideDetail", "TriviaDetail", "CoinResult" -> false
         else -> true
+    }
+
+    val viewModel = remember {
+        HomeViewModel(authManager, coinCaptureService)
     }
 
     Scaffold(
@@ -286,7 +294,6 @@ fun MainAppScreen(
                             "20 peso", "20peso", "₱20" -> MockCoinResults.getTwentyPeso()
                             else -> MockCoinResults.getOnePeso() // Default fallback
                         }
-
                         currentScreen = "CoinResult"
                     },
                     onNavigateToSnapHistory = {

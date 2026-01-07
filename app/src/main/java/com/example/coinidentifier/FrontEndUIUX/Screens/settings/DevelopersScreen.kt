@@ -211,7 +211,7 @@ fun DevelopersScreen(onNavigateBack: () -> Unit = {}) {
                         color = cs.onSurface
                     )
                     Text(
-                        "BSCS-3 Capstone Project 2025",
+                        "BSCS-3 Application Development and Emerging Technologies 2025",
                         fontSize = 13.sp,
                         color = cs.onSurfaceVariant
                     )

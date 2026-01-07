@@ -59,11 +59,14 @@ enum class FocusState {
 @Composable
 fun CameraScreen(
     onResultReady: (imagePath: String) -> Unit = {},
-    onNavigateToSnapHistory: () -> Unit = {}
+    onNavigateToSnapHistory: () -> Unit = {},
+    onClose: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val cs = MaterialTheme.colorScheme
+
+    androidx.activity.compose.BackHandler(onBack = onClose)
 
     // Settings Manager
     val settingsManager = remember { SettingsManager.getInstance(context) }
@@ -161,7 +164,7 @@ fun CameraScreen(
             TopControlsBar(
                 isFlashOn = isFlashOn,
                 onFlashToggle = { isFlashOn = !isFlashOn },
-                onClose = { /* Handle close */ },
+                onClose = onClose,
                 modifier = Modifier.align(Alignment.TopCenter)
             )
 

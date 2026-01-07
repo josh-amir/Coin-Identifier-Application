@@ -1,5 +1,6 @@
 package com.example.coinidentifier.FrontEndUIUX.Screens.collection
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -29,17 +30,26 @@ data class CollectionCoin(
     val imageUrl: String? = null
 )
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CollectionDetailScreen(
     collection: Collection,
     onBack: () -> Unit,
-    onAddCoin: () -> Unit
+    onAddCoin: () -> Unit,
+    onNavigateToBottomNavScreen: (String) -> Unit = {} // NEW: Handle bottom nav clicks
 ) {
     val cs = MaterialTheme.colorScheme
 
+    // Handle phone back button
+    BackHandler(onBack = onBack)
+
     // Sample coins in collection (backend will populate this)
-    // For now, empty list to show empty state
     val coinsInCollection = remember { mutableStateListOf<CollectionCoin>() }
+
+    // Options menu state
+    var showOptionsMenu by remember { mutableStateOf(false) }
+    var showDeleteConfirmation by remember { mutableStateOf(false) }
+    var sortBy by remember { mutableStateOf("Date Added") } // "Date Added", "Name", "Value"
 
     Column(
         modifier = Modifier
@@ -70,8 +80,120 @@ fun CollectionDetailScreen(
                 color = cs.onBackground
             )
 
-            IconButton(onClick = { /* Options menu */ }) {
-                Icon(Icons.Filled.MoreVert, contentDescription = "Options", tint = cs.onSurfaceVariant)
+            // Options Menu Button
+            Box {
+                IconButton(onClick = { showOptionsMenu = true }) {
+                    Icon(
+                        Icons.Filled.MoreVert,
+                        contentDescription = "Options",
+                        tint = cs.onSurfaceVariant
+                    )
+                }
+
+                // Dropdown Menu
+                DropdownMenu(
+                    expanded = showOptionsMenu,
+                    onDismissRequest = { showOptionsMenu = false },
+                    modifier = Modifier.background(cs.surface)
+                ) {
+                    // Sort Options
+                    Text(
+                        "Sort by",
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = cs.onSurfaceVariant
+                    )
+
+                    DropdownMenuItem(
+                        text = {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                if (sortBy == "Date Added") {
+                                    Icon(
+                                        Icons.Filled.Check,
+                                        contentDescription = null,
+                                        tint = cs.primary,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                }
+                                Text("Date Added")
+                            }
+                        },
+                        onClick = {
+                            sortBy = "Date Added"
+                            showOptionsMenu = false
+                            // TODO: Implement sorting logic
+                        }
+                    )
+
+                    DropdownMenuItem(
+                        text = {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                if (sortBy == "Name") {
+                                    Icon(
+                                        Icons.Filled.Check,
+                                        contentDescription = null,
+                                        tint = cs.primary,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                }
+                                Text("Name")
+                            }
+                        },
+                        onClick = {
+                            sortBy = "Name"
+                            showOptionsMenu = false
+                            // TODO: Implement sorting logic
+                        }
+                    )
+
+                    DropdownMenuItem(
+                        text = {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                if (sortBy == "Value") {
+                                    Icon(
+                                        Icons.Filled.Check,
+                                        contentDescription = null,
+                                        tint = cs.primary,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                }
+                                Text("Value")
+                            }
+                        },
+                        onClick = {
+                            sortBy = "Value"
+                            showOptionsMenu = false
+                            // TODO: Implement sorting logic
+                        }
+                    )
+
+                    Divider(modifier = Modifier.padding(vertical = 4.dp))
+
+                    // Delete All Coins
+                    DropdownMenuItem(
+                        text = {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    Icons.Filled.DeleteSweep,
+                                    contentDescription = null,
+                                    tint = cs.error,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("Delete All Coins", color = cs.error)
+                            }
+                        },
+                        onClick = {
+                            showOptionsMenu = false
+                            showDeleteConfirmation = true
+                        },
+                        enabled = coinsInCollection.isNotEmpty()
+                    )
+                }
             }
         }
 
@@ -106,8 +228,8 @@ fun CollectionDetailScreen(
                         color = Color.White
                     )
                     Text(
-                        "${coinsInCollection.size} coins",
-                        fontSize = 16.sp,
+                        "${coinsInCollection.size} coins • Sorted by $sortBy",
+                        fontSize = 14.sp,
                         color = Color.White.copy(alpha = 0.9f)
                     )
                 }
@@ -177,12 +299,58 @@ fun CollectionDetailScreen(
                     modifier = Modifier.padding(horizontal = 16.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(Icons.Filled.Add, contentDescription = "Add")
+                    Icon(Icons.Filled.CameraAlt, contentDescription = "Scan")
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Add coin", fontWeight = FontWeight.Bold)
+                    Text("Scan coin", fontWeight = FontWeight.Bold)
                 }
             }
         }
+    }
+
+    // Delete Confirmation Dialog
+    if (showDeleteConfirmation) {
+        AlertDialog(
+            onDismissRequest = { showDeleteConfirmation = false },
+            containerColor = cs.surface,
+            icon = {
+                Icon(
+                    Icons.Filled.Warning,
+                    contentDescription = null,
+                    tint = cs.error,
+                    modifier = Modifier.size(48.dp)
+                )
+            },
+            title = {
+                Text(
+                    "Delete All Coins?",
+                    fontWeight = FontWeight.Bold,
+                    color = cs.onSurface
+                )
+            },
+            text = {
+                Text(
+                    "This will permanently remove all ${coinsInCollection.size} coins from \"${collection.name}\". This action cannot be undone.",
+                    color = cs.onSurfaceVariant
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        coinsInCollection.clear()
+                        showDeleteConfirmation = false
+                        // TODO: Backend should handle actual deletion
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = cs.error)
+                ) {
+                    Text("Delete All", fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteConfirmation = false }) {
+                    Text("Cancel", color = cs.onSurfaceVariant)
+                }
+            }
+        )
     }
 }
 

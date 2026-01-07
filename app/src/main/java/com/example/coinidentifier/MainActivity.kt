@@ -72,7 +72,6 @@ import com.example.coinidentifier.utils.SettingsManager
 class MainActivity : ComponentActivity() {
 
     override fun attachBaseContext(newBase: Context) {
-        // Apply saved language before activity is created
         val settingsManager = SettingsManager.getInstance(newBase)
         val languageCode = settingsManager.getCurrentLanguage()
         LocaleHelper.setLocale(newBase, languageCode)
@@ -83,11 +82,9 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             val context = LocalContext.current
-
             val sharedPreferences = remember {
                 context.getSharedPreferences("app_settings", MODE_PRIVATE)
             }
-
             val systemDark = isSystemInDarkTheme()
             var darkTheme by remember {
                 mutableStateOf(sharedPreferences.getBoolean("dark_mode_key", systemDark))
@@ -118,10 +115,8 @@ fun MainAppScreen(darkTheme: Boolean, onDarkThemeChange: (Boolean) -> Unit) {
         context.getSharedPreferences("coin_app_prefs", Context.MODE_PRIVATE)
     }
 
-    // Initialize SettingsManager to get saved language
     val settingsManager = remember { SettingsManager.getInstance(context) }
     var currentLanguage by remember { mutableStateOf(settingsManager.getCurrentLanguage()) }
-
     var currentScreen by remember { mutableStateOf("Splash") }
 
     var selectedGuide by remember { mutableStateOf<GuideArticle?>(null) }
@@ -135,13 +130,11 @@ fun MainAppScreen(darkTheme: Boolean, onDarkThemeChange: (Boolean) -> Unit) {
     var currentCurrency by remember { mutableStateOf("PHP") }
     var showAddToCollectionDialog by remember { mutableStateOf(false) }
 
-    // Persistent collections state - loads from SharedPreferences on startup
     val collections = remember {
         val savedCollections = loadCollectionsFromPreferences(sharedPreferences)
         mutableStateListOf(*savedCollections.toTypedArray())
     }
 
-    // Save collections whenever they change
     LaunchedEffect(collections.size, collections.toList()) {
         saveCollectionsToPreferences(sharedPreferences, collections)
     }
@@ -169,6 +162,7 @@ fun MainAppScreen(darkTheme: Boolean, onDarkThemeChange: (Boolean) -> Unit) {
             selectedGuide != null -> selectedGuide = null
             selectedCoin != null -> selectedCoin = null
             selectedTrivia != null -> selectedTrivia = null
+            selectedCollection != null -> selectedCollection = null
 
             currentScreen == "Team" -> currentScreen = "Settings"
             currentScreen == "ContactSupport" -> {
@@ -188,7 +182,7 @@ fun MainAppScreen(darkTheme: Boolean, onDarkThemeChange: (Boolean) -> Unit) {
     }
 
     val showBottomBar = currentScreen !in listOf("Splash", "Auth", "Login", "SignUp", "ContactSupport", "Search") &&
-            selectedGuide == null && selectedCoin == null && selectedTrivia == null
+            selectedGuide == null && selectedCoin == null && selectedTrivia == null && selectedCollection == null
 
     Scaffold(
         bottomBar = {
@@ -215,7 +209,12 @@ fun MainAppScreen(darkTheme: Boolean, onDarkThemeChange: (Boolean) -> Unit) {
                                 )
                             },
                             selected = currentScreen == name,
-                            onClick = { navigateTo(name) }
+                            onClick = {
+                                if (selectedCollection != null) {
+                                    selectedCollection = null
+                                }
+                                navigateTo(name)
+                            }
                         )
                     }
 
@@ -240,7 +239,12 @@ fun MainAppScreen(darkTheme: Boolean, onDarkThemeChange: (Boolean) -> Unit) {
                         },
                         label = { },
                         selected = currentScreen == "Scan",
-                        onClick = { navigateTo("Scan") }
+                        onClick = {
+                            if (selectedCollection != null) {
+                                selectedCollection = null
+                            }
+                            navigateTo("Scan")
+                        }
                     )
 
                     NavItem("Explore", Icons.Filled.Explore)
@@ -260,7 +264,14 @@ fun MainAppScreen(darkTheme: Boolean, onDarkThemeChange: (Boolean) -> Unit) {
                     CollectionDetailScreen(
                         collection = selectedCollection!!,
                         onBack = { selectedCollection = null },
-                        onAddCoin = { navigateTo("Scan") }
+                        onAddCoin = {
+                            selectedCollection = null
+                            navigateTo("Scan")
+                        },
+                        onNavigateToBottomNavScreen = { destination ->
+                            selectedCollection = null
+                            navigateTo(destination)
+                        }
                     )
                 }
                 selectedGuide != null -> {
@@ -315,7 +326,7 @@ fun MainAppScreen(darkTheme: Boolean, onDarkThemeChange: (Boolean) -> Unit) {
                                     AI-powered Philippine coin recognition app!
                                     Perfect for tourists, students, and visually impaired users.
                                     
-                                    📥 Coming Soon to Google Play Store!
+                                    🔥 Coming Soon to Google Play Store!
                                     
                                     Features:
                                     • Instant coin recognition
@@ -330,16 +341,10 @@ fun MainAppScreen(darkTheme: Boolean, onDarkThemeChange: (Boolean) -> Unit) {
                             onNavigateToHowToUse = { navigateTo("HowToUse") },
                             onNavigateToGuides = { navigateTo("Explore", 0) },
                             onNavigateToHistory = { navigateTo("Explore", 1) },
-                            onNavigateToTrivia = { navigateTo("Explore", 2) }, 
-                            onCoinClick = { coin ->
-                                selectedCoin = coin
-                            },
-                            onGuideClick = { guide ->
-                                selectedGuide = guide
-                            },
-                            onTriviaClick = { trivia ->
-                                selectedTrivia = trivia
-                            }
+                            onNavigateToTrivia = { navigateTo("Explore", 2) },
+                            onCoinClick = { coin -> selectedCoin = coin },
+                            onGuideClick = { guide -> selectedGuide = guide },
+                            onTriviaClick = { trivia -> selectedTrivia = trivia }
                         )
 
                         "Profile" -> ProfileScreen(onBack = {
@@ -392,16 +397,12 @@ fun MainAppScreen(darkTheme: Boolean, onDarkThemeChange: (Boolean) -> Unit) {
                             }
                         )
 
-                        // CAMERA SCREEN - Navigate to results after capture
                         "Scan" -> CameraScreen(
-                            onResultReady = { _ ->
-                                // For now, navigate to a mock result screen
-                                // Later, backend will determine which coin was scanned
-                                currentScreen = "ScanResult"
-                            },
+                            onResultReady = { _ -> currentScreen = "ScanResult" },
                             onNavigateToSnapHistory = {
-                                navigateTo("Collection", tabIndex = 1)  // Open to Snap History tab
-                            }
+                                navigateTo("Collection", tabIndex = 1)
+                            },
+                            onClose = { currentScreen = "Home" }
                         )
 
                         "Settings" -> SettingsScreen(
@@ -441,7 +442,6 @@ fun MainAppScreen(darkTheme: Boolean, onDarkThemeChange: (Boolean) -> Unit) {
                                     iconColor = color
                                 )
                                 collections.add(newCollection)
-                                // Save immediately after adding
                                 saveCollectionsToPreferences(sharedPreferences, collections)
                             },
                             onOpenScanner = { navigateTo("Scan") },
@@ -450,12 +450,22 @@ fun MainAppScreen(darkTheme: Boolean, onDarkThemeChange: (Boolean) -> Unit) {
                             },
                             initialTab = collectionTabIndex,
                             onSnapHistoryItemClick = { historyItem ->
-                                // TODO: Show coin detail from history
                                 Toast.makeText(
                                     context,
                                     "Viewing: ${historyItem.coinName}",
                                     Toast.LENGTH_SHORT
                                 ).show()
+                            },
+                            onDeleteCollection = { collection ->
+                                collections.remove(collection)
+                                saveCollectionsToPreferences(sharedPreferences, collections)
+                            },
+                            onRenameCollection = { collection, newName ->
+                                val index = collections.indexOfFirst { it.id == collection.id }
+                                if (index != -1) {
+                                    collections[index] = collection.copy(name = newName)
+                                    saveCollectionsToPreferences(sharedPreferences, collections)
+                                }
                             }
                         )
 
@@ -464,8 +474,7 @@ fun MainAppScreen(darkTheme: Boolean, onDarkThemeChange: (Boolean) -> Unit) {
                                 initialQuery = searchQuery,
                                 onBack = {
                                     if (navigationHistory.isNotEmpty()) {
-                                        currentScreen =
-                                            navigationHistory.removeAt(navigationHistory.lastIndex)
+                                        currentScreen = navigationHistory.removeAt(navigationHistory.lastIndex)
                                     } else {
                                         currentScreen = "Home"
                                     }
@@ -475,7 +484,7 @@ fun MainAppScreen(darkTheme: Boolean, onDarkThemeChange: (Boolean) -> Unit) {
                                 onTriviaClick = { trivia -> selectedTrivia = trivia }
                             )
                         }
-                        
+
                         "Explore" -> {
                             ExploreScreen(
                                 onCoinClick = { coin -> selectedCoin = coin },
@@ -491,20 +500,19 @@ fun MainAppScreen(darkTheme: Boolean, onDarkThemeChange: (Boolean) -> Unit) {
                                 initialTabIndex = exploreTabIndex
                             )
                         }
-                        // RESULT SCREEN - Change MockCoinResults here to test different coins!
+
                         "ScanResult" -> {
                             CoinResultScreen(
-                                coinResult = MockCoinResults.getOnePeso(),  // ← Change to test: getOnePeso(), getFivePeso(), getTenPeso(), getTwentyPeso(), getNotNGC()
-                                resultType = ResultType.SUCCESS,  // ← Change to test: SUCCESS, NOT_NGC, NOT_RECOGNIZED
-                                capturedImagePath = null,  // ← Will show blank circle until backend provides image
+                                coinResult = MockCoinResults.getOnePeso(),
+                                resultType = ResultType.SUCCESS,
+                                capturedImagePath = null,
                                 onScanAgain = { currentScreen = "Scan" },
                                 onAddToCollection = {
-                                    showAddToCollectionDialog = true  // SHOW DIALOG
+                                    showAddToCollectionDialog = true
                                 },
                                 onBack = { currentScreen = "Home" }
                             )
 
-                            // ADD TO MY COINS DIALOG
                             if (showAddToCollectionDialog) {
                                 AddToCollectionDialog(
                                     onDismiss = { showAddToCollectionDialog = false },
@@ -515,11 +523,10 @@ fun MainAppScreen(darkTheme: Boolean, onDarkThemeChange: (Boolean) -> Unit) {
                                             Toast.LENGTH_SHORT
                                         ).show()
                                         showAddToCollectionDialog = false
-                                        // Backend will actually add the coin
                                     },
                                     onCreateNew = {
                                         showAddToCollectionDialog = false
-                                        navigateTo("Collection", tabIndex = 0) // Go to collections tab
+                                        navigateTo("Collection", tabIndex = 0)
                                         Toast.makeText(
                                             context,
                                             "Create a new collection",
@@ -544,10 +551,6 @@ fun MainAppScreen(darkTheme: Boolean, onDarkThemeChange: (Boolean) -> Unit) {
     }
 }
 
-// ============================================
-// PERSISTENCE HELPER FUNCTIONS
-// ============================================
-
 private fun saveCollectionsToPreferences(
     sharedPreferences: android.content.SharedPreferences,
     collections: List<com.example.coinidentifier.FrontEndUIUX.Screens.collection.Collection>
@@ -566,7 +569,6 @@ private fun loadCollectionsFromPreferences(
     val collectionsJson = sharedPreferences.getString("saved_collections", null)
 
     return if (collectionsJson.isNullOrEmpty()) {
-        // Return default collection if nothing is saved
         listOf(
             com.example.coinidentifier.FrontEndUIUX.Screens.collection.Collection(
                 1, "Saved", 0, androidx.compose.ui.graphics.Color(0xFFFFCA28)
@@ -584,7 +586,6 @@ private fun loadCollectionsFromPreferences(
                 )
             }
         } catch (_: Exception) {
-            // If parsing fails, return default collection
             listOf(
                 com.example.coinidentifier.FrontEndUIUX.Screens.collection.Collection(
                     1, "Saved", 0, androidx.compose.ui.graphics.Color(0xFFFFCA28)
@@ -593,4 +594,3 @@ private fun loadCollectionsFromPreferences(
         }
     }
 }
-

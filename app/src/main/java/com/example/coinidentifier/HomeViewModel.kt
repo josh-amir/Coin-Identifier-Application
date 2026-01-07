@@ -28,6 +28,7 @@ class HomeViewModel(
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
 
+
     init {
         viewModelScope.launch {
             checkLoginStatus()
@@ -39,6 +40,7 @@ class HomeViewModel(
         val session = authManager.getCurrentSession()
         _isLoggedIn.value = session != null
     }
+
 
     fun loadUserCoins() {
         viewModelScope.launch {
@@ -119,8 +121,7 @@ class HomeViewModel(
                 )
             }
             else -> {
-                // Default to One Peso with captured data
-                MockCoinResults.getOnePeso().copy(
+                MockCoinResults.getNotNGC().copy(
                     denomination = capture.coin_name,
                     denominationSymbol = "?",
                     country = capture.country ?: "Philippines",
@@ -150,4 +151,5 @@ class HomeViewModel(
     fun refreshCoins() {
         loadUserCoins()
     }
+
 }

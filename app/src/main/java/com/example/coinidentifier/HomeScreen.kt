@@ -725,7 +725,7 @@ private fun StatsSection(currentCurrency: String) {
             .padding(16.dp),
         horizontalArrangement = Arrangement.SpaceEvenly
     ) {
-        StatItem("12", "Scanned")
+        StatItem("0", "Scanned")
         Box(
             modifier = Modifier
                 .height(40.dp)

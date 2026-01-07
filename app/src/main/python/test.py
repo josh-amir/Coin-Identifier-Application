@@ -19,9 +19,6 @@ print(f"Response: {response.json()}\n")
 print("Testing /predict endpoint...")
 # Create a test image first
 
-img = Image.new('RGB', (448, 448), color='red')
-img.save('test_coin.jpg')
-
 with open('test_coin.jpg', 'rb') as f:
     files = {'file': f}
     response = requests.post(f"{base_url}/predict", files=files)

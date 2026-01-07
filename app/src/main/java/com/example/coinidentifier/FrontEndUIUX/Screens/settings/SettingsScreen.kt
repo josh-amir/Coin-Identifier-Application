@@ -38,6 +38,11 @@ import androidx.compose.ui.window.DialogProperties
 import com.example.coinidentifier.MainActivity
 import com.example.coinidentifier.utils.LocaleHelper
 import com.example.coinidentifier.ai.AIAssistantDialog
+import com.example.coinidentifier.utils.SettingsManager
+import com.example.coinidentifier.utils.ExportManager
+import com.example.coinidentifier.utils.HapticFeedbackHelper
+import com.example.coinidentifier.utils.SoundHelper
+import kotlinx.coroutines.launch
 
 @Composable
 fun SettingsScreen(
@@ -51,6 +56,23 @@ fun SettingsScreen(
     onContactSupport: () -> Unit = {}
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
+    // Initialize managers
+    val settingsManager = remember { SettingsManager.getInstance(context) }
+    val exportManager = remember { ExportManager(context) }
+    val hapticHelper = remember { HapticFeedbackHelper(context) }
+    val soundHelper = remember { SoundHelper(context) }
+
+    // Collect settings state
+    val soundEnabled by settingsManager.soundEnabled.collectAsState()
+    val autoSaveEnabled by settingsManager.autoSaveEnabled.collectAsState()
+    val highQualityCamera by settingsManager.highQualityCamera.collectAsState()
+    val autoIdentify by settingsManager.autoIdentify.collectAsState()
+    val showGrid by settingsManager.showGrid.collectAsState()
+    val notificationsEnabled by settingsManager.notificationsEnabled.collectAsState()
+    val hapticFeedback by settingsManager.hapticFeedback.collectAsState()
+    val confidenceThreshold by settingsManager.confidenceThreshold.collectAsState()
 
     var displayCurrency by remember { mutableStateOf(currentCurrency) }
     var displayLanguage by remember {
@@ -62,13 +84,6 @@ fun SettingsScreen(
             }
         )
     }
-    var soundEnabled by remember { mutableStateOf(true) }
-    var autoSaveEnabled by remember { mutableStateOf(true) }
-    var highQualityCamera by remember { mutableStateOf(true) }
-    var autoIdentify by remember { mutableStateOf(false) }
-    var showGrid by remember { mutableStateOf(false) }
-    var notificationsEnabled by remember { mutableStateOf(true) }
-    var hapticFeedback by remember { mutableStateOf(true) }
 
     var showCurrencyDialog by remember { mutableStateOf(false) }
     var showLanguageDialog by remember { mutableStateOf(false) }
@@ -79,6 +94,13 @@ fun SettingsScreen(
     var showBackupDialog by remember { mutableStateOf(false) }
     var showAIAssistantDialog by remember { mutableStateOf(false) }
     var showConfidenceDialog by remember { mutableStateOf(false) }
+
+    // Cleanup
+    DisposableEffect(Unit) {
+        onDispose {
+            soundHelper.release()
+        }
+    }
 
     // Update display values when props change
     LaunchedEffect(currentCurrency) {
@@ -119,14 +141,20 @@ fun SettingsScreen(
             icon = Icons.Outlined.DarkMode,
             title = "Dark Mode",
             checked = darkThemeEnabled,
-            onCheckedChange = { onDarkThemeEnabledChange(it) }
+            onCheckedChange = {
+                if (hapticFeedback) hapticHelper.performHapticFeedback()
+                onDarkThemeEnabledChange(it)
+            }
         )
 
         SettingsItem(
             icon = Icons.Outlined.Language,
             title = "Language",
             value = displayLanguage,
-            onClick = { showLanguageDialog = true }
+            onClick = {
+                if (hapticFeedback) hapticHelper.performHapticFeedback()
+                showLanguageDialog = true
+            }
         )
 
         Spacer(modifier = Modifier.height(24.dp))
@@ -139,7 +167,8 @@ fun SettingsScreen(
             title = "High Quality Camera",
             checked = highQualityCamera,
             onCheckedChange = {
-                highQualityCamera = it
+                if (hapticFeedback) hapticHelper.performHapticFeedback()
+                settingsManager.setHighQualityCamera(it)
                 Toast.makeText(
                     context,
                     if (it) "High quality mode enabled" else "Standard quality mode",
@@ -153,7 +182,8 @@ fun SettingsScreen(
             title = "Camera Grid Overlay",
             checked = showGrid,
             onCheckedChange = {
-                showGrid = it
+                if (hapticFeedback) hapticHelper.performHapticFeedback()
+                settingsManager.setShowGrid(it)
                 Toast.makeText(
                     context,
                     if (it) "Grid overlay enabled" else "Grid overlay disabled",
@@ -167,7 +197,8 @@ fun SettingsScreen(
             title = "Auto-Identify",
             checked = autoIdentify,
             onCheckedChange = {
-                autoIdentify = it
+                if (hapticFeedback) hapticHelper.performHapticFeedback()
+                settingsManager.setAutoIdentify(it)
                 Toast.makeText(
                     context,
                     if (it) "Will auto-identify after capture" else "Manual identification",
@@ -179,8 +210,11 @@ fun SettingsScreen(
         SettingsItem(
             icon = Icons.Outlined.Speed,
             title = "Identification Confidence",
-            value = "70%",
-            onClick = { showConfidenceDialog = true }
+            value = "${(confidenceThreshold * 100).toInt()}%",
+            onClick = {
+                if (hapticFeedback) hapticHelper.performHapticFeedback()
+                showConfidenceDialog = true
+            }
         )
 
         SettingsSwitchItem(
@@ -188,7 +222,9 @@ fun SettingsScreen(
             title = "Scanner Sound",
             checked = soundEnabled,
             onCheckedChange = {
-                soundEnabled = it
+                if (hapticFeedback) hapticHelper.performHapticFeedback()
+                settingsManager.setSoundEnabled(it)
+                if (it) soundHelper.playScanSound()
                 Toast.makeText(
                     context,
                     if (it) "Sound enabled" else "Sound disabled",
@@ -202,7 +238,8 @@ fun SettingsScreen(
             title = "Haptic Feedback",
             checked = hapticFeedback,
             onCheckedChange = {
-                hapticFeedback = it
+                hapticHelper.performHapticFeedback()
+                settingsManager.setHapticFeedback(it)
                 Toast.makeText(
                     context,
                     if (it) "Haptic feedback enabled" else "Haptic feedback disabled",
@@ -221,7 +258,8 @@ fun SettingsScreen(
             title = "Auto-Save Scans",
             checked = autoSaveEnabled,
             onCheckedChange = {
-                autoSaveEnabled = it
+                if (hapticFeedback) hapticHelper.performHapticFeedback()
+                settingsManager.setAutoSaveEnabled(it)
                 Toast.makeText(
                     context,
                     if (it) "Auto-save enabled" else "Manual save only",
@@ -239,26 +277,38 @@ fun SettingsScreen(
                 "JPY" -> "JPY (¥)"
                 else -> "PHP (₱)"
             },
-            onClick = { showCurrencyDialog = true }
+            onClick = {
+                if (hapticFeedback) hapticHelper.performHapticFeedback()
+                showCurrencyDialog = true
+            }
         )
 
         SettingsItem(
             icon = Icons.Outlined.Delete,
             title = "Clear Scan History",
-            onClick = { showClearHistoryDialog = true }
+            onClick = {
+                if (hapticFeedback) hapticHelper.performHapticFeedback()
+                showClearHistoryDialog = true
+            }
         )
 
         SettingsItem(
             icon = Icons.Outlined.FileDownload,
             title = "Export Collection",
             value = "CSV/JSON",
-            onClick = { showExportDialog = true }
+            onClick = {
+                if (hapticFeedback) hapticHelper.performHapticFeedback()
+                showExportDialog = true
+            }
         )
 
         SettingsItem(
             icon = Icons.Outlined.Backup,
             title = "Backup & Restore",
-            onClick = { showBackupDialog = true }
+            onClick = {
+                if (hapticFeedback) hapticHelper.performHapticFeedback()
+                showBackupDialog = true
+            }
         )
 
         Spacer(modifier = Modifier.height(24.dp))
@@ -271,7 +321,8 @@ fun SettingsScreen(
             title = "Push Notifications",
             checked = notificationsEnabled,
             onCheckedChange = {
-                notificationsEnabled = it
+                if (hapticFeedback) hapticHelper.performHapticFeedback()
+                settingsManager.setNotificationsEnabled(it)
                 Toast.makeText(
                     context,
                     if (it) "Notifications enabled" else "Notifications disabled",
@@ -325,7 +376,10 @@ fun SettingsScreen(
         Spacer(modifier = Modifier.height(40.dp))
 
         Button(
-            onClick = { Toast.makeText(context, "Signed out securely.", Toast.LENGTH_SHORT).show() },
+            onClick = {
+                if (hapticFeedback) hapticHelper.performHapticFeedback()
+                Toast.makeText(context, "Signed out securely.", Toast.LENGTH_SHORT).show()
+            },
             colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
             shape = RoundedCornerShape(12.dp),
             modifier = Modifier
@@ -443,7 +497,30 @@ fun SettingsScreen(
         ExportDialog(
             onExport = { format ->
                 showExportDialog = false
-                Toast.makeText(context, "Exporting collection as $format...", Toast.LENGTH_SHORT).show()
+                scope.launch {
+                    val uri = when(format) {
+                        "CSV" -> exportManager.exportToCSV()
+                        "JSON" -> exportManager.exportToJSON()
+                        else -> exportManager.exportToExcel()
+                    }
+
+                    if (uri != null) {
+                        if (soundEnabled) soundHelper.playSuccessSound()
+                        if (hapticFeedback) hapticHelper.performHapticFeedback(HapticFeedbackHelper.HapticType.SUCCESS)
+
+                        val mimeType = when(format) {
+                            "CSV" -> "text/csv"
+                            "JSON" -> "application/json"
+                            else -> "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                        }
+                        exportManager.shareFile(uri, mimeType)
+
+                        Toast.makeText(context, "Collection exported successfully!", Toast.LENGTH_SHORT).show()
+                    } else {
+                        if (hapticFeedback) hapticHelper.performHapticFeedback(HapticFeedbackHelper.HapticType.ERROR)
+                        Toast.makeText(context, "Export failed", Toast.LENGTH_SHORT).show()
+                    }
+                }
             },
             onDismiss = { showExportDialog = false }
         )
@@ -453,11 +530,24 @@ fun SettingsScreen(
         BackupRestoreDialog(
             onBackup = {
                 showBackupDialog = false
-                Toast.makeText(context, "Creating backup...", Toast.LENGTH_SHORT).show()
+                scope.launch {
+                    val uri = exportManager.createBackup()
+                    if (uri != null) {
+                        if (soundEnabled) soundHelper.playSuccessSound()
+                        if (hapticFeedback) hapticHelper.performHapticFeedback(HapticFeedbackHelper.HapticType.SUCCESS)
+                        exportManager.shareFile(uri, "application/octet-stream")
+                        Toast.makeText(context, "Backup created successfully!", Toast.LENGTH_SHORT).show()
+                    } else {
+                        if (hapticFeedback) hapticHelper.performHapticFeedback(HapticFeedbackHelper.HapticType.ERROR)
+                        Toast.makeText(context, "Backup failed", Toast.LENGTH_SHORT).show()
+                    }
+                }
             },
             onRestore = {
                 showBackupDialog = false
-                Toast.makeText(context, "Restoring from backup...", Toast.LENGTH_SHORT).show()
+                if (hapticFeedback) hapticHelper.performHapticFeedback()
+                Toast.makeText(context, "Select backup file to restore", Toast.LENGTH_SHORT).show()
+                // TODO: Implement file picker for restore
             },
             onDismiss = { showBackupDialog = false }
         )
@@ -471,14 +561,25 @@ fun SettingsScreen(
 
     if (showConfidenceDialog) {
         ConfidenceThresholdDialog(
+            currentThreshold = confidenceThreshold,
+            onSave = { newThreshold ->
+                if (hapticFeedback) hapticHelper.performHapticFeedback()
+                settingsManager.setConfidenceThreshold(newThreshold)
+                showConfidenceDialog = false
+                Toast.makeText(context, "Confidence threshold updated to ${(newThreshold * 100).toInt()}%", Toast.LENGTH_SHORT).show()
+            },
             onDismiss = { showConfidenceDialog = false }
         )
     }
 }
 
 @Composable
-fun ConfidenceThresholdDialog(onDismiss: () -> Unit) {
-    var threshold by remember { mutableFloatStateOf(0.7f) }
+fun ConfidenceThresholdDialog(
+    currentThreshold: Float,
+    onSave: (Float) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var threshold by remember { mutableFloatStateOf(currentThreshold) }
     val cs = MaterialTheme.colorScheme
 
     AlertDialog(
@@ -538,7 +639,7 @@ fun ConfidenceThresholdDialog(onDismiss: () -> Unit) {
                 Spacer(modifier = Modifier.height(16.dp))
 
                 Text(
-                    "⛔ Higher threshold = more accurate but fewer auto-identifications",
+                    "⚡ Higher threshold = more accurate but fewer auto-identifications",
                     fontSize = 12.sp,
                     color = cs.onSurfaceVariant,
                     lineHeight = 16.sp
@@ -547,7 +648,7 @@ fun ConfidenceThresholdDialog(onDismiss: () -> Unit) {
         },
         confirmButton = {
             Button(
-                onClick = onDismiss,
+                onClick = { onSave(threshold) },
                 colors = ButtonDefaults.buttonColors(containerColor = cs.primary)
             ) {
                 Text("Save")

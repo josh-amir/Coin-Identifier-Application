@@ -129,18 +129,6 @@ fun ProfileScreen(onBack: () -> Unit) {
 
             Spacer(modifier = Modifier.height(32.dp))
 
-            // STATS CARDS
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                ProfileStatCard("12", "Coins", Icons.Filled.MonetizationOn, Modifier.weight(1f))
-                ProfileStatCard("5", "Collections", Icons.Filled.Folder, Modifier.weight(1f))
-                ProfileStatCard("8", "Countries", Icons.Filled.Public, Modifier.weight(1f))
-            }
-
-            Spacer(modifier = Modifier.height(32.dp))
-
             // FORM SECTION
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -331,35 +319,6 @@ fun ProfileScreen(onBack: () -> Unit) {
                 }
             }
         )
-    }
-}
-
-@Composable
-private fun ProfileStatCard(
-    value: String,
-    label: String,
-    icon: ImageVector,
-    modifier: Modifier = Modifier
-) {
-    val cs = MaterialTheme.colorScheme
-
-    Card(
-        modifier = modifier.height(90.dp),
-        colors = CardDefaults.cardColors(containerColor = cs.surface),
-        border = ButtonDefaults.outlinedButtonBorder.copy(width = 1.dp)
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
-            Icon(icon, contentDescription = null, tint = cs.primary, modifier = Modifier.size(24.dp))
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(value, color = cs.onSurface, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-            Text(label, color = cs.onSurfaceVariant, fontSize = 11.sp)
-        }
     }
 }
 

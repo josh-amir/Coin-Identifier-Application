@@ -76,6 +76,7 @@ fun CollectionScreen(
     var showCreateDialog by remember { mutableStateOf(false) }
     var showSearchDialog by remember { mutableStateOf(false) }
     var showSettingsSheet by remember { mutableStateOf(false) }
+    var showGridView by remember { mutableStateOf(true) }
 
 
     // MOCK SNAP HISTORY (coins that were "scanned")
@@ -222,7 +223,8 @@ fun CollectionScreen(
                 0 -> CollectionsTabContent(
                     collections = collections,
                     onAddCollection = { showCreateDialog = true },
-                    onCollectionClick = onOpenCollectionDetail
+                    onCollectionClick = onOpenCollectionDetail,
+                    showGridView = showGridView
                 )
                 1 -> SnapHistoryTabContent(
                     snapHistory = snapHistory,
@@ -260,7 +262,9 @@ fun CollectionScreen(
     // SETTINGS BOTTOM SHEET
     if (showSettingsSheet) {
         SettingsBottomSheet(
-            onDismiss = { showSettingsSheet = false }
+            onDismiss = { showSettingsSheet = false },
+            showGridView = showGridView,
+            onGridViewChange = { showGridView = it }
         )
     }
 }
@@ -269,7 +273,8 @@ fun CollectionScreen(
 private fun CollectionsTabContent(
     collections: List<Collection>,
     onAddCollection: () -> Unit,
-    onCollectionClick: (Collection) -> Unit
+    onCollectionClick: (Collection) -> Unit,
+    showGridView: Boolean
 ) {
     val cs = MaterialTheme.colorScheme
 
@@ -282,18 +287,32 @@ private fun CollectionsTabContent(
         ) {
             Spacer(modifier = Modifier.height(16.dp))
 
-            // COLLECTIONS GRID
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(2),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-                modifier = Modifier.height(400.dp)
-            ) {
-                items(collections) { collection ->
-                    CollectionCard(
-                        collection = collection,
-                        onClick = { onCollectionClick(collection) }
-                    )
+            // COLLECTIONS GRID OR LIST
+            if (showGridView) {
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(2),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                    modifier = Modifier.height(400.dp)
+                ) {
+                    items(collections) { collection ->
+                        CollectionCard(
+                            collection = collection,
+                            onClick = { onCollectionClick(collection) }
+                        )
+                    }
+                }
+            } else {
+                LazyColumn(
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.height(400.dp)
+                ) {
+                    items(collections) { collection ->
+                        CollectionListItem(
+                            collection = collection,
+                            onClick = { onCollectionClick(collection) }
+                        )
+                    }
                 }
             }
 
@@ -602,6 +621,77 @@ private fun CollectionCard(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun CollectionListItem(
+    collection: Collection,
+    onClick: () -> Unit
+) {
+    val cs = MaterialTheme.colorScheme
+
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onClick() },
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = cs.surface),
+        elevation = CardDefaults.cardElevation(2.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(56.dp)
+                    .clip(CircleShape)
+                    .background(collection.iconColor),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    Icons.Filled.Folder,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(32.dp)
+                )
+            }
+
+            Spacer(modifier = Modifier.width(16.dp))
+
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    collection.name,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = cs.onSurface
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        Icons.Filled.Toll,
+                        contentDescription = null,
+                        tint = cs.onSurfaceVariant,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        "${collection.coinCount} coins",
+                        fontSize = 14.sp,
+                        color = cs.onSurfaceVariant
+                    )
+                }
+            }
+
+            Icon(
+                Icons.Filled.ChevronRight,
+                contentDescription = "View details",
+                tint = cs.onSurfaceVariant
+            )
         }
     }
 }
@@ -927,10 +1017,13 @@ private fun SearchDialog(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SettingsBottomSheet(onDismiss: () -> Unit) {
+private fun SettingsBottomSheet(
+    onDismiss: () -> Unit,
+    showGridView: Boolean,
+    onGridViewChange: (Boolean) -> Unit
+) {
     val cs = MaterialTheme.colorScheme
     var sortBy by remember { mutableStateOf("Name") }
-    var showGridView by remember { mutableStateOf(true) }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -1028,7 +1121,7 @@ private fun SettingsBottomSheet(onDismiss: () -> Unit) {
                 }
                 Switch(
                     checked = showGridView,
-                    onCheckedChange = { showGridView = it },
+                    onCheckedChange = onGridViewChange,
                     colors = SwitchDefaults.colors(
                         checkedThumbColor = cs.primary,
                         checkedTrackColor = cs.primaryContainer
@@ -1069,5 +1162,3 @@ private fun SettingsBottomSheet(onDismiss: () -> Unit) {
         }
     }
 }
-
-

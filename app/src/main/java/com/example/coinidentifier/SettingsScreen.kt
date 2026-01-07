@@ -37,6 +37,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,6 +47,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
 
 @Composable
 fun SettingsScreen(
@@ -53,11 +55,16 @@ fun SettingsScreen(
     onOpenProfile: () -> Unit,
     darkThemeEnabled: Boolean,
     onDarkThemeEnabledChange: (Boolean) -> Unit,
-    currentCurrency: String = "PHP", // ADD THIS
-    onCurrencyChange: (String) -> Unit = {}, // ADD THIS
-    onContactSupport: () -> Unit = {} // ADDED: New parameter
+    currentCurrency: String = "PHP",
+    onCurrencyChange: (String) -> Unit = {},
+    onContactSupport: () -> Unit = {},
+    onClearScanHistory: () -> Unit,  // For local storage
+    onDeleteAllUserCaptures: (suspend () -> Unit)? = null,  // For remote (optional)
+    userId: String? = null,  // For remote deletion
+    accessToken: String? = null  // For remote deletion
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
 
     var displayCurrency by remember { mutableStateOf(currentCurrency) }
     var currentLanguage by remember { mutableStateOf("English") }
@@ -247,14 +254,33 @@ fun SettingsScreen(
             onDismissRequest = { showClearHistoryDialog = false },
             containerColor = MaterialTheme.colorScheme.surface,
             title = { Text("Clear History?", color = MaterialTheme.colorScheme.primary) },
-            text = { Text("This will delete your logs.", color = MaterialTheme.colorScheme.onSurface) },
+            text = {
+                Text(
+                    if (userId != null)
+                        "This will delete ALL your coin captures from the cloud and local storage."
+                    else
+                        "This will delete your local scan history.",
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            },
             confirmButton = {
                 TextButton(
                     onClick = {
+                        // Call the deletion function
+                        scope.launch() {
+                            if (userId != null && accessToken != null && onDeleteAllUserCaptures != null) {
+                                // Delete from cloud
+                                onDeleteAllUserCaptures.invoke()
+                            }
+                            // Always clear local storage
+                            onClearScanHistory()
+                        }
                         showClearHistoryDialog = false
-                        Toast.makeText(context, "Cleared.", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, "History cleared.", Toast.LENGTH_SHORT).show()
                     }
-                ) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+                ) {
+                    Text("Delete", color = MaterialTheme.colorScheme.error)
+                }
             },
             dismissButton = {
                 TextButton(onClick = { showClearHistoryDialog = false }) {
@@ -263,6 +289,7 @@ fun SettingsScreen(
             }
         )
     }
+
 
     if (showPrivacyDialog) {
         InfoDialog(

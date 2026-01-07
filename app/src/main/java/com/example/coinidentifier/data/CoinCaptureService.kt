@@ -206,6 +206,25 @@ class CoinCaptureService(private val context: Context) {
         }
     }
 
+    suspend fun deleteAllUserCaptures(accessToken: String, userId: String): Result<Unit> = withContext(Dispatchers.IO) {
+        try {
+            val response: HttpResponse = client.delete("${BuildConfig.SUPABASE_URL}/rest/v1/coin_captures") {
+                headers {
+                    append("apikey", BuildConfig.SUPABASE_ANON_KEY)
+                    append("Authorization", "Bearer $accessToken")
+                }
+                parameter("user_id", "eq.$userId")
+            }
+
+            if (response.status.isSuccess()) {
+                Result.success(Unit)
+            } else {
+                Result.failure(Exception("Failed to delete user captures"))
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
     /**
      * Update collection for a coin capture
      */
@@ -275,6 +294,7 @@ class LocalCoinStorage(private val context: Context) {
         val timestamp: Long
     )
 
+
     fun saveLocal(
         coinName: String,
         referencePrice: String,
@@ -310,6 +330,12 @@ class LocalCoinStorage(private val context: Context) {
         prefs.edit().putString("captures", jsonString).apply()
 
         return capture
+    }
+
+
+
+    fun clearAll() {
+        prefs.edit().clear().apply()
     }
 
 

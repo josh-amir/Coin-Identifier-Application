@@ -57,28 +57,47 @@ class SupabaseService(context: Context) {
                 val fileName = "coin_${userId}_${System.currentTimeMillis()}.jpg"
                 Log.d(TAG, "Generated filename: $fileName")
 
-                // Read file as byte array
-                val fileBytes = try {
-                    file.readBytes().also {
-                        Log.d(TAG, "File read successfully: ${it.size} bytes")
-                    }
+                // Compress image to reduce upload size (best-effort); fall back to original bytes on error
+                val compressedBytes = try {
+                    val bitmap = android.graphics.BitmapFactory.decodeFile(localImagePath)
+                    val baos = java.io.ByteArrayOutputStream()
+                    // Adjust quality for production to balance size/quality
+                    bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 80, baos)
+                    val bytes = baos.toByteArray()
+                    Log.d(TAG, "Original size: ${file.length()}, Compressed size: ${bytes.size}")
+                    bytes
                 } catch (e: Exception) {
-                    throw Exception("Failed to read file: ${e.message}")
+                    Log.w(TAG, "Compression failed, using original bytes: ${e.message}")
+                    try {
+                        file.readBytes()
+                    } catch (re: Exception) {
+                        throw Exception("Failed to read file: ${re.message}")
+                    }
                 }
 
-                // Upload to Supabase Storage
+                // Upload to Supabase Storage with retries
                 Log.d(TAG, "Uploading to storage path: $userId/$fileName")
 
-                try {
-                    client.storage.from(BUCKET_NAME).upload(
-                        path = "$userId/$fileName",
-                        data = fileBytes,
-                        upsert = true
-                    )
-                    Log.d(TAG, "✅ Storage upload successful")
-                } catch (e: Exception) {
-                    Log.e(TAG, "❌ Storage upload failed: ${e.message}", e)
-                    throw Exception("Storage upload failed: ${e.message}")
+                var attempts = 0
+                val maxAttempts = 3
+                while (attempts < maxAttempts) {
+                    attempts++
+                    try {
+                        client.storage.from(BUCKET_NAME).upload(
+                            path = "$userId/$fileName",
+                            data = compressedBytes,
+                            upsert = true
+                        )
+                        Log.d(TAG, "✅ Storage upload successful on attempt $attempts")
+                        break
+                    } catch (e: Exception) {
+                        Log.e(TAG, "❌ Storage upload failed (attempt $attempts): ${e.message}", e)
+                        if (attempts >= maxAttempts) {
+                            throw Exception("Storage upload failed after $attempts attempts: ${e.message}")
+                        }
+                        // Exponential backoff
+                        kotlinx.coroutines.delay((attempts * 1000).toLong())
+                    }
                 }
 
                 // Get public URL

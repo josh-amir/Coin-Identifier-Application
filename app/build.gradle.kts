@@ -39,6 +39,14 @@ android {
             "SUPABASE_BUCKET_NAME",
             "\"coin-images\""
         )
+        // Python backend URL (set in local.properties when developing)
+        buildConfigField(
+            "String",
+            "PYTHON_BACKEND_URL",
+            "\"${properties.getProperty("PYTHON_BACKEND_URL", "http://10.0.2.2:8000")}\""
+        )
+        // Add ExifInterface dependency note: ensure you have the artifact in dependencies below
+        // implementation("androidx.exifinterface:exifinterface:1.3.6")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk {
@@ -97,6 +105,7 @@ dependencies {
     implementation("com.squareup.retrofit2:retrofit:2.9.0")
     implementation("com.squareup.retrofit2:converter-gson:2.9.0")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("com.squareup.okhttp3:logging-interceptor:4.12.0")
     implementation("io.ktor:ktor-client-okhttp:2.3.7")
     implementation("io.ktor:ktor-client-content-negotiation:2.3.7")
     implementation("io.ktor:ktor-serialization-kotlinx-json:2.3.7")
@@ -115,6 +124,10 @@ dependencies {
 
     // For image compression
     implementation("id.zelory:compressor:3.0.1")
+
+    // Exif support for image rotation
+    implementation("androidx.exifinterface:exifinterface:1.3.6")
+
     // Supabase
     implementation("io.github.jan-tennert.supabase:postgrest-kt:2.0.0") // or latest version
     implementation("io.github.jan-tennert.supabase:storage-kt:2.0.0")

@@ -283,7 +283,7 @@ fun MainAppScreen(
                 "Scan" -> CameraScreen(
                     onNavigateToResult = { imagePath, prediction ->
                         // Store the result and navigate to CoinResult screen
-                        capturedImagePath = imagePath
+                        navController.navigate("result/$imagePath/${prediction?.coinType}")
 
                         // Map prediction to CoinResult
                         val predictionString = prediction.toString()
@@ -304,10 +304,27 @@ fun MainAppScreen(
 
                 "Settings" -> SettingsScreen(
                     onOpenTeam = { currentScreen = "Team" },
+                    onOpenProfile = { /* ... */ },
                     darkThemeEnabled = darkTheme,
                     onDarkThemeEnabledChange = onDarkThemeChange,
-                    onOpenProfile = { /* TODO: Add profile screen */ }
+                    onClearScanHistory = {
+                        // Clear local storage
+                        // You need to access your LocalCoinStorage instance here
+                        // For example:
+                        // localCoinStorage.clearAll()
+                        Toast.makeText(context, "Scan history cleared", Toast.LENGTH_SHORT).show()
+                    },
+                    onDeleteAllUserCaptures = {
+                        // If user is logged in, delete from cloud
+                        // For example:
+                        // if (currentUser != null) {
+                        //     coinCaptureService.deleteAllUserCaptures(accessToken, userId)
+                        // }
+                    },
+                   // userId = currentUserId,  // Pass actual userId if available
+//accessToken = currentAccessToken  // Pass actual accessToken if available
                 )
+
 
                 "Team" -> DevelopersScreen()
 

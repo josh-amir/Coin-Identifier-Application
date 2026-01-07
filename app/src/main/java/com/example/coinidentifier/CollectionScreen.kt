@@ -326,6 +326,46 @@ fun CollectionsHelpDialog(
     )
 }
 
+// NEW: Clear History Confirmation Dialog
+@Composable
+fun ClearHistoryDialog(
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = {
+            Icon(
+                Icons.Filled.Delete,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.error
+            )
+        },
+        title = { Text("Clear History?") },
+        text = {
+            Text(
+                "Are you sure you want to clear all snap history? This action cannot be undone.",
+                textAlign = TextAlign.Center
+            )
+        },
+        confirmButton = {
+            Button(
+                onClick = onConfirm,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.error
+                )
+            ) {
+                Text("Clear All")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel")
+            }
+        }
+    )
+}
+
 @Composable
 fun CollectionScreen(
     onOpenScanner: () -> Unit,
@@ -346,9 +386,11 @@ fun CollectionScreen(
 
     var showCreateDialog by remember { mutableStateOf(false) }
     var showHelpDialog by remember { mutableStateOf(false) }
+    var showClearHistoryDialog by remember { mutableStateOf(false) }  // NEW
 
     var snapHistory by remember { mutableStateOf<List<SnapHistoryItem>>(emptyList()) }
     var isLoadingHistory by remember { mutableStateOf(false) }
+    var isClearingHistory by remember { mutableStateOf(false) }  // NEW
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var refreshTrigger by remember { mutableStateOf(0) }
 
@@ -361,21 +403,19 @@ fun CollectionScreen(
     val totalVaultValue = 371.55
     val totalCoins = snapHistory.size
 
-    // FIXED: Proper authentication and data loading
+    // Load snap history
     val loadSnapHistory = {
         scope.launch {
             isLoadingHistory = true
             errorMessage = null
 
             try {
-                // CRITICAL FIX: Get proper access token, not user ID
                 val accessToken = authManager.getAccessToken()
                 val userId = authManager.getUserId()
 
                 if (!accessToken.isNullOrEmpty() && !userId.isNullOrEmpty()) {
-                    // User is logged in - load from Supabase
                     val result = coinCaptureService.getUserCoinCaptures(
-                        accessToken = accessToken,  // Use actual JWT token
+                        accessToken = accessToken,
                         userId = userId
                     )
 
@@ -409,7 +449,6 @@ fun CollectionScreen(
                         }
                     )
                 } else {
-                    // Not logged in - load from local storage
                     val localCaptures = localStorage.getAll()
                     snapHistory = localCaptures.map { local ->
                         SnapHistoryItem(
@@ -436,7 +475,45 @@ fun CollectionScreen(
         }
     }
 
-    // Load on tab change
+    // NEW: Clear history function
+    val clearHistory = {
+        scope.launch {
+            isClearingHistory = true
+            try {
+                val accessToken = authManager.getAccessToken()
+                val userId = authManager.getUserId()
+
+                if (!accessToken.isNullOrEmpty() && !userId.isNullOrEmpty()) {
+                    // Clear from Supabase
+                    val result = coinCaptureService.deleteAllUserCaptures(
+                        accessToken = accessToken,
+                        userId = userId
+                    )
+                    
+                    result.fold(
+                        onSuccess = {
+                            snapHistory = emptyList()
+                            showClearHistoryDialog = false
+                        },
+                        onFailure = { error ->
+                            errorMessage = "Failed to clear history: ${error.message}"
+                        }
+                    )
+                } else {
+                    // Clear from local storage
+                    localStorage.clearAll()
+                    snapHistory = emptyList()
+                    showClearHistoryDialog = false
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
+                errorMessage = "Failed to clear history: ${e.localizedMessage}"
+            } finally {
+                isClearingHistory = false
+            }
+        }
+    }
+
     LaunchedEffect(selectedTab, refreshTrigger) {
         if (selectedTab == 1) {
             loadSnapHistory()
@@ -448,7 +525,7 @@ fun CollectionScreen(
             .fillMaxSize()
             .background(cs.background)
     ) {
-        // TOP BAR
+        // TOP BAR with Clear History option
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -463,12 +540,25 @@ fun CollectionScreen(
                 color = cs.onBackground
             )
 
-            IconButton(onClick = { showHelpDialog = true }) {
-                Icon(
-                    Icons.Filled.Help,
-                    contentDescription = "Help",
-                    tint = cs.onSurfaceVariant
-                )
+            Row {
+                // Show clear history button only when on snap history tab and has items
+                if (selectedTab == 1 && snapHistory.isNotEmpty()) {
+                    IconButton(onClick = { showClearHistoryDialog = true }) {
+                        Icon(
+                            Icons.Filled.DeleteSweep,
+                            contentDescription = "Clear History",
+                            tint = cs.onSurfaceVariant
+                        )
+                    }
+                }
+                
+                IconButton(onClick = { showHelpDialog = true }) {
+                    Icon(
+                        Icons.Filled.Help,
+                        contentDescription = "Help",
+                        tint = cs.onSurfaceVariant
+                    )
+                }
             }
         }
 
@@ -523,6 +613,28 @@ fun CollectionScreen(
                     }
                 )
             }
+
+            // Show loading overlay when clearing
+            if (isClearingHistory) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(cs.background.copy(alpha = 0.7f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
+                        CircularProgressIndicator(color = cs.primary)
+                        Text(
+                            "Clearing history...",
+                            color = cs.onBackground,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+                }
+            }
         }
     }
 
@@ -546,6 +658,14 @@ fun CollectionScreen(
 
     if (showHelpDialog) {
         CollectionsHelpDialog(onDismiss = { showHelpDialog = false })
+    }
+
+    // NEW: Clear history confirmation dialog
+    if (showClearHistoryDialog) {
+        ClearHistoryDialog(
+            onDismiss = { showClearHistoryDialog = false },
+            onConfirm = clearHistory
+        )
     }
 }
 
@@ -792,13 +912,13 @@ private fun SnapHistoryCard(
 fun formatTimestamp(isoDate: String): String {
     return try {
         val formats = listOf(
-            "yyyy-MM-dd'T'HH:mm:ss.SSSSSSXXX",  // With microseconds and timezone
-            "yyyy-MM-dd'T'HH:mm:ss.SSSSSS",     // With microseconds
-            "yyyy-MM-dd'T'HH:mm:ss.SSSXXX",     // With milliseconds and timezone
-            "yyyy-MM-dd'T'HH:mm:ss.SSS",        // With milliseconds
-            "yyyy-MM-dd'T'HH:mm:ssXXX",         // With timezone
-            "yyyy-MM-dd'T'HH:mm:ss",            // Basic format
-            "yyyy-MM-dd HH:mm:ss"               // Space separator
+            "yyyy-MM-dd'T'HH:mm:ss.SSSSSSXXX",
+            "yyyy-MM-dd'T'HH:mm:ss.SSSSSS",
+            "yyyy-MM-dd'T'HH:mm:ss.SSSXXX",
+            "yyyy-MM-dd'T'HH:mm:ss.SSS",
+            "yyyy-MM-dd'T'HH:mm:ssXXX",
+            "yyyy-MM-dd'T'HH:mm:ss",
+            "yyyy-MM-dd HH:mm:ss"
         )
         
         var date: Date? = null

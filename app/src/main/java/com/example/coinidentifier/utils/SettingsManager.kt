@@ -1,0 +1,89 @@
+package com.example.coinidentifier.utils
+
+import android.content.Context
+import android.content.SharedPreferences
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+
+class SettingsManager(context: Context) {
+    private val prefs: SharedPreferences =
+        context.getSharedPreferences("app_settings", Context.MODE_PRIVATE)
+
+    // Settings state flows
+    private val _soundEnabled = MutableStateFlow(prefs.getBoolean("sound_enabled", true))
+    val soundEnabled: StateFlow<Boolean> = _soundEnabled
+
+    private val _autoSaveEnabled = MutableStateFlow(prefs.getBoolean("auto_save_enabled", true))
+    val autoSaveEnabled: StateFlow<Boolean> = _autoSaveEnabled
+
+    private val _highQualityCamera = MutableStateFlow(prefs.getBoolean("high_quality_camera", true))
+    val highQualityCamera: StateFlow<Boolean> = _highQualityCamera
+
+    private val _autoIdentify = MutableStateFlow(prefs.getBoolean("auto_identify", false))
+    val autoIdentify: StateFlow<Boolean> = _autoIdentify
+
+    private val _showGrid = MutableStateFlow(prefs.getBoolean("show_grid", false))
+    val showGrid: StateFlow<Boolean> = _showGrid
+
+    private val _notificationsEnabled = MutableStateFlow(prefs.getBoolean("notifications_enabled", true))
+    val notificationsEnabled: StateFlow<Boolean> = _notificationsEnabled
+
+    private val _hapticFeedback = MutableStateFlow(prefs.getBoolean("haptic_feedback", true))
+    val hapticFeedback: StateFlow<Boolean> = _hapticFeedback
+
+    private val _confidenceThreshold = MutableStateFlow(prefs.getFloat("confidence_threshold", 0.7f))
+    val confidenceThreshold: StateFlow<Float> = _confidenceThreshold
+
+    // Update functions
+    fun setSoundEnabled(enabled: Boolean) {
+        _soundEnabled.value = enabled
+        prefs.edit().putBoolean("sound_enabled", enabled).apply()
+    }
+
+    fun setAutoSaveEnabled(enabled: Boolean) {
+        _autoSaveEnabled.value = enabled
+        prefs.edit().putBoolean("auto_save_enabled", enabled).apply()
+    }
+
+    fun setHighQualityCamera(enabled: Boolean) {
+        _highQualityCamera.value = enabled
+        prefs.edit().putBoolean("high_quality_camera", enabled).apply()
+    }
+
+    fun setAutoIdentify(enabled: Boolean) {
+        _autoIdentify.value = enabled
+        prefs.edit().putBoolean("auto_identify", enabled).apply()
+    }
+
+    fun setShowGrid(enabled: Boolean) {
+        _showGrid.value = enabled
+        prefs.edit().putBoolean("show_grid", enabled).apply()
+    }
+
+    fun setNotificationsEnabled(enabled: Boolean) {
+        _notificationsEnabled.value = enabled
+        prefs.edit().putBoolean("notifications_enabled", enabled).apply()
+    }
+
+    fun setHapticFeedback(enabled: Boolean) {
+        _hapticFeedback.value = enabled
+        prefs.edit().putBoolean("haptic_feedback", enabled).apply()
+    }
+
+    fun setConfidenceThreshold(threshold: Float) {
+        _confidenceThreshold.value = threshold
+        prefs.edit().putFloat("confidence_threshold", threshold).apply()
+    }
+
+    companion object {
+        @Volatile
+        private var INSTANCE: SettingsManager? = null
+
+        fun getInstance(context: Context): SettingsManager {
+            return INSTANCE ?: synchronized(this) {
+                INSTANCE ?: SettingsManager(context.applicationContext).also { INSTANCE = it }
+            }
+        }
+    }
+}
+

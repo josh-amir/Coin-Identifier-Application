@@ -47,7 +47,7 @@ fun SettingsScreen(
     onDarkThemeEnabledChange: (Boolean) -> Unit,
     currentCurrency: String = "PHP",
     onCurrencyChange: (String) -> Unit = {},
-    currentLanguage: String = "en", // ADD THIS: Pass current language
+    currentLanguage: String = "en",
     onContactSupport: () -> Unit = {}
 ) {
     val context = LocalContext.current
@@ -63,6 +63,12 @@ fun SettingsScreen(
         )
     }
     var soundEnabled by remember { mutableStateOf(true) }
+    var autoSaveEnabled by remember { mutableStateOf(true) }
+    var highQualityCamera by remember { mutableStateOf(true) }
+    var autoIdentify by remember { mutableStateOf(false) }
+    var showGrid by remember { mutableStateOf(false) }
+    var notificationsEnabled by remember { mutableStateOf(true) }
+    var hapticFeedback by remember { mutableStateOf(true) }
 
     var showCurrencyDialog by remember { mutableStateOf(false) }
     var showLanguageDialog by remember { mutableStateOf(false) }
@@ -72,6 +78,7 @@ fun SettingsScreen(
     var showExportDialog by remember { mutableStateOf(false) }
     var showBackupDialog by remember { mutableStateOf(false) }
     var showAIAssistantDialog by remember { mutableStateOf(false) }
+    var showConfidenceDialog by remember { mutableStateOf(false) }
 
     // Update display values when props change
     LaunchedEffect(currentCurrency) {
@@ -105,26 +112,14 @@ fun SettingsScreen(
         ProfileSection(onOpenProfile = onOpenProfile)
         Spacer(modifier = Modifier.height(32.dp))
 
-        // --- GENERAL ---
-        SettingsSectionTitle("General")
+        // --- APPEARANCE ---
+        SettingsSectionTitle("Appearance")
 
         SettingsSwitchItem(
             icon = Icons.Outlined.DarkMode,
-            title = "Dark mode",
+            title = "Dark Mode",
             checked = darkThemeEnabled,
             onCheckedChange = { onDarkThemeEnabledChange(it) }
-        )
-
-        SettingsItem(
-            icon = Icons.Outlined.Paid,
-            title = "Currency",
-            value = when(displayCurrency) {
-                "USD" -> "USD ($)"
-                "EUR" -> "EUR (â‚¬)"
-                "JPY" -> "JPY (Â¥)"
-                else -> "PHP (â‚±)"
-            },
-            onClick = { showCurrencyDialog = true }
         )
 
         SettingsItem(
@@ -132,6 +127,60 @@ fun SettingsScreen(
             title = "Language",
             value = displayLanguage,
             onClick = { showLanguageDialog = true }
+        )
+
+        Spacer(modifier = Modifier.height(24.dp))
+
+        // --- CAMERA & SCANNING ---
+        SettingsSectionTitle("Camera & Scanning")
+
+        SettingsSwitchItem(
+            icon = Icons.Outlined.CameraAlt,
+            title = "High Quality Camera",
+            checked = highQualityCamera,
+            onCheckedChange = {
+                highQualityCamera = it
+                Toast.makeText(
+                    context,
+                    if (it) "High quality mode enabled" else "Standard quality mode",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        )
+
+        SettingsSwitchItem(
+            icon = Icons.Outlined.GridOn,
+            title = "Camera Grid Overlay",
+            checked = showGrid,
+            onCheckedChange = {
+                showGrid = it
+                Toast.makeText(
+                    context,
+                    if (it) "Grid overlay enabled" else "Grid overlay disabled",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        )
+
+        SettingsSwitchItem(
+            icon = Icons.Outlined.AutoAwesome,
+            title = "Auto-Identify",
+            checked = autoIdentify,
+            onCheckedChange = {
+                autoIdentify = it
+                Toast.makeText(
+                    context,
+                    if (it) "Will auto-identify after capture" else "Manual identification",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        )
+
+        SettingsItem(
+            icon = Icons.Outlined.Speed,
+            title = "Identification Confidence",
+            value = "70%",
+            onClick = { showConfidenceDialog = true }
         )
 
         SettingsSwitchItem(
@@ -148,25 +197,87 @@ fun SettingsScreen(
             }
         )
 
+        SettingsSwitchItem(
+            icon = Icons.Outlined.Vibration,
+            title = "Haptic Feedback",
+            checked = hapticFeedback,
+            onCheckedChange = {
+                hapticFeedback = it
+                Toast.makeText(
+                    context,
+                    if (it) "Haptic feedback enabled" else "Haptic feedback disabled",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        )
+
         Spacer(modifier = Modifier.height(24.dp))
 
-        // --- DATA ---
-        SettingsSectionTitle("Data")
+        // --- DATA & STORAGE ---
+        SettingsSectionTitle("Data & Storage")
+
+        SettingsSwitchItem(
+            icon = Icons.Outlined.Save,
+            title = "Auto-Save Scans",
+            checked = autoSaveEnabled,
+            onCheckedChange = {
+                autoSaveEnabled = it
+                Toast.makeText(
+                    context,
+                    if (it) "Auto-save enabled" else "Manual save only",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        )
+
+        SettingsItem(
+            icon = Icons.Outlined.Paid,
+            title = "Currency Display",
+            value = when(displayCurrency) {
+                "USD" -> "USD ($)"
+                "EUR" -> "EUR (€)"
+                "JPY" -> "JPY (¥)"
+                else -> "PHP (₱)"
+            },
+            onClick = { showCurrencyDialog = true }
+        )
+
         SettingsItem(
             icon = Icons.Outlined.Delete,
             title = "Clear Scan History",
             onClick = { showClearHistoryDialog = true }
         )
+
         SettingsItem(
             icon = Icons.Outlined.FileDownload,
             title = "Export Collection",
             value = "CSV/JSON",
             onClick = { showExportDialog = true }
         )
+
         SettingsItem(
             icon = Icons.Outlined.Backup,
             title = "Backup & Restore",
             onClick = { showBackupDialog = true }
+        )
+
+        Spacer(modifier = Modifier.height(24.dp))
+
+        // --- NOTIFICATIONS ---
+        SettingsSectionTitle("Notifications")
+
+        SettingsSwitchItem(
+            icon = Icons.Outlined.Notifications,
+            title = "Push Notifications",
+            checked = notificationsEnabled,
+            onCheckedChange = {
+                notificationsEnabled = it
+                Toast.makeText(
+                    context,
+                    if (it) "Notifications enabled" else "Notifications disabled",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
         )
 
         Spacer(modifier = Modifier.height(24.dp))
@@ -184,24 +295,26 @@ fun SettingsScreen(
 
         // --- SUPPORT ---
         SettingsSectionTitle("Support")
-        // AI Assistant - NEW FEATURE
+
         SettingsItem(
             icon = Icons.Outlined.SmartToy,
             title = "AI Assistant",
             value = "Ask questions",
             onClick = { showAIAssistantDialog = true }
         )
-        // ADDED: Contact Support option
+
         SettingsItem(
             icon = Icons.Outlined.Email,
             title = "Contact Support",
             onClick = onContactSupport
         )
+
         SettingsItem(
             icon = Icons.Outlined.PrivacyTip,
             title = "Privacy Policy",
             onClick = { showPrivacyDialog = true }
         )
+
         SettingsItem(
             icon = Icons.Outlined.Info,
             title = "About Barya",
@@ -229,12 +342,12 @@ fun SettingsScreen(
     if (showCurrencyDialog) {
         SimpleOptionDialog(
             title = "Select Currency",
-            options = listOf("PHP (â‚±)", "USD ($)", "EUR (â‚¬)", "JPY (Â¥)"),
+            options = listOf("PHP (₱)", "USD ($)", "EUR (€)", "JPY (¥)"),
             onOptionSelected = { selected ->
                 val currencyCode = when(selected) {
                     "USD ($)" -> "USD"
-                    "EUR (â‚¬)" -> "EUR"
-                    "JPY (Â¥)" -> "JPY"
+                    "EUR (€)" -> "EUR"
+                    "JPY (¥)" -> "JPY"
                     else -> "PHP"
                 }
                 displayCurrency = currencyCode
@@ -355,6 +468,97 @@ fun SettingsScreen(
             onDismiss = { showAIAssistantDialog = false }
         )
     }
+
+    if (showConfidenceDialog) {
+        ConfidenceThresholdDialog(
+            onDismiss = { showConfidenceDialog = false }
+        )
+    }
+}
+
+@Composable
+fun ConfidenceThresholdDialog(onDismiss: () -> Unit) {
+    var threshold by remember { mutableFloatStateOf(0.7f) }
+    val cs = MaterialTheme.colorScheme
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = cs.surface,
+        title = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    Icons.Outlined.Speed,
+                    contentDescription = null,
+                    tint = cs.primary,
+                    modifier = Modifier.size(24.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("Confidence Threshold", color = cs.onSurface, fontWeight = FontWeight.Bold)
+            }
+        },
+        text = {
+            Column {
+                Text(
+                    "Minimum confidence for auto-identification",
+                    color = cs.onSurfaceVariant,
+                    fontSize = 14.sp,
+                    modifier = Modifier.padding(bottom = 16.dp)
+                )
+
+                Text(
+                    "${(threshold * 100).toInt()}%",
+                    fontSize = 32.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = cs.primary,
+                    modifier = Modifier.fillMaxWidth(),
+                    textAlign = TextAlign.Center
+                )
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                Slider(
+                    value = threshold,
+                    onValueChange = { threshold = it },
+                    valueRange = 0.5f..0.95f,
+                    colors = SliderDefaults.colors(
+                        thumbColor = cs.primary,
+                        activeTrackColor = cs.primary,
+                        inactiveTrackColor = cs.surfaceVariant
+                    )
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text("50%", fontSize = 12.sp, color = cs.onSurfaceVariant)
+                    Text("95%", fontSize = 12.sp, color = cs.onSurfaceVariant)
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                Text(
+                    "⛔ Higher threshold = more accurate but fewer auto-identifications",
+                    fontSize = 12.sp,
+                    color = cs.onSurfaceVariant,
+                    lineHeight = 16.sp
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = onDismiss,
+                colors = ButtonDefaults.buttonColors(containerColor = cs.primary)
+            ) {
+                Text("Save")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel", color = cs.onSurfaceVariant)
+            }
+        }
+    )
 }
 
 
@@ -449,7 +653,7 @@ fun AboutDialog(
                 Spacer(Modifier.height(8.dp))
                 developers.forEach { dev ->
                     Row(verticalAlignment = Alignment.Top) {
-                        Text("â€¢ ", color = MaterialTheme.colorScheme.onSurface)
+                        Text("• ", color = MaterialTheme.colorScheme.onSurface)
                         Text(dev, color = MaterialTheme.colorScheme.onSurface, lineHeight = 20.sp)
                     }
                 }
@@ -464,7 +668,7 @@ fun AboutDialog(
                 Spacer(Modifier.height(6.dp))
                 mission.forEach { item ->
                     Row(verticalAlignment = Alignment.Top) {
-                        Text("â€¢ ", color = MaterialTheme.colorScheme.onSurface)
+                        Text("• ", color = MaterialTheme.colorScheme.onSurface)
                         Text(item, color = MaterialTheme.colorScheme.onSurface, lineHeight = 20.sp)
                     }
                 }
@@ -959,7 +1163,7 @@ fun BackupRestoreDialog(
                 }
 
                 Text(
-                    "âš ï¸ Restoring will replace current data",
+                    "⛔ Restoring will replace current data",
                     fontSize = 12.sp,
                     color = cs.error,
                     modifier = Modifier.padding(top = 4.dp)
@@ -990,4 +1194,3 @@ fun BackupRestoreDialog(
         }
     )
 }
-

@@ -191,6 +191,7 @@ class CoinAnalysisService(context: Context) {
             val g = ((pixelValue shr 8) and 0xFF).toFloat()
             val b = (pixelValue and 0xFF).toFloat()
 
+
             // NO normalization - send raw values
             buffer.putFloat(r)
             buffer.putFloat(g)

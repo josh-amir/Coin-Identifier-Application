@@ -13,7 +13,7 @@ model = tf.keras.models.load_model("coin_model.keras")
 print("✅ Keras model loaded")
 
 # Load test image
-test_image_path = "test_images/coin1.jpg"
+test_image_path = "test_images/coin6.jpg"
 image = Image.open(test_image_path).convert("RGB")
 image = ImageOps.exif_transpose(image)
 image = ImageOps.fit(image, (448, 448), method=Image.Resampling.LANCZOS)

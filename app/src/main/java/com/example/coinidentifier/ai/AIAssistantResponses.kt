@@ -19,7 +19,7 @@ object AIAssistantResponses {
 
         "how to scan" to "🔍 To scan a coin with Sinsilyo:\n\n1️⃣ Tap the yellow SCAN button at the bottom center\n2️⃣ Point your camera at the coin on a flat surface\n3️⃣ Ensure good lighting (natural light is best!)\n4️⃣ Keep the coin centered in the frame\n5️⃣ Wait for auto-focus (the frame turns green)\n6️⃣ Tap the capture button or wait for auto-capture\n\n💡 Pro Tip: The app works best with clean, flat coins in bright, even lighting. Avoid shadows and glare!",
 
-        "camera" to "📸 The Sinsilyo camera feature:\n\n🟡 Located: Center of bottom navigation bar (yellow scan button)\n⚙️ Features: Auto-focus, flash toggle, grid overlay (enable in Settings), voice announcements\n🎯 Best practices: Hold phone 6-8 inches above coin, use steady hands or prop phone, ensure even lighting\n\n💾 After scanning, coins are automatically saved to your collection. You can organize them into custom folders!",
+        "camera" to "📸 The Sinsilyo camera feature:\n\n🟡 Located: Center of bottom navigation bar (yellow scan button)\n⚙️ Features: Auto-focus, flash toggle, grid overlay (enable in Settings), voice announcements\n🎯 Best practices: Hold phone 6-8 inches above coin, use steady hands or prop phone, ensure even lighting\n\n💾 After scanning, coins are automatically saved to your scan history for easy reference!",
 
         "identify" to "🤖 Sinsilyo's AI identification:\n\n✨ Uses advanced machine learning to identify Philippine coins (NGC series 2017-present)\n📊 Provides: Denomination, year, composition, weight, diameter, historical info, market value\n🎯 Accuracy: 95%+ for NGC coins in good condition\n⚡ Speed: Instant identification (1-2 seconds)\n\n🪙 Supported coins: 1 peso, 5 pesos, 10 pesos, 20 pesos\n\n⚠️ Note: Pre-NGC coins (before 2017) may not be recognized. The app specializes in modern Philippine currency.",
 
@@ -33,73 +33,88 @@ object AIAssistantResponses {
 
         "not recognized" to "❓ Coin not recognized by Sinsilyo? Here's why and how to fix:\n\n🔍 COMMON CAUSES:\n  • Pre-NGC coins (before 2017) - not in database\n  • Commemorative/special editions - limited data\n  • Worn/damaged coins - details unclear\n  • Poor lighting/angle - AI can't see details\n  • Foreign coins - app specializes in Philippine currency\n\n✅ SOLUTIONS:\n  1️⃣ Verify it's NGC series (2017-present): 1₱, 5₱, 10₱, 20₱\n  2️⃣ Improve lighting dramatically\n  3️⃣ Clean coin gently (no harsh chemicals!)\n  4️⃣ Scan the OTHER side (reverse often works better)\n  5️⃣ Try different angles/positions\n  6️⃣ Check Explore > Coins for manual identification\n\n💡 Still stuck? Use AI Assistant to describe the coin and I'll help identify it manually!",
 
-        "both sides" to "🪙 Scanning BOTH sides of coins in Sinsilyo:\n\n✅ YES! Always scan both sides for:\n\n📍 OBVERSE (Heads/Front):\n  • Shows national heroes (Rizal, Aguinaldo, Mabini, Quezon)\n  • Contains: 'REPUBLIKA NG PILIPINAS'\n  • Main identification features\n\n🔄 REVERSE (Tails/Back):\n  • Shows denomination (PISO amount)\n  • Contains: 'BANGKO SENTRAL NG PILIPINAS'\n  • Design elements (flowers, animals)\n  • Often easier to identify!\n\n📊 Benefits:\n  • More accurate identification (95%+ vs 85%)\n  • Complete catalog entry\n  • Better condition assessment\n  • Full historical information\n\n💾 Both scans are saved to your collection automatically!",
+        "both sides" to "🪙 Scanning BOTH sides of coins in Sinsilyo:\n\n✅ YES! Always scan both sides for:\n\n📍 OBVERSE (Heads/Front):\n  • Shows national heroes (Rizal, Aguinaldo, Mabini, Quezon)\n  • Contains: 'REPUBLIKA NG PILIPINAS'\n  • Main identification features\n\n🔄 REVERSE (Tails/Back):\n  • Shows denomination (PISO amount)\n  • Contains: 'BANGKO SENTRAL NG PILIPINAS'\n  • Design elements (flowers, animals)\n  • Often easier to identify!\n\n📊 Benefits:\n  • More accurate identification (95%+ vs 85%)\n  • Complete catalog entry\n  • Better condition assessment\n  • Full historical information\n\n💾 Both scans are saved to your history automatically!",
 
         "distance" to "📏 Optimal scanning distance in Sinsilyo:\n\n🎯 IDEAL: 6-8 inches (15-20 cm) above coin\n\n📐 WHY THIS DISTANCE?\n  • Too close (< 4 inches): Camera can't focus, blurry image\n  • Too far (> 12 inches): Loses edge details, reduces accuracy\n  • 6-8 inches: Perfect focus zone, full coin visible, details clear\n\n🖼️ FRAME GUIDE:\n  • Coin should fill 60-70% of frame\n  • Small border visible around edges\n  • Grid overlay helps center (enable in Settings)\n  • Green frame = perfect focus distance\n\n📱 Visual cue: When you see the focus frame turn GREEN, that's the perfect distance!",
 
-        "multiple coins" to "🚫 Scanning multiple coins at once:\n\n❌ NOT RECOMMENDED because:\n  • AI optimized for SINGLE coin analysis\n  • Multiple coins confuse the identification algorithm\n  • Results will be inaccurate or fail\n  • Can't determine which coin you want identified\n\n✅ BEST PRACTICE:\n  • Scan coins ONE at a time\n  • Takes only 1-2 seconds per coin\n  • Results are 95%+ accurate\n  • Properly cataloged in collection\n\n⚡ BATCH SCANNING TIP:\n  • Lay out coins in row\n  • Scan each individually (quick tap)\n  • All saved to collection automatically\n  • Organize into folders afterward\n\n🔜 Future update: Batch scanning mode coming soon!",
+        "multiple coins" to "🚫 Scanning multiple coins at once:\n\n❌ NOT RECOMMENDED because:\n  • AI optimized for SINGLE coin analysis\n  • Multiple coins confuse the identification algorithm\n  • Results will be inaccurate or fail\n  • Can't determine which coin you want identified\n\n✅ BEST PRACTICE:\n  • Scan coins ONE at a time\n  • Takes only 1-2 seconds per coin\n  • Results are 95%+ accurate\n  • Properly saved in your history\n\n⚡ BATCH SCANNING TIP:\n  • Lay out coins in row\n  • Scan each individually (quick tap)\n  • All saved to history automatically\n  • Review anytime in History tab\n\n🔜 Future update: Batch scanning mode coming soon!",
 
-        // ========== COLLECTIONS MANAGEMENT (Enhanced) ==========
-        "collection" to "📂 SINSILYO COLLECTIONS - Your Digital Coin Organizer!\n\n" +
-                "🎯 Access: Tap 'Collection' tab in bottom navigation\n\n" +
+        // ========== SCAN HISTORY MANAGEMENT (Enhanced) ==========
+        "history" to "📜 SINSILYO SCAN HISTORY - Your Digital Scan Log!\n\n" +
+                "🎯 Access: Tap 'History' tab in bottom navigation\n\n" +
                 "✨ Features:\n" +
-                "  • Organize coins into custom folders\n" +
-                "  • View total collection value (auto-calculated)\n" +
-                "  • Track progress & statistics\n" +
-                "  • Search & filter your coins\n" +
-                "  • Grid or List view modes\n" +
-                "  • Color-code collections\n\n" +
+                "  • View all previously scanned coins\n" +
+                "  • Search through your scan history\n" +
+                "  • Filter by date (Today, Yesterday, All)\n" +
+                "  • Organized by date groups\n" +
+                "  • Quick re-scan access\n" +
+                "  • See coin details and prices\n\n" +
                 "💡 Quick Actions:\n" +
-                "  • Tap '+' to create new collection\n" +
-                "  • Long-press coin for options\n" +
-                "  • Drag & drop to reorganize\n" +
-                "  • Tap coin for full details\n\n" +
-                "📊 Your collection dashboard shows: Total coins, Total value, Rarest coin, Latest additions!",
+                "  • Tap coin to view full details\n" +
+                "  • Use search bar to find specific coins\n" +
+                "  • Filter chips for quick sorting\n" +
+                "  • FAB button for quick scanning\n\n" +
+                "📊 Your history shows: Total scans, timestamps, coin names, and reference prices!",
 
-        "folder" to "📁 Creating Collections in Sinsilyo:\n\n" +
-                "🎨 Step-by-Step:\n" +
-                "1️⃣ Go to Collection tab\n" +
-                "2️⃣ Tap the '+' or 'Add Collection' button\n" +
-                "3️⃣ Enter a name (be creative!)\n" +
-                "4️⃣ Choose a color (12 options available)\n" +
-                "5️⃣ Tap 'Create'\n\n" +
-                "💡 Popular Collection Ideas:\n" +
-                "  • 'My 5 Piso Collection' - all 5₱ coins\n" +
-                "  • '2020 Coins' - by year\n" +
-                "  • 'Mint Condition' - by grade\n" +
-                "  • 'Rare Finds' - special discoveries\n" +
-                "  • 'Heroes Series' - by portrait\n" +
-                "  • 'Investment Portfolio' - high value\n\n" +
-                "🎯 Pro Tip: Use descriptive names and different colors for easy identification!",
+        "view history" to "📱 Viewing Your Scan History:\n\n" +
+                "🔍 Step-by-Step:\n" +
+                "1️⃣ Go to History tab (second icon)\n" +
+                "2️⃣ Browse your scanned coins\n" +
+                "3️⃣ Tap any coin for full details\n" +
+                "4️⃣ Use search to find specific scans\n" +
+                "5️⃣ Filter by time period\n\n" +
+                "📅 Organization:\n" +
+                "  • Grouped by date (Today, Yesterday, etc.)\n" +
+                "  • Most recent scans at the top\n" +
+                "  • Easy to navigate\n" +
+                "  • Clear visual separation\n\n" +
+                "🎯 Pro Tip: Use the search bar to quickly find coins you scanned days or weeks ago!",
 
-        "organize" to "🗂️ Smart Organization with Sinsilyo:\n\n" +
-                "📋 Organization Methods:\n\n" +
-                "1️⃣ By Denomination:\n" +
-                "  • 1 Peso Collection\n" +
-                "  • 5 Pesos Collection\n" +
-                "  • 10 Pesos Collection\n" +
-                "  • 20 Pesos Collection\n\n" +
-                "2️⃣ By Year:\n" +
-                "  • 2017-2020\n" +
-                "  • 2021-2023\n" +
-                "  • Historical Timeline\n\n" +
-                "3️⃣ By Condition:\n" +
-                "  • Uncirculated\n" +
-                "  • Mint State\n" +
-                "  • Circulated\n\n" +
-                "4️⃣ By Theme:\n" +
-                "  • Heroes (Rizal, Aguinaldo, etc.)\n" +
-                "  • Flora & Fauna designs\n" +
-                "  • Commemorative editions\n\n" +
-                "5️⃣ By Value:\n" +
-                "  • Investment Grade\n" +
-                "  • Rare Coins\n" +
-                "  • Complete Sets\n\n" +
-                "✨ Advanced Tips:\n" +
-                "  • Drag & drop to move coins between collections\n" +
-                "  • One coin can be in multiple collections!\n" +
-                "  • Use color coding for quick visual identification\n" +
-                "  • Sort within each collection (by date, value, name)",
+        "search history" to "🔍 Smart Search in Sinsilyo History:\n\n" +
+                "📋 Search Options:\n\n" +
+                "1️⃣ By Coin Name:\n" +
+                "  • Type '1 peso' or '5 peso'\n" +
+                "  • Search 'Philippines'\n" +
+                "  • Find specific years\n\n" +
+                "2️⃣ By Time:\n" +
+                "  • Use filter chips (Today/Yesterday)\n" +
+                "  • Scroll to date headers\n" +
+                "  • Browse chronologically\n\n" +
+                "3️⃣ Advanced Tips:\n" +
+                "  • Search is case-insensitive\n" +
+                "  • Real-time filtering\n" +
+                "  • Clear button to reset\n" +
+                "  • Combines with date filters\n\n" +
+                "⚡ Fast and responsive - results appear as you type!",
+
+        "delete history" to "🗑️ Managing Your Scan History:\n\n" +
+                "Currently, Sinsilyo automatically manages your scan history. Future updates will include:\n\n" +
+                "🔜 Coming Soon:\n" +
+                "  • Swipe to delete individual scans\n" +
+                "  • Clear all history option\n" +
+                "  • Selective deletion\n" +
+                "  • Export history data\n" +
+                "  • Archive old scans\n\n" +
+                "💡 For now: Your history helps you track your coin scanning journey and quickly reference past identifications!",
+
+        "organize" to "🗂️ Your Scan History Organization:\n\n" +
+                "📋 Automatic Organization:\n\n" +
+                "1️⃣ By Date:\n" +
+                "  • Today's scans at the top\n" +
+                "  • Yesterday section\n" +
+                "  • Older scans below\n" +
+                "  • Clear date headers\n\n" +
+                "2️⃣ Visual Grouping:\n" +
+                "  • Date-separated sections\n" +
+                "  • Gradient coin icons\n" +
+                "  • Price badges\n" +
+                "  • Timestamp indicators\n\n" +
+                "3️⃣ Smart Features:\n" +
+                "  • Search across all dates\n" +
+                "  • Filter by time period\n" +
+                "  • Tap to view details\n" +
+                "  • Smooth scrolling\n\n" +
+                "✨ Everything is organized automatically - just scan and go!",
 
         "voice announcements" to "🗣️ Voice Announcements in Sinsilyo:\n\n" +
                 "🎤 Sinsilyo can SPEAK coin identifications!\n\n" +
@@ -147,7 +162,7 @@ object AIAssistantResponses {
                 "  • Auto-Save Scans\n" +
                 "  • Currency Display (₱/$/€/¥)\n" +
                 "  • Clear Scan History\n" +
-                "  • Export Collection\n" +
+                "  • Export History Data\n" +
                 "  • Backup & Restore\n\n" +
                 "🔔 NOTIFICATIONS:\n" +
                 "  • Push Notifications\n\n" +
@@ -157,17 +172,18 @@ object AIAssistantResponses {
                 "  • Privacy Policy\n" +
                 "  • About Sinsilyo\n\n" +
                 "💡 Pro Tip: Enable Voice Announcements for accessibility!",
-        "add coin" to "After scanning a coin, it's automatically saved. To add it to a collection: 1) Go to Collection tab, 2) Select the collection, 3) Tap 'Add Coin', 4) Choose from your scanned coins. You can add the same coin to multiple collections!",
-        "delete" to "To remove coins or collections: Go to Collection tab, long-press the item, select 'Delete' from the menu. Note: Deleting a collection doesn't delete the coins themselves, just the grouping. Coins remain in your main library.",
-        "value" to "See your collection's total value in the Collection tab header. The value is calculated based on current market prices for Philippine coins in your selected currency (PHP, USD, EUR, or JPY). Values update when currency changes.",
-        "rename" to "To rename a collection: Long-press on the collection card, select 'Rename', enter the new name, and tap 'Save'. The coins inside remain unchanged.",
-        "move coins" to "Move coins between collections by: 1) Opening the coin details, 2) Tapping 'Move to Collection', 3) Selecting the destination collection. Or use drag-and-drop in grid view!",
-        "duplicate" to "Yes! You can add the same coin to multiple collections. This is useful for cross-categorization, like having a 2018 5 piso coin in both 'Year 2018' and '5 Piso Collection' folders.",
-        "sort" to "Sort coins by: Date Added (newest first), Denomination (value), Year (oldest to newest), or Name (A-Z). Access sort options via the filter icon in the Collection tab.",
-        "search collection" to "Search your collection using the search bar at the top of the Collection tab. Search by denomination, year, or keywords. Example: '5 piso 2020' or 'commemorative'.",
-        "grid view" to "Switch between grid and list view in Collections. Grid view shows more coins at once with images. List view shows detailed information. Toggle using the view icon (top right).",
-        "collection color" to "Assign colors to collections for easy identification! When creating or editing a collection, choose from 12 preset colors. This helps you visually distinguish collections at a glance.",
-        "empty collection" to "Empty collections show a helpful message with tips to add coins. Tap 'Add Coin' to populate it. You can also scan new coins and directly add them to this collection.",
+
+        "add coin" to "💾 After scanning a coin, it's automatically saved to your History! To view it: 1) Go to History tab, 2) Find your scanned coin, 3) Tap to view full details. All scans are kept in chronological order for easy reference!",
+
+        "clear history" to "To clear your scan history: Go to Settings > Data & Storage > Clear Scan History. Note: This will permanently delete all scan records. Consider exporting your data first if you want to keep a backup!",
+
+        "export history" to "📤 Export Your Scan History:\n\nGo to Settings > Data & Storage > Export History. Choose format:\n  • CSV for spreadsheets\n  • JSON for data backup\n  • PDF for printed records\n\nExports include: Coin names, prices, timestamps, and scan details!",
+
+        "sort" to "🔄 Your scan history is automatically sorted by date (newest first). Use the filter chips at the top to view:\n  • All scans\n  • Today's scans\n  • Yesterday's scans\n\nUse the search bar to find specific coins by name or denomination!",
+
+        "search history" to "🔍 Search your scan history using the search bar at the top of the History tab. Search by denomination, year, or keywords. Example: '5 peso' or '2020'. Results appear instantly as you type!",
+
+        "empty history" to "📭 Empty history? Start scanning coins to build your history! Tap the yellow SCAN button or the floating camera button in the History screen. Each scan is automatically saved with timestamp and details!",
 
         // ========== EXPLORE SECTION & EDUCATIONAL FEATURES ==========
         "explore" to "The Explore tab is your learning hub! Discover: 📚 Guides (collecting tutorials), 🪙 Coins (detailed coin encyclopedia), 💡 Trivia (fun facts). Tap any article to read full content with images and historical context.",
@@ -194,13 +210,13 @@ object AIAssistantResponses {
         // Add more responses here - continuing with Settings, Data Management, etc.
         // For brevity, I'll add a few key ones and include a comment showing the structure
 
-        "currency" to "Change currency display in Settings > General > Currency. We support: PHP (₱) Philippine Peso, USD ($) US Dollar, EUR (€) Euro, and JPY (¥) Japanese Yen. All coin values and collection totals update automatically to your selected currency!",
+        "currency" to "Change currency display in Settings > General > Currency. We support: PHP (₱) Philippine Peso, USD ($) US Dollar, EUR (€) Euro, and JPY (¥) Japanese Yen. All coin values in your history update automatically to your selected currency!",
         "dark mode" to "Enable dark mode in Settings > General > Dark Mode toggle. This provides: Comfortable viewing at night, Reduced eye strain in low light, Battery savings on OLED screens, and Consistent theme across all screens. Toggle anytime!",
-        "backup" to "Backup your collection in Settings > Data > Backup & Restore > Create Backup. This saves: All scanned coins, Collections/folders, Bookmarks, Preferences, Scan history, and Custom notes. Backups are encrypted and stored locally or to cloud!",
-        "export" to "Export your collection in Settings > Data > Export Collection. Formats: 📊 CSV (Excel/Sheets), 📋 JSON (developers), 📈 Excel (.xlsx) with formatting. Choose data to include: All fields, Images, Notes, Custom selection.",
+        "backup" to "Backup your data in Settings > Data > Backup & Restore > Create Backup. This saves: All scanned coins, Scan history, Bookmarks, Preferences, Settings, and Custom notes. Backups are encrypted and stored locally or to cloud!",
+        "export" to "Export your scan history in Settings > Data > Export History. Formats: 📊 CSV (Excel/Sheets), 📋 JSON (developers), 📈 Excel (.xlsx) with formatting. Choose data to include: All fields, Timestamps, Prices, Custom selection.",
 
-        "help" to "I can help you with: scanning coins, managing collections, changing settings, exporting data, learning about coins, and more! Just ask me anything!",
-        "start" to "Getting started: 1) Tap the camera icon to scan your first coin, 2) Organize it in Collections, 3) Explore guides to learn more. Welcome to coin collecting!",
+        "help" to "I can help you with: scanning coins, viewing scan history, changing settings, exporting data, learning about coins, and more! Just ask me anything!",
+        "start" to "Getting started: 1) Tap the camera icon to scan your first coin, 2) View it in History tab, 3) Explore guides to learn more. Welcome to coin collecting!",
 
         // ========== SPECIFIC PHILIPPINE COINS (Detailed) ==========
         "1 peso" to "🪙 1 PHILIPPINE PESO (NGC Series)\n\n" +

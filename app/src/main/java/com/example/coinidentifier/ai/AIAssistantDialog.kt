@@ -211,7 +211,7 @@ private fun ColumnScope.AIAssistantWelcome(onQuestionClick: (String) -> Unit) {
         listOf(
             "How do I scan a coin?",
             "What guides are available?",
-            "How to organize my collection?",
+            "How to view my scan history?",
             "Tell me about rare coins",
             "How do I backup my data?",
             "What are commemorative coins?",

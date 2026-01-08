@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CenterFocusStrong
@@ -44,9 +43,6 @@ import com.example.coinidentifier.data.CoinArticle
 import com.example.coinidentifier.data.CoinCaptureService
 import com.example.coinidentifier.ui.theme.CoinIdentifierTheme
 
-
-
-
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -66,14 +62,13 @@ class MainActivity : ComponentActivity() {
                     MainAppScreen(
                         darkTheme = darkTheme,
                         onDarkThemeChange = { darkTheme = it }
-
                     )
-
                 }
             }
         }
     }
 }
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MainAppScreen(
@@ -81,12 +76,11 @@ fun MainAppScreen(
     onDarkThemeChange: (Boolean) -> Unit
 ) {
     var currentScreen by remember { mutableStateOf("Splash") }
-    var collectionInitialTab by remember { mutableStateOf(0) } // ADD THIS
+    var collectionInitialTab by remember { mutableStateOf(0) }
     var selectedCoin by remember { mutableStateOf<CoinArticle?>(null) }
     var selectedGuide by remember { mutableStateOf<com.example.coinidentifier.data.GuideArticle?>(null) }
     var selectedTrivia by remember { mutableStateOf<com.example.coinidentifier.data.TriviaArticle?>(null) }
 
-    // ADD: State for coin result navigation
     var coinResultToShow by remember { mutableStateOf<CoinResult?>(null) }
     var capturedImagePath by remember { mutableStateOf<String?>(null) }
 
@@ -95,7 +89,7 @@ fun MainAppScreen(
     val coinCaptureService = remember { CoinCaptureService(context) }
 
     val showBottomBar = when (currentScreen) {
-        "Splash", "Auth", "Login", "SignUp", "CoinDetail", "GuideDetail", "TriviaDetail", "CoinResult" -> false
+        "Splash", "Auth", "Login", "SignUp", "CoinDetail", "GuideDetail", "TriviaDetail", "CoinResult", "Profile" -> false
         else -> true
     }
 
@@ -149,7 +143,7 @@ fun MainAppScreen(
                         },
                         selected = currentScreen == "Collection",
                         onClick = {
-                            collectionInitialTab = 0 // Reset to Collections tab
+                            collectionInitialTab = 0
                             currentScreen = "Collection"
                         }
                     )
@@ -269,11 +263,10 @@ fun MainAppScreen(
                             },
                             authManager = authManager,
                             onNavigateToCollection = {
-                                collectionInitialTab = 0 // Set to Collections tab
+                                collectionInitialTab = 0
                                 currentScreen = "Collection"
                             },
                             onOpenSearch = { query ->
-                                // Handle search navigation if needed
                                 Toast.makeText(context, "Search: $query", Toast.LENGTH_SHORT).show()
                             }
                         )
@@ -282,56 +275,44 @@ fun MainAppScreen(
 
                 "Scan" -> CameraScreen(
                     onNavigateToResult = { imagePath, prediction ->
-                        // Store the image path and convert prediction to a CoinResult using the helper
                         capturedImagePath = imagePath
                         coinResultToShow = prediction.toCoinResult()
-
-                        // Navigate to the result screen
                         currentScreen = "CoinResult"
                     },
                     onNavigateToSnapHistory = {
-                        collectionInitialTab = 1 // Set to Snap History tab
+                        collectionInitialTab = 1
                         currentScreen = "Collection"
                     }
                 )
 
                 "Settings" -> SettingsScreen(
                     onOpenTeam = { currentScreen = "Team" },
-                    onOpenProfile = { /* ... */ },
+                    onOpenProfile = { currentScreen = "Profile" },
                     darkThemeEnabled = darkTheme,
                     onDarkThemeEnabledChange = onDarkThemeChange,
                     onClearScanHistory = {
-                        // Clear local storage
-                        // You need to access your LocalCoinStorage instance here
-                        // For example:
-                        // localCoinStorage.clearAll()
                         Toast.makeText(context, "Scan history cleared", Toast.LENGTH_SHORT).show()
                     },
                     onDeleteAllUserCaptures = {
-                        // If user is logged in, delete from cloud
-                        // For example:
-                        // if (currentUser != null) {
-                        //     coinCaptureService.deleteAllUserCaptures(accessToken, userId)
-                        // }
-                    },
-                   // userId = currentUserId,  // Pass actual userId if available
-//accessToken = currentAccessToken  // Pass actual accessToken if available
+                        // Cloud deletion logic here
+                    }
                 )
 
+                "Profile" -> ProfileScreen(
+                    onBack = { currentScreen = "Settings" }
+                )
 
                 "Team" -> DevelopersScreen()
 
                 "Collection" -> CollectionScreen(
                     onOpenScanner = { currentScreen = "Scan" },
                     onOpenCollectionDetail = { collection ->
-                        // Handle collection detail navigation if needed
                         Toast.makeText(context, "Opening ${collection.name}", Toast.LENGTH_SHORT).show()
                     },
                     onSnapHistoryItemClick = { snapItem ->
-                        // Handle snap history item click if needed
                         Toast.makeText(context, "Clicked ${snapItem.coinName}", Toast.LENGTH_SHORT).show()
                     },
-                    initialTab = collectionInitialTab // Move to end to match signature
+                    initialTab = collectionInitialTab
                 )
 
                 "Explore" -> {
@@ -404,7 +385,6 @@ fun MainAppScreen(
                     }
                 }
 
-                // ADD: CoinResult screen
                 "CoinResult" -> {
                     coinResultToShow?.let { result ->
                         CoinResultScreen(
@@ -414,7 +394,7 @@ fun MainAppScreen(
                             onScanAgain = { currentScreen = "Scan" },
                             onAddToCollection = {
                                 Toast.makeText(context, "Added to collection!", Toast.LENGTH_SHORT).show()
-                                collectionInitialTab = 1 // Go to Snap History
+                                collectionInitialTab = 1
                                 currentScreen = "Collection"
                             },
                             onBack = { currentScreen = "Scan" }

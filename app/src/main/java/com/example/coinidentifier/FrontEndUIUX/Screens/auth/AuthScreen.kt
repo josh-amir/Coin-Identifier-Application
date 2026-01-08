@@ -1,5 +1,6 @@
 package com.example.coinidentifier.FrontEndUIUX.Screens.auth
 
+import android.widget.Toast
 import androidx.compose.animation.*
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -24,6 +25,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -35,6 +37,8 @@ import com.example.coinidentifier.FrontEndUIUX.Theme.CoinGold
 import com.example.coinidentifier.FrontEndUIUX.Theme.CoinTextDark
 import com.example.coinidentifier.FrontEndUIUX.Screens.home.SubtitleStyle
 import com.example.coinidentifier.FrontEndUIUX.Screens.home.TitleStyle
+import com.example.coinidentifier.backend.services.SupabaseAuthService
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalAnimationApi::class)
 @Composable
@@ -171,6 +175,11 @@ fun LoginForm(onBack: () -> Unit, onGoToSignUp: () -> Unit, onSubmit: () -> Unit
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
+    var isLoading by remember { mutableStateOf(false) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
 
     Column(horizontalAlignment = Alignment.Start) {
         IconButton(onClick = onBack, modifier = Modifier.offset(x = (-12).dp)) {
@@ -183,12 +192,18 @@ fun LoginForm(onBack: () -> Unit, onGoToSignUp: () -> Unit, onSubmit: () -> Unit
 
         Spacer(modifier = Modifier.height(32.dp))
 
-        DarkTextField(value = email, onValueChange = { email = it }, label = "Email", icon = Icons.Default.Email)
+        DarkTextField(value = email, onValueChange = { email = it; errorMessage = null }, label = "Email", icon = Icons.Default.Email)
         Spacer(modifier = Modifier.height(16.dp))
         DarkTextField(
-            value = password, onValueChange = { password = it }, label = "Password", icon = Icons.Default.Lock,
+            value = password, onValueChange = { password = it; errorMessage = null }, label = "Password", icon = Icons.Default.Lock,
             isPassword = true, passwordVisible = passwordVisible, onPasswordToggle = { passwordVisible = !passwordVisible }
         )
+
+        // Error Message
+        if (errorMessage != null) {
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(errorMessage!!, color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
+        }
 
         // Forgot Password Link
         Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
@@ -204,12 +219,44 @@ fun LoginForm(onBack: () -> Unit, onGoToSignUp: () -> Unit, onSubmit: () -> Unit
         Spacer(modifier = Modifier.height(32.dp))
 
         Button(
-            onClick = onSubmit,
+            onClick = {
+                if (email.isBlank() || password.isBlank()) {
+                    errorMessage = "Please fill in all fields"
+                    return@Button
+                }
+
+                isLoading = true
+                errorMessage = null
+
+                scope.launch {
+                    try {
+                        val result = SupabaseAuthService.signIn(email, password)
+                        result.fold(
+                            onSuccess = { user ->
+                                Toast.makeText(context, "Welcome back, ${user.email}!", Toast.LENGTH_SHORT).show()
+                                onSubmit()
+                            },
+                            onFailure = { error ->
+                                errorMessage = error.message ?: "Login failed"
+                                isLoading = false
+                            }
+                        )
+                    } catch (e: Exception) {
+                        errorMessage = e.message ?: "An error occurred"
+                        isLoading = false
+                    }
+                }
+            },
+            enabled = !isLoading,
             colors = ButtonDefaults.buttonColors(containerColor = CoinGold),
             shape = RoundedCornerShape(16.dp),
             modifier = Modifier.fillMaxWidth().height(56.dp)
         ) {
-            Text("Sign In", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = CoinTextDark)
+            if (isLoading) {
+                CircularProgressIndicator(modifier = Modifier.size(24.dp), color = CoinTextDark)
+            } else {
+                Text("Sign In", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = CoinTextDark)
+            }
         }
 
         Spacer(modifier = Modifier.height(24.dp))
@@ -235,6 +282,11 @@ fun SignUpForm(onBack: () -> Unit, onGoToLogin: () -> Unit, onSubmit: () -> Unit
     var password by remember { mutableStateOf("") }
     var agreed by remember { mutableStateOf(false) }
     var passwordVisible by remember { mutableStateOf(false) }
+    var isLoading by remember { mutableStateOf(false) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
 
     Column(horizontalAlignment = Alignment.Start) {
         IconButton(onClick = onBack, modifier = Modifier.offset(x = (-12).dp)) {
@@ -247,12 +299,12 @@ fun SignUpForm(onBack: () -> Unit, onGoToLogin: () -> Unit, onSubmit: () -> Unit
 
         Spacer(modifier = Modifier.height(32.dp))
 
-        DarkTextField(value = fullName, onValueChange = { fullName = it }, label = "Full Name", icon = Icons.Default.Person)
+        DarkTextField(value = fullName, onValueChange = { fullName = it; errorMessage = null }, label = "Full Name", icon = Icons.Default.Person)
         Spacer(modifier = Modifier.height(16.dp))
-        DarkTextField(value = email, onValueChange = { email = it }, label = "Email", icon = Icons.Default.Email)
+        DarkTextField(value = email, onValueChange = { email = it; errorMessage = null }, label = "Email", icon = Icons.Default.Email)
         Spacer(modifier = Modifier.height(16.dp))
         DarkTextField(
-            value = password, onValueChange = { password = it }, label = "Password", icon = Icons.Default.Lock,
+            value = password, onValueChange = { password = it; errorMessage = null }, label = "Password", icon = Icons.Default.Lock,
             isPassword = true, passwordVisible = passwordVisible, onPasswordToggle = { passwordVisible = !passwordVisible }
         )
 
@@ -273,15 +325,63 @@ fun SignUpForm(onBack: () -> Unit, onGoToLogin: () -> Unit, onSubmit: () -> Unit
             Text("I agree to the Terms & Privacy Policy", color = Color.Gray, fontSize = 12.sp)
         }
 
+        // Error Message
+        if (errorMessage != null) {
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(errorMessage!!, color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
+        }
+
         Spacer(modifier = Modifier.height(32.dp))
 
         Button(
-            onClick = onSubmit,
+            onClick = {
+                if (fullName.isBlank() || email.isBlank() || password.isBlank()) {
+                    errorMessage = "Please fill in all fields"
+                    return@Button
+                }
+
+                if (!agreed) {
+                    errorMessage = "Please agree to the Terms & Privacy Policy"
+                    return@Button
+                }
+
+                if (password.length < 6) {
+                    errorMessage = "Password must be at least 6 characters"
+                    return@Button
+                }
+
+                isLoading = true
+                errorMessage = null
+
+                scope.launch {
+                    try {
+                        val result = SupabaseAuthService.signUp(email, password)
+                        result.fold(
+                            onSuccess = { user ->
+                                Toast.makeText(context, "Account created! Welcome aboard!", Toast.LENGTH_SHORT).show()
+                                onSubmit()
+                            },
+                            onFailure = { error ->
+                                errorMessage = error.message ?: "Sign up failed"
+                                isLoading = false
+                            }
+                        )
+                    } catch (e: Exception) {
+                        errorMessage = e.message ?: "An error occurred"
+                        isLoading = false
+                    }
+                }
+            },
+            enabled = !isLoading,
             colors = ButtonDefaults.buttonColors(containerColor = CoinGold),
             shape = RoundedCornerShape(16.dp),
             modifier = Modifier.fillMaxWidth().height(56.dp)
         ) {
-            Text("Sign Up", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = CoinTextDark)
+            if (isLoading) {
+                CircularProgressIndicator(modifier = Modifier.size(24.dp), color = CoinTextDark)
+            } else {
+                Text("Sign Up", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = CoinTextDark)
+            }
         }
 
         Spacer(modifier = Modifier.height(24.dp))

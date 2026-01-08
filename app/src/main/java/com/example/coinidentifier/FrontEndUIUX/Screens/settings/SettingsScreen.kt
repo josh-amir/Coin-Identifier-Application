@@ -50,7 +50,8 @@ fun SettingsScreen(
     onDarkThemeEnabledChange: (Boolean) -> Unit,
     currentCurrency: String = "PHP",
     onCurrencyChange: (String) -> Unit = {},
-    onContactSupport: () -> Unit = {}
+    onContactSupport: () -> Unit = {},
+    onSignOut: () -> Unit = {}
 ) {
     val context = LocalContext.current
 
@@ -70,6 +71,7 @@ fun SettingsScreen(
     var showPrivacyDialog by remember { mutableStateOf(false) }
     var showAboutDialog by remember { mutableStateOf(false) }
     var showAIAssistantDialog by remember { mutableStateOf(false) }
+    var showSignOutDialog by remember { mutableStateOf(false) }
 
     // Cleanup
     DisposableEffect(Unit) {
@@ -284,7 +286,7 @@ fun SettingsScreen(
         Button(
             onClick = {
                 // if (hapticFeedback) // hapticHelper.performHapticFeedback()
-                Toast.makeText(context, "Signed out securely.", Toast.LENGTH_SHORT).show()
+                showSignOutDialog = true
             },
             colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
             shape = RoundedCornerShape(12.dp),
@@ -296,6 +298,62 @@ fun SettingsScreen(
         }
 
         Spacer(modifier = Modifier.height(80.dp))
+    }
+
+    // Sign Out Confirmation Dialog
+    if (showSignOutDialog) {
+        AlertDialog(
+            onDismissRequest = { showSignOutDialog = false },
+            containerColor = MaterialTheme.colorScheme.surface,
+            title = { 
+                Text(
+                    "Sign Out?", 
+                    color = MaterialTheme.colorScheme.error,
+                    fontWeight = FontWeight.Bold
+                ) 
+            },
+            text = {
+                Text(
+                    "Are you sure you want to sign out? Your local data will be preserved.",
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showSignOutDialog = false
+                        // Clear auth state
+                        val prefs = context.getSharedPreferences("coin_app_prefs", Context.MODE_PRIVATE)
+                        prefs.edit().apply {
+                            putBoolean("is_logged_in", false)
+                            remove("user_email")
+                            apply()
+                        }
+                        
+                        if (soundEnabled) soundHelper.playSuccessSound()
+                        Toast.makeText(
+                            context, 
+                            "✓ Signed out successfully", 
+                            Toast.LENGTH_SHORT
+                        ).show()
+                        
+                        // Call the sign out callback
+                        onSignOut()
+                    }
+                ) { 
+                    Text(
+                        "Sign Out", 
+                        color = MaterialTheme.colorScheme.error, 
+                        fontWeight = FontWeight.Bold
+                    ) 
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showSignOutDialog = false }) {
+                    Text("Cancel", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        )
     }
 
     if (showClearHistoryDialog) {
@@ -367,7 +425,6 @@ fun SettingsScreen(
             onDismiss = { showAboutDialog = false }
         )
     }
-
 
     if (showAIAssistantDialog) {
         AIAssistantDialog(
@@ -513,7 +570,10 @@ fun ProfileSection(onOpenProfile: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .shadow(4.dp, RoundedCornerShape(20.dp))
-            .clickable { onOpenProfile() },
+            .clickable { 
+                // Directly navigate to profile screen
+                onOpenProfile()
+            },
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = cs.surface)
     ) {

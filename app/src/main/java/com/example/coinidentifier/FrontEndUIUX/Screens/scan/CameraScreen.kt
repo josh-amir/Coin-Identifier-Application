@@ -50,7 +50,8 @@ import com.example.coinidentifier.utils.TTSHelper
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import com.example.coinidentifier.CoinResult
-import com.example.coinidentifier.CoinResultScreen
+import com.example.coinidentifier.data.toCoinResult
+import com.example.coinidentifier.backend.services.CoinCapture
 import com.example.coinidentifier.backend.services.CoinCaptureService
 import com.example.coinidentifier.backend.services.LocalCoinStorage
 import com.example.coinidentifier.data.CoinAnalysisService
@@ -79,6 +80,7 @@ fun CameraScreen(
     onNavigateToSnapHistory: () -> Unit = {},
     onClose: () -> Unit = {}
 ) {
+
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val cs = MaterialTheme.colorScheme
@@ -149,17 +151,6 @@ fun CameraScreen(
     var isAnalyzing by remember { mutableStateOf(false) }
 
 
-    LaunchedEffect(capturedImagePath) {
-        capturedImagePath?.let { path ->
-            isAnalyzing = true
-            val prediction = coinAnalysisService.analyzeCoin(path)
-            coinPrediction = prediction
-            if (prediction != null) {
-                coinResult = coinService.analyzeCoinMock(prediction)
-            }
-            isAnalyzing = false
-        }
-    }
     // Show tips only on first launch (check SharedPreferences)
     LaunchedEffect(Unit) {
         val sharedPreferences = context.getSharedPreferences("camera_prefs", android.content.Context.MODE_PRIVATE)
@@ -343,11 +334,8 @@ fun CameraScreen(
                             try {
                                 isAnalyzing = true
                                 isProcessing = true
-
-                                // CRITICAL: Wait a moment to ensure file is fully written to disk
                                 delay(100)
 
-                                // Verify file is readable
                                 if (!file.canRead()) {
                                     Log.e("CameraScreen", "❌ File is not readable!")
                                     isAnalyzing = false
@@ -356,7 +344,6 @@ fun CameraScreen(
                                     return@launch
                                 }
 
-                                // Double-check file size
                                 val fileSize = file.length()
                                 Log.d("CameraScreen", "📁 Analyzing saved file: ${file.name} (${fileSize} bytes)")
 
@@ -368,7 +355,7 @@ fun CameraScreen(
                                     return@launch
                                 }
 
-                                // ✅ ANALYZE THE SAVED FILE (just like Python does)
+                                // ✅ ANALYZE THE SAVED FILE
                                 Log.d("CameraScreen", "🔍 Starting analysis on saved JPG file...")
                                 val prediction = coinAnalysisService.analyzeCoin(file.absolutePath)
 
@@ -390,8 +377,32 @@ fun CameraScreen(
                                 Log.d("CameraScreen", "year: '${prediction.year}'")
                                 Log.d("CameraScreen", "====================================")
 
-                                coinPrediction = prediction
+                                // ✅ CREATE A TEMPORARY CoinCapture OBJECT FROM PREDICTION
+                                // Using correct snake_case parameter names from your CoinCapture class
+                                val tempCoinCapture = CoinCapture(
+                                    id = "temp_${System.currentTimeMillis()}",
+                                    coin_name = prediction.denomination ?: prediction.coinType,
+                                    reference_price = prediction.estimatedValue ?: "Unknown",
+                                    country = prediction.country,
+                                    year = prediction.year,
+                                    denomination = prediction.denomination,
+                                    confidence = prediction.confidence,
+                                    image_url = file.absolutePath,
+                                    local_path = file.absolutePath,
+                                    collection_id = null,
+                                    created_at = System.currentTimeMillis().toString(),
+                                    updated_at = System.currentTimeMillis().toString()
+                                )
 
+                                // ✅ CONVERT TO CoinResult USING YOUR MAPPING FUNCTION
+                                val coinResult = tempCoinCapture.toCoinResult()
+
+                                Log.d("CameraScreen", "========== MAPPED RESULT ==========")
+                                Log.d("CameraScreen", "Input coin_name: '${tempCoinCapture.coin_name}'")
+                                Log.d("CameraScreen", "Output denomination: '${coinResult.denomination}'")
+                                Log.d("CameraScreen", "Output denominationSymbol: '${coinResult.denominationSymbol}'")
+                                Log.d("CameraScreen", "confidence: ${coinResult.confidence}")
+                                Log.d("CameraScreen", "====================================")
 
                                 // Save in background (don't block navigation)
                                 launch {
@@ -403,8 +414,8 @@ fun CameraScreen(
                                     )
                                 }
 
-                                // Navigate immediately with prediction
-                                Log.d("CameraScreen", "✅ Navigating with prediction: ${prediction.coinType}")
+                                // ✅ NOW NAVIGATE WITH THE CORRECT CoinResult
+                                Log.d("CameraScreen", "✅ Navigating with CoinResult: ${coinResult.denomination}")
                                 onResultReady(file.absolutePath, prediction)
 
                             } catch (e: Exception) {
@@ -487,29 +498,6 @@ fun CameraScreen(
                 ProcessingOverlay()
             }
 
-            capturedImagePath?.let { path ->
-                var coinPrediction by remember { mutableStateOf<CoinPrediction?>(null) }
-                var isAnalyzing by remember { mutableStateOf(false) }
-
-                LaunchedEffect(path) {
-                    isAnalyzing = true
-                    val prediction = coinAnalysisService.analyzeCoin(path)
-                    coinPrediction = prediction
-                    isAnalyzing = false
-                }
-
-                coinPrediction?.let { prediction ->
-                    LaunchedEffect(prediction) {
-                        // Call the suspend mock function inside a coroutine
-                        val resultMock = coinService.analyzeCoinMock(prediction)
-
-                    }
-                }
-
-                if (isAnalyzing) {
-                    ProcessingOverlay()
-                }
-            }
 
             // Upload Status Overlay
             when (uploadState) {

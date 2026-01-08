@@ -83,7 +83,7 @@ import com.example.coinidentifier.data.ContentDataManager
 import com.example.coinidentifier.data.TriviaArticle
 import com.example.coinidentifier.data.GuideArticle
 import androidx.compose.material3.IconButton
-import com.example.coinidentifier.HomeViewModel
+import com.example.coinidentifier.backend.models.HomeViewModel
 import com.example.coinidentifier.backend.services.CoinCapture
 
 // --- STYLES ---

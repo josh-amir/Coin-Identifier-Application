@@ -1,8 +1,10 @@
 // HomeViewModel.kt
-package com.example.coinidentifier
+package com.example.coinidentifier.backend.models
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.coinidentifier.CoinResult
+import com.example.coinidentifier.MockCoinResults
 
 import com.example.coinidentifier.data.AuthManager
 import com.example.coinidentifier.backend.services.CoinCapture

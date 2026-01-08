@@ -200,6 +200,7 @@ fun CoinResultScreen(
     coinResult: CoinResult,
     resultType: ResultType = ResultType.SUCCESS,
     capturedImagePath: String? = null,
+    showLowConfidenceWarning: Boolean = false,
     onScanAgain: () -> Unit = {},
     onAddToCollection: () -> Unit = {},
     onBack: () -> Unit = {}
@@ -243,12 +244,40 @@ fun CoinResultScreen(
                 }
             }
         }
+        // Bottom buttons (only for SUCCESS)
         if (resultType == ResultType.SUCCESS) {
             BottomActionButtons(
                 onScanAgain = onScanAgain,
                 onAddToCollection = onAddToCollection
             )
         }
+
+        // NEW: Low confidence warning overlay
+        if (showLowConfidenceWarning && resultType == ResultType.SUCCESS) {
+            LowConfidenceBanner()
+        }
+    }
+}
+
+@Composable
+private fun BoxScope.LowConfidenceBanner() {
+    Box(
+        modifier = Modifier
+            .align(Alignment.TopCenter)
+            .padding(16.dp)
+            .fillMaxWidth()
+            .shadow(4.dp, RoundedCornerShape(12.dp))
+            .background(Color(0xFFFF6B35), RoundedCornerShape(12.dp))
+            .padding(vertical = 12.dp, horizontal = 16.dp)
+    ) {
+        Text(
+            "⚠️ Low confidence: The coin may not be identified correctly.",
+            color = Color.White,
+            fontWeight = FontWeight.Bold,
+            fontSize = 14.sp,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth()
+        )
     }
 }
 

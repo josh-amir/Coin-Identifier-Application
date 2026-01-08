@@ -39,11 +39,57 @@ class CoinAnalysisService(context: Context) {
     private val INPUT_WIDTH = 448
     private val INPUT_HEIGHT = 448
     private val NUM_THREADS = 4
-    private val CONFIDENCE_THRESHOLD = 0.4f
+    private val CONFIDENCE_THRESHOLD = 0.80f
 
     // REMOVED: EfficientNet constants - not needed!
     // Your model expects RAW [0-255] values
 
+
+    private fun isImageBlurry(bitmap: Bitmap): Boolean {
+        // Convert to grayscale manually
+        val width = bitmap.width
+        val height = bitmap.height
+        val pixels = IntArray(width * height)
+        bitmap.getPixels(pixels, 0, width, 0, 0, width, height)
+
+        val gray = IntArray(pixels.size)
+        for (i in pixels.indices) {
+            val p = pixels[i]
+            val r = (p shr 16) and 0xFF
+            val g = (p shr 8) and 0xFF
+            val b = p and 0xFF
+            gray[i] = (0.299 * r + 0.587 * g + 0.114 * b).toInt()
+        }
+
+        // Laplacian variance
+        var sum = 0.0
+        var sumSq = 0.0
+        var count = 0
+
+        for (y in 1 until height - 1) {
+            for (x in 1 until width - 1) {
+                val i = y * width + x
+                val laplacian =
+                    gray[i - width] +
+                            gray[i + width] +
+                            gray[i - 1] +
+                            gray[i + 1] -
+                            4 * gray[i]
+
+                sum += laplacian
+                sumSq += laplacian * laplacian
+                count++
+            }
+        }
+
+        val mean = sum / count
+        val variance = (sumSq / count) - (mean * mean)
+
+        Log.d(TAG, "📉 Blur variance: %.2f".format(variance))
+
+        // Threshold — tune if needed
+        return variance < 120.0
+    }
     @Volatile
     private var tfliteInterpreter: Interpreter? = null
 
@@ -244,6 +290,11 @@ class CoinAnalysisService(context: Context) {
                 val resized = centerCropAndResize(rotated, INPUT_WIDTH, INPUT_HEIGHT)
                 Log.d(TAG, "📐 Resized to: ${INPUT_WIDTH}x${INPUT_HEIGHT}")
 
+                if (isImageBlurry(resized)) {
+                    Log.w(TAG, "❌ Image is too blurry")
+                    return@withContext null
+                }
+
                 // Send raw [0-255] - model has built-in Rescaling layer
                 val inputBuffer = preprocessImageToBuffer(resized)
 
@@ -265,15 +316,7 @@ class CoinAnalysisService(context: Context) {
 
                 val raw = outputBuffer[0]
 
-                // Apply softmax to get probabilities
-                val maxLogit = raw.maxOrNull() ?: 0f
-                val exp = FloatArray(raw.size) { i ->
-                    kotlin.math.exp((raw[i] - maxLogit).toDouble()).toFloat()
-                }
-                val sumExp = exp.sum()
-                val probs = FloatArray(raw.size) { i ->
-                    if (sumExp > 0f) exp[i] / sumExp else 0f
-                }
+                val probs = raw
 
                 // Get top predictions
                 val indexed = probs.mapIndexed { idx, p -> idx to p }

@@ -16,7 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CenterFocusStrong
-import androidx.compose.material.icons.filled.Collections
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
@@ -42,12 +42,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
 import com.example.coinidentifier.FrontEndUIUX.Screens.auth.AuthScreen
-import com.example.coinidentifier.FrontEndUIUX.Screens.collection.CollectionScreen
-import com.example.coinidentifier.FrontEndUIUX.Screens.collection.CollectionDetailScreen
+import com.example.coinidentifier.FrontEndUIUX.Screens.collection.SnapHistoryItem
 import com.example.coinidentifier.FrontEndUIUX.Screens.explore.CoinDetailScreen
 import com.example.coinidentifier.FrontEndUIUX.Screens.explore.ExploreScreen
 import com.example.coinidentifier.FrontEndUIUX.Screens.explore.GuideDetailScreen
 import com.example.coinidentifier.FrontEndUIUX.Screens.explore.TriviaDetailScreen
+import com.example.coinidentifier.FrontEndUIUX.Screens.history.HistoryScreen
 import com.example.coinidentifier.FrontEndUIUX.Screens.home.HomeScreenContent
 import com.example.coinidentifier.FrontEndUIUX.Screens.info.AudioAssistanceInfoScreen
 import com.example.coinidentifier.FrontEndUIUX.Screens.info.HowToUseSinsilyoScreen
@@ -122,21 +122,57 @@ fun MainAppScreen(darkTheme: Boolean, onDarkThemeChange: (Boolean) -> Unit) {
     var selectedGuide by remember { mutableStateOf<GuideArticle?>(null) }
     var selectedCoin by remember { mutableStateOf<CoinArticle?>(null) }
     var selectedTrivia by remember { mutableStateOf<TriviaArticle?>(null) }
-    var selectedCollection by remember { mutableStateOf<com.example.coinidentifier.FrontEndUIUX.Screens.collection.Collection?>(null) }
 
     var exploreTabIndex by remember { mutableStateOf(0) }
-    var collectionTabIndex by remember { mutableStateOf(0) }
     var searchQuery by remember { mutableStateOf("") }
     var currentCurrency by remember { mutableStateOf("PHP") }
-    var showAddToCollectionDialog by remember { mutableStateOf(false) }
 
-    val collections = remember {
-        val savedCollections = loadCollectionsFromPreferences(sharedPreferences)
-        mutableStateListOf(*savedCollections.toTypedArray())
-    }
-
-    LaunchedEffect(collections.size, collections.toList()) {
-        saveCollectionsToPreferences(sharedPreferences, collections)
+    // Snap History for the History screen
+    val snapHistory = remember {
+        mutableStateListOf(
+            SnapHistoryItem(
+                id = 1,
+                coinName = "1 Peso, Philippines, 2017-2019",
+                referencePrice = "≈ $0.86",
+                timestamp = "Today"
+            ),
+            SnapHistoryItem(
+                id = 2,
+                coinName = "5 Peso, Philippines, 2018-2023",
+                referencePrice = "≈ $1.65",
+                timestamp = "Today"
+            ),
+            SnapHistoryItem(
+                id = 3,
+                coinName = "10 Peso, Philippines, 2018-2023",
+                referencePrice = "≈ $3.20",
+                timestamp = "Today"
+            ),
+            SnapHistoryItem(
+                id = 4,
+                coinName = "25 Centavos, Philippines, 2018",
+                referencePrice = "≈ $0.22",
+                timestamp = "Yesterday"
+            ),
+            SnapHistoryItem(
+                id = 5,
+                coinName = "1 Peso Commemorative, Philippines, 2017",
+                referencePrice = "≈ $1.20",
+                timestamp = "Yesterday"
+            ),
+            SnapHistoryItem(
+                id = 6,
+                coinName = "5 Centavos, Philippines, 2019",
+                referencePrice = "≈ $0.04",
+                timestamp = "2 days ago"
+            ),
+            SnapHistoryItem(
+                id = 7,
+                coinName = "20 Peso, Philippines, 2019-2023",
+                referencePrice = "≈ $6.50",
+                timestamp = "2 days ago"
+            )
+        )
     }
 
     val navigationHistory = remember { mutableStateListOf<String>() }
@@ -151,9 +187,6 @@ fun MainAppScreen(darkTheme: Boolean, onDarkThemeChange: (Boolean) -> Unit) {
             if (destination == "Explore" && tabIndex != null) {
                 exploreTabIndex = tabIndex
             }
-            if (destination == "Collection" && tabIndex != null) {
-                collectionTabIndex = tabIndex
-            }
         }
     }
 
@@ -162,7 +195,6 @@ fun MainAppScreen(darkTheme: Boolean, onDarkThemeChange: (Boolean) -> Unit) {
             selectedGuide != null -> selectedGuide = null
             selectedCoin != null -> selectedCoin = null
             selectedTrivia != null -> selectedTrivia = null
-            selectedCollection != null -> selectedCollection = null
 
             currentScreen == "Team" -> currentScreen = "Settings"
             currentScreen == "ContactSupport" -> {
@@ -211,7 +243,6 @@ fun MainAppScreen(darkTheme: Boolean, onDarkThemeChange: (Boolean) -> Unit) {
                             selected = currentScreen == name,
                             onClick = {
                                 // CLEAR ALL SELECTED ITEMS FIRST
-                                selectedCollection = null
                                 selectedGuide = null
                                 selectedCoin = null
                                 selectedTrivia = null
@@ -221,7 +252,7 @@ fun MainAppScreen(darkTheme: Boolean, onDarkThemeChange: (Boolean) -> Unit) {
                     }
 
                     NavItem("Home", Icons.Filled.Home)
-                    NavItem("Collection", Icons.Filled.Collections)
+                    NavItem("History", Icons.Filled.History)
 
                     NavigationBarItem(
                         icon = {
@@ -243,7 +274,6 @@ fun MainAppScreen(darkTheme: Boolean, onDarkThemeChange: (Boolean) -> Unit) {
                         selected = currentScreen == "Scan",
                         onClick = {
                             // CLEAR ALL SELECTED ITEMS FIRST
-                            selectedCollection = null
                             selectedGuide = null
                             selectedCoin = null
                             selectedTrivia = null
@@ -264,20 +294,6 @@ fun MainAppScreen(darkTheme: Boolean, onDarkThemeChange: (Boolean) -> Unit) {
                 .background(MaterialTheme.colorScheme.background)
         ) {
             when {
-                selectedCollection != null -> {
-                    CollectionDetailScreen(
-                        collection = selectedCollection!!,
-                        onBack = { selectedCollection = null },
-                        onAddCoin = {
-                            selectedCollection = null
-                            navigateTo("Scan")
-                        },
-                        onNavigateToBottomNavScreen = { destination ->
-                            selectedCollection = null
-                            navigateTo(destination)
-                        }
-                    )
-                }
                 selectedGuide != null -> {
                     GuideDetailScreen(
                         guide = selectedGuide!!,
@@ -404,7 +420,7 @@ fun MainAppScreen(darkTheme: Boolean, onDarkThemeChange: (Boolean) -> Unit) {
                         "Scan" -> CameraScreen(
                             onResultReady = { _ -> currentScreen = "ScanResult" },
                             onNavigateToSnapHistory = {
-                                navigateTo("Collection", tabIndex = 1)
+                                navigateTo("History")
                             },
                             onClose = { currentScreen = "Home" }
                         )
@@ -435,40 +451,15 @@ fun MainAppScreen(darkTheme: Boolean, onDarkThemeChange: (Boolean) -> Unit) {
                             }
                         )
 
-                        "Collection" -> CollectionScreen(
-                            collections = collections,
-                            onAddCollection = { name, color ->
-                                val newCollection = com.example.coinidentifier.FrontEndUIUX.Screens.collection.Collection(
-                                    id = collections.maxOfOrNull { it.id }?.plus(1) ?: 1,
-                                    name = name,
-                                    coinCount = 0,
-                                    iconColor = color
-                                )
-                                collections.add(newCollection)
-                                saveCollectionsToPreferences(sharedPreferences, collections)
-                            },
+                        "History" -> HistoryScreen(
+                            snapHistory = snapHistory,
                             onOpenScanner = { navigateTo("Scan") },
-                            onOpenCollectionDetail = { collection ->
-                                selectedCollection = collection
-                            },
-                            initialTab = collectionTabIndex,
-                            onSnapHistoryItemClick = { historyItem ->
+                            onHistoryItemClick = { historyItem ->
                                 Toast.makeText(
                                     context,
                                     "Viewing: ${historyItem.coinName}",
                                     Toast.LENGTH_SHORT
                                 ).show()
-                            },
-                            onDeleteCollection = { collection ->
-                                collections.remove(collection)
-                                saveCollectionsToPreferences(sharedPreferences, collections)
-                            },
-                            onRenameCollection = { collection, newName ->
-                                val index = collections.indexOfFirst { it.id == collection.id }
-                                if (index != -1) {
-                                    collections[index] = collection.copy(name = newName)
-                                    saveCollectionsToPreferences(sharedPreferences, collections)
-                                }
                             }
                         )
 
@@ -511,33 +502,14 @@ fun MainAppScreen(darkTheme: Boolean, onDarkThemeChange: (Boolean) -> Unit) {
                                 capturedImagePath = null,
                                 onScanAgain = { currentScreen = "Scan" },
                                 onAddToCollection = {
-                                    showAddToCollectionDialog = true
+                                    Toast.makeText(
+                                        context,
+                                        "Coin saved to history!",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
                                 },
                                 onBack = { currentScreen = "Home" }
                             )
-
-                            if (showAddToCollectionDialog) {
-                                AddToCollectionDialog(
-                                    onDismiss = { showAddToCollectionDialog = false },
-                                    onSelectCollection = { collection: com.example.coinidentifier.FrontEndUIUX.Screens.collection.Collection ->
-                                        Toast.makeText(
-                                            context,
-                                            "Added to ${collection.name}!",
-                                            Toast.LENGTH_SHORT
-                                        ).show()
-                                        showAddToCollectionDialog = false
-                                    },
-                                    onCreateNew = {
-                                        showAddToCollectionDialog = false
-                                        navigateTo("Collection", tabIndex = 0)
-                                        Toast.makeText(
-                                            context,
-                                            "Create a new collection",
-                                            Toast.LENGTH_SHORT
-                                        ).show()
-                                    }
-                                )
-                            }
                         }
 
                         else -> {
@@ -554,46 +526,3 @@ fun MainAppScreen(darkTheme: Boolean, onDarkThemeChange: (Boolean) -> Unit) {
     }
 }
 
-private fun saveCollectionsToPreferences(
-    sharedPreferences: android.content.SharedPreferences,
-    collections: List<com.example.coinidentifier.FrontEndUIUX.Screens.collection.Collection>
-) {
-    val collectionsJson = collections.joinToString(separator = "|||") { collection ->
-        "${collection.id},${collection.name},${collection.coinCount},${collection.iconColor.value}"
-    }
-    sharedPreferences.edit {
-        putString("saved_collections", collectionsJson)
-    }
-}
-
-private fun loadCollectionsFromPreferences(
-    sharedPreferences: android.content.SharedPreferences
-): List<com.example.coinidentifier.FrontEndUIUX.Screens.collection.Collection> {
-    val collectionsJson = sharedPreferences.getString("saved_collections", null)
-
-    return if (collectionsJson.isNullOrEmpty()) {
-        listOf(
-            com.example.coinidentifier.FrontEndUIUX.Screens.collection.Collection(
-                1, "Saved", 0, androidx.compose.ui.graphics.Color(0xFFFFCA28)
-            )
-        )
-    } else {
-        try {
-            collectionsJson.split("|||").map { collectionStr ->
-                val parts = collectionStr.split(",")
-                com.example.coinidentifier.FrontEndUIUX.Screens.collection.Collection(
-                    id = parts[0].toInt(),
-                    name = parts[1],
-                    coinCount = parts[2].toInt(),
-                    iconColor = androidx.compose.ui.graphics.Color(parts[3].toULong())
-                )
-            }
-        } catch (_: Exception) {
-            listOf(
-                com.example.coinidentifier.FrontEndUIUX.Screens.collection.Collection(
-                    1, "Saved", 0, androidx.compose.ui.graphics.Color(0xFFFFCA28)
-                )
-            )
-        }
-    }
-}

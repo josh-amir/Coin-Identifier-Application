@@ -31,15 +31,18 @@ class CoinAnalysisService(context: Context) {
     private val appContext: Context = context.applicationContext
 
     // Local model / labels in assets
-    private val MODEL_FILE_NAME = "coin_model.tflite"
+    private val MODEL_FILE_NAME = "coin_model_fixed.tflite"
     private val LABELS_FILE_NAME = "class_names.txt"
     private val DEFAULT_LABELS = listOf("10 Peso", "1 Peso", "20 Peso", "5 Peso")
 
-    // MobileNetV2 specific settings
-    private val INPUT_WIDTH = 448    // CHANGED from 448
-    private val INPUT_HEIGHT = 448   // CHANGED from 448
+    // Model settings
+    private val INPUT_WIDTH = 448
+    private val INPUT_HEIGHT = 448
     private val NUM_THREADS = 4
-    private val CONFIDENCE_THRESHOLD = 0.35f // LOWERED from 0.6f for testing
+    private val CONFIDENCE_THRESHOLD = 0.4f
+
+    // REMOVED: EfficientNet constants - not needed!
+    // Your model expects RAW [0-255] values
 
     @Volatile
     private var tfliteInterpreter: Interpreter? = null
@@ -148,6 +151,7 @@ class CoinAnalysisService(context: Context) {
         val srcH = src.height
         if (srcW == targetW && srcH == targetH) return src
 
+        // Scale to cover target size (matches Python's ImageOps.fit)
         val scale = maxOf(
             targetW.toFloat() / srcW.toFloat(),
             targetH.toFloat() / srcH.toFloat()
@@ -157,6 +161,7 @@ class CoinAnalysisService(context: Context) {
 
         val scaled = Bitmap.createScaledBitmap(src, scaledW, scaledH, true)
 
+        // Center crop
         val x = (scaledW - targetW) / 2
         val y = (scaledH - targetH) / 2
         return Bitmap.createBitmap(
@@ -166,6 +171,34 @@ class CoinAnalysisService(context: Context) {
             targetW.coerceAtMost(scaled.width),
             targetH.coerceAtMost(scaled.height)
         )
+    }
+
+    /**
+     * CONFIRMED: Your TFLite model has built-in Rescaling layer
+     * Send RAW pixel values [0-255] - the model will normalize internally
+     */
+    private fun preprocessImageToBuffer(bitmap: Bitmap): ByteBuffer {
+        val buffer = ByteBuffer.allocateDirect(4 * INPUT_WIDTH * INPUT_HEIGHT * 3)
+            .order(java.nio.ByteOrder.nativeOrder())
+
+        // Get all pixels at once
+        val pixels = IntArray(INPUT_WIDTH * INPUT_HEIGHT)
+        bitmap.getPixels(pixels, 0, INPUT_WIDTH, 0, 0, INPUT_WIDTH, INPUT_HEIGHT)
+
+        // Send RAW [0-255] values - model has internal Rescaling layer
+        for (pixelValue in pixels) {
+            val r = ((pixelValue shr 16) and 0xFF).toFloat()
+            val g = ((pixelValue shr 8) and 0xFF).toFloat()
+            val b = (pixelValue and 0xFF).toFloat()
+
+            // NO normalization - send raw values
+            buffer.putFloat(r)
+            buffer.putFloat(g)
+            buffer.putFloat(b)
+        }
+
+        buffer.rewind()
+        return buffer
     }
 
     suspend fun analyzeCoin(imagePath: String): CoinPrediction? {
@@ -203,38 +236,21 @@ class CoinAnalysisService(context: Context) {
 
                 Log.d(TAG, "📷 Original image: ${bitmap.width}x${bitmap.height}")
 
+                // Apply EXIF rotation (matches Python's ImageOps.exif_transpose)
                 val rotated = applyExifRotation(file.absolutePath, bitmap)
 
-                // CRITICAL: MobileNetV2 expects 224x224 input
+                // Resize with aspect ratio preservation (matches Python's ImageOps.fit)
                 val resized = centerCropAndResize(rotated, INPUT_WIDTH, INPUT_HEIGHT)
                 Log.d(TAG, "📐 Resized to: ${INPUT_WIDTH}x${INPUT_HEIGHT}")
 
-                // Prepare input buffer for MobileNetV2
-                val inputBuffer = ByteBuffer.allocateDirect(4 * INPUT_WIDTH * INPUT_HEIGHT * 3)
-                    .order(java.nio.ByteOrder.nativeOrder())
+                // Send raw [0-255] - model has built-in Rescaling layer
+                val inputBuffer = preprocessImageToBuffer(resized)
 
-                // MobileNetV2 preprocessing: normalize to [-1, 1]
-                for (y in 0 until INPUT_HEIGHT) {
-                    for (x in 0 until INPUT_WIDTH) {
-                        val pixel = resized.getPixel(x, y)
-                        val r = ((pixel shr 16) and 0xFF).toFloat()
-                        val g = ((pixel shr 8) and 0xFF).toFloat()
-                        val b = (pixel and 0xFF).toFloat()
-
-
-                        inputBuffer.putFloat(r)
-                        inputBuffer.putFloat(g)
-                        inputBuffer.putFloat(b)
-                    }
-                }
-
-                inputBuffer.rewind()
-
-                // Log first pixel for debugging
+                // Verify raw values
                 val debugR = inputBuffer.float
                 val debugG = inputBuffer.float
                 val debugB = inputBuffer.float
-                Log.d(TAG, "🎨 First pixel RGB: [$debugR, $debugG, $debugB] (should be in [-1, 1])")
+                Log.d(TAG, "🎨 First pixel RAW: [%.0f, %.0f, %.0f] (sending to model)".format(debugR, debugG, debugB))
                 inputBuffer.rewind()
 
                 // Prepare output buffer
@@ -281,6 +297,11 @@ class CoinAnalysisService(context: Context) {
                 val confidence = topProb.coerceIn(0f, 1f)
 
                 Log.d(TAG, "✅ Prediction: $predictedLabel (${String.format("%.2f", confidence)})")
+
+                // Clean up bitmaps
+                if (resized != rotated) resized.recycle()
+                if (rotated != bitmap) rotated.recycle()
+                bitmap.recycle()
 
                 return@withContext CoinPrediction(
                     coinType = predictedLabel,

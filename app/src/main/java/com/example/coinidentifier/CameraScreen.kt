@@ -294,21 +294,43 @@ fun CameraScreen(
                 ContextCompat.getMainExecutor(context),
                 object : ImageCapture.OnImageSavedCallback {
                     override fun onImageSaved(output: ImageCapture.OutputFileResults) {
-                        capturedImagePath = file.absolutePath
-
                         if (!file.exists()) {
                             Log.e("CameraScreen", "File doesn't exist after save!")
+                            focusState = FocusState.FOCUSED
                             return
                         }
 
-                        Log.d("CameraScreen", "File saved successfully: ${file.length()} bytes")
+                        Log.d("CameraScreen", "✅ File saved successfully: ${file.length()} bytes")
                         focusState = FocusState.FOCUSED
 
                         scope.launch {
                             try {
                                 isAnalyzing = true
 
-                                // STEP 1: ANALYZE - This is the most important step
+                                // CRITICAL: Wait a moment to ensure file is fully written to disk
+                                delay(100)
+
+                                // Verify file is readable
+                                if (!file.canRead()) {
+                                    Log.e("CameraScreen", "❌ File is not readable!")
+                                    isAnalyzing = false
+                                    onNavigateToResult(file.absolutePath, null)
+                                    return@launch
+                                }
+
+                                // Double-check file size
+                                val fileSize = file.length()
+                                Log.d("CameraScreen", "📁 Analyzing saved file: ${file.name} (${fileSize} bytes)")
+
+                                if (fileSize == 0L) {
+                                    Log.e("CameraScreen", "❌ File is empty!")
+                                    isAnalyzing = false
+                                    onNavigateToResult(file.absolutePath, null)
+                                    return@launch
+                                }
+
+                                // ✅ ANALYZE THE SAVED FILE (just like Python does)
+                                Log.d("CameraScreen", "🔍 Starting analysis on saved JPG file...")
                                 val prediction = coinAnalysisService.analyzeCoin(file.absolutePath)
 
                                 isAnalyzing = false
@@ -319,7 +341,7 @@ fun CameraScreen(
                                     return@launch
                                 }
 
-                                // CRITICAL: Log the actual prediction received
+                                // Log the prediction
                                 Log.d("CameraScreen", "========== RAW PREDICTION ==========")
                                 Log.d("CameraScreen", "coinType: '${prediction.coinType}'")
                                 Log.d("CameraScreen", "denomination: '${prediction.denomination}'")
@@ -328,11 +350,9 @@ fun CameraScreen(
                                 Log.d("CameraScreen", "year: '${prediction.year}'")
                                 Log.d("CameraScreen", "====================================")
 
-                                // Store prediction IMMEDIATELY
                                 coinPrediction = prediction
 
-                                // STEP 2: SAVE IN BACKGROUND (don't block navigation)
-                                // Save asynchronously WITHOUT blocking the navigation
+                                // Save in background (don't block navigation)
                                 launch {
                                     saveCaptureToDatabaseAsync(
                                         file = file,
@@ -342,8 +362,7 @@ fun CameraScreen(
                                     )
                                 }
 
-                                // STEP 3: NAVIGATE IMMEDIATELY with the prediction
-                                // Don't wait for upload/save - do it right away!
+                                // Navigate immediately with prediction
                                 Log.d("CameraScreen", "✅ Navigating with prediction: ${prediction.coinType}")
                                 onNavigateToResult(file.absolutePath, prediction)
 
@@ -358,13 +377,12 @@ fun CameraScreen(
 
                     override fun onError(exc: ImageCaptureException) {
                         focusState = FocusState.FOCUSED
-                        Log.e("CameraScreen", "Capture failed: ${exc.message}", exc)
+                        Log.e("CameraScreen", "❌ Capture failed: ${exc.message}", exc)
                     }
                 }
             )
         }
     }
-
 
     Box(modifier = Modifier.fillMaxSize()) {
         if (hasCameraPermission) {
@@ -685,6 +703,7 @@ fun CameraPreview(
     val imageCapture = remember {
         ImageCapture.Builder()
             .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
+            .setJpegQuality(95)  // Add this for high quality (Python default)
             .build()
     }
 

@@ -1,4 +1,4 @@
-package com.example.coinidentifier.backend.services
+package com.example.coinidentifier
 
 import okhttp3.MultipartBody
 import retrofit2.Call
@@ -29,4 +29,3 @@ data class HealthResponse(
     val model_loaded: Boolean,
     val model_exists: Boolean? = null
 )
-

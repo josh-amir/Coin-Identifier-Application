@@ -29,7 +29,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -38,6 +37,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
@@ -53,9 +53,7 @@ import com.example.coinidentifier.FrontEndUIUX.Screens.info.AudioAssistanceInfoS
 import com.example.coinidentifier.FrontEndUIUX.Screens.info.HowToUseSinsilyoScreen
 import com.example.coinidentifier.FrontEndUIUX.Screens.notifications.NotificationsScreen
 import com.example.coinidentifier.FrontEndUIUX.Screens.profile.ProfileScreen
-import com.example.coinidentifier.FrontEndUIUX.Screens.results.CoinResultScreen
-import com.example.coinidentifier.FrontEndUIUX.Screens.results.MockCoinResults
-import com.example.coinidentifier.FrontEndUIUX.Screens.results.ResultType
+
 import com.example.coinidentifier.FrontEndUIUX.Screens.scan.CameraScreen
 import com.example.coinidentifier.FrontEndUIUX.Screens.settings.DevelopersScreen
 import com.example.coinidentifier.FrontEndUIUX.Screens.settings.SettingsScreen
@@ -63,6 +61,7 @@ import com.example.coinidentifier.FrontEndUIUX.Screens.splash.SplashScreen
 import com.example.coinidentifier.FrontEndUIUX.Screens.support.ContactSupportScreen
 import com.example.coinidentifier.FrontEndUIUX.Screens.search.SearchResultsScreen
 import com.example.coinidentifier.FrontEndUIUX.Theme.CoinIdentifierTheme
+import com.example.coinidentifier.backend.services.AuthManager
 import com.example.coinidentifier.data.CoinArticle
 import com.example.coinidentifier.data.GuideArticle
 import com.example.coinidentifier.data.TriviaArticle
@@ -114,6 +113,7 @@ fun MainAppScreen(darkTheme: Boolean, onDarkThemeChange: (Boolean) -> Unit) {
     val sharedPreferences = remember {
         context.getSharedPreferences("coin_app_prefs", Context.MODE_PRIVATE)
     }
+    val authManager = remember { AuthManager(context) }
 
     val settingsManager = remember { SettingsManager.getInstance(context) }
     var currentLanguage by remember { mutableStateOf(settingsManager.getCurrentLanguage()) }
@@ -223,7 +223,7 @@ fun MainAppScreen(darkTheme: Boolean, onDarkThemeChange: (Boolean) -> Unit) {
                     containerColor = MaterialTheme.colorScheme.surface,
                     contentColor = MaterialTheme.colorScheme.onSurface
                 ) {
-                    @Composable fun NavItem(name: String, icon: androidx.compose.ui.graphics.vector.ImageVector) {
+                    @Composable fun NavItem(name: String, icon: ImageVector) {
                         NavigationBarItem(
                             icon = {
                                 Icon(
@@ -340,7 +340,8 @@ fun MainAppScreen(darkTheme: Boolean, onDarkThemeChange: (Boolean) -> Unit) {
                             onShareApp = {
                                 val shareIntent = Intent(Intent.ACTION_SEND).apply {
                                     type = "text/plain"
-                                    putExtra(Intent.EXTRA_TEXT, """
+                                    putExtra(
+                                        Intent.EXTRA_TEXT, """
                                     🪙 Sinsilyo - Peso Coin Identifier
                                     
                                     AI-powered Philippine coin recognition app!
@@ -352,7 +353,8 @@ fun MainAppScreen(darkTheme: Boolean, onDarkThemeChange: (Boolean) -> Unit) {
                                     • Instant coin recognition
                                     • Audio assistance
                                     • Daily educational tips
-                                """.trimIndent())
+                                """.trimIndent()
+                                    )
                                 }
                                 context.startActivity(Intent.createChooser(shareIntent, "Share Sinsilyo"))
                             },
@@ -364,7 +366,10 @@ fun MainAppScreen(darkTheme: Boolean, onDarkThemeChange: (Boolean) -> Unit) {
                             onNavigateToTrivia = { navigateTo("Explore", 2) },
                             onCoinClick = { coin -> selectedCoin = coin },
                             onGuideClick = { guide -> selectedGuide = guide },
-                            onTriviaClick = { trivia -> selectedTrivia = trivia }
+                            onTriviaClick = { trivia -> selectedTrivia = trivia },
+                            authManager = authManager,          // <-- pass instance here
+                            onNavigateToCollection = { navigateTo("History") },
+                            viewModel = null
                         )
 
                         "Profile" -> ProfileScreen(onBack = {
@@ -418,7 +423,7 @@ fun MainAppScreen(darkTheme: Boolean, onDarkThemeChange: (Boolean) -> Unit) {
                         )
 
                         "Scan" -> CameraScreen(
-                            onResultReady = { _ -> currentScreen = "ScanResult" },
+                            onResultReady = { imagePath, prediction-> currentScreen = "ScanResult" },
                             onNavigateToSnapHistory = {
                                 navigateTo("History")
                             },

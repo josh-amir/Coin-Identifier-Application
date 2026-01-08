@@ -1,8 +1,11 @@
 package com.example.coinidentifier.data
 
-import com.example.coinidentifier.CoinSummary
+
+
 import com.example.coinidentifier.CoinResult
 import com.example.coinidentifier.MockCoinResults
+import com.example.coinidentifier.backend.models.CoinSummary
+import com.example.coinidentifier.backend.services.CoinCapture
 
 fun CoinCapture.toCoinResult(): CoinResult {
     return when {

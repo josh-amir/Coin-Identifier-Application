@@ -1,5 +1,11 @@
 package com.example.coinidentifier.backend.services
 
+import android.content.Context
+import android.content.SharedPreferences
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
 data class AuthSession(
     val userId: String,
     val email: String? = null,

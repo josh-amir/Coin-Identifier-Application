@@ -1,5 +1,19 @@
 package com.example.coinidentifier.backend.services
 
+import android.content.Context
+import android.util.Log
+import com.example.coinidentifier.BuildConfig
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import io.ktor.client.*
+import io.ktor.client.call.*
+import io.ktor.client.request.*
+import io.ktor.client.statement.*
+import io.ktor.http.*
+import kotlinx.serialization.builtins.ListSerializer
+
 @Serializable
 data class CoinCapture(
     val id: String,
@@ -299,7 +313,7 @@ class LocalCoinStorage(private val context: Context) {
         val toSave = captures.take(100)
 
         val jsonString = json.encodeToString(
-            kotlinx.serialization.builtins.ListSerializer(LocalCoinCapture.serializer()),
+            ListSerializer(LocalCoinCapture.serializer()),
             toSave
         )
 
@@ -319,7 +333,7 @@ class LocalCoinStorage(private val context: Context) {
         val jsonString = prefs.getString("captures", null) ?: return emptyList()
         return try {
             json.decodeFromString(
-                kotlinx.serialization.builtins.ListSerializer(LocalCoinCapture.serializer()),
+                ListSerializer(LocalCoinCapture.serializer()),
                 jsonString
             )
         } catch (e: Exception) {
@@ -332,3 +346,4 @@ class LocalCoinStorage(private val context: Context) {
     }
 
 }
+

@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.Matrix
 import androidx.exifinterface.media.ExifInterface
 import android.util.Log
+import com.example.coinidentifier.MockCoinResults
 import com.example.coinidentifier.backend.services.PythonBackend
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -95,7 +96,7 @@ class CoinAnalysisService(context: Context) {
 
     init {
         try {
-            val model = loadModelFile("coin_model.tflite")
+            val model = loadModelFile("coin_model_fixed.tflite")
             tfliteInterpreter = Interpreter(model)
             Log.d(TAG, "✅ Model loaded successfully!")
 
@@ -383,19 +384,13 @@ class CoinAnalysisService(context: Context) {
         }
     }
 
-    suspend fun analyzeCoinMock(imagePath: String): CoinPrediction {
-        return withContext(Dispatchers.IO) {
-            delay(1500)
-            val mockPredictions = listOf(
-                CoinPrediction("1 Peso", 0.92f, "Philippines", "2023", "1 Peso", "₱1.00"),
-                CoinPrediction("5 Peso", 0.87f, "Philippines", "2020", "5 Peso", "₱5.00"),
-                CoinPrediction("10 Peso", 0.78f, "Philippines", "2021", "10 Peso", "₱10.00"),
-                CoinPrediction("20 Peso", 0.65f, "Philippines", "2019", "20 Peso", "₱20.00")
-            )
-            mockPredictions.random()
-        }
+    suspend fun analyzeCoinMock(prediction: CoinPrediction) = when(prediction.coinType.replace(" ", "").lowercase()) {
+        "1peso" -> MockCoinResults.getOnePeso().copy(confidence = prediction.confidence)
+        "5peso" -> MockCoinResults.getFivePeso().copy(confidence = prediction.confidence)
+        "10peso" -> MockCoinResults.getTenPeso().copy(confidence = prediction.confidence)
+        "20peso" -> MockCoinResults.getTwentyPeso().copy(confidence = prediction.confidence)
+        else -> MockCoinResults.getNotNGC().copy(confidence = prediction.confidence)
     }
-
     suspend fun isBackendAvailable(): Boolean {
         return withContext(Dispatchers.IO) {
             try {

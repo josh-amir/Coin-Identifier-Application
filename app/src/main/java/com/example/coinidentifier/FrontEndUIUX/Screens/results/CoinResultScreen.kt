@@ -1,4 +1,4 @@
-package com.example.coinidentifier.FrontEndUIUX.Screens.results
+package com.example.coinidentifier
 
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
@@ -200,35 +200,17 @@ fun CoinResultScreen(
     coinResult: CoinResult,
     resultType: ResultType = ResultType.SUCCESS,
     capturedImagePath: String? = null,
+    showLowConfidenceWarning: Boolean = false,
     onScanAgain: () -> Unit = {},
     onAddToCollection: () -> Unit = {},
     onBack: () -> Unit = {}
 ) {
     val cs = MaterialTheme.colorScheme
-    val context = androidx.compose.ui.platform.LocalContext.current
     var isVisible by remember { mutableStateOf(false) }
-
-    // Initialize TTS and settings
-    val ttsHelper = remember { com.example.coinidentifier.utils.TTSHelper(context) }
-    val settingsManager = remember { com.example.coinidentifier.utils.SettingsManager.getInstance(context) }
-    val ttsEnabled by settingsManager.ttsEnabled.collectAsState()
-
-    // Cleanup TTS resources
-    DisposableEffect(Unit) {
-        onDispose {
-            ttsHelper.release()
-        }
-    }
 
     LaunchedEffect(Unit) {
         delay(100)
         isVisible = true
-
-        // Announce coin identification result if TTS is enabled
-        if (ttsEnabled && resultType == ResultType.SUCCESS) {
-            delay(500) // Small delay for smoother experience
-            ttsHelper.announceCoin(coinResult.denomination)
-        }
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -262,12 +244,40 @@ fun CoinResultScreen(
                 }
             }
         }
+        // Bottom buttons (only for SUCCESS)
         if (resultType == ResultType.SUCCESS) {
             BottomActionButtons(
                 onScanAgain = onScanAgain,
                 onAddToCollection = onAddToCollection
             )
         }
+
+        // NEW: Low confidence warning overlay
+        if (showLowConfidenceWarning && resultType == ResultType.SUCCESS) {
+            LowConfidenceBanner()
+        }
+    }
+}
+
+@Composable
+private fun BoxScope.LowConfidenceBanner() {
+    Box(
+        modifier = Modifier
+            .align(Alignment.TopCenter)
+            .padding(16.dp)
+            .fillMaxWidth()
+            .shadow(4.dp, RoundedCornerShape(12.dp))
+            .background(Color(0xFFFF6B35), RoundedCornerShape(12.dp))
+            .padding(vertical = 12.dp, horizontal = 16.dp)
+    ) {
+        Text(
+            "⚠️ Low confidence: The coin may not be identified correctly.",
+            color = Color.White,
+            fontWeight = FontWeight.Bold,
+            fontSize = 14.sp,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth()
+        )
     }
 }
 

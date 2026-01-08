@@ -1,5 +1,11 @@
 package com.example.coinidentifier.backend.models
 
+import com.example.coinidentifier.CoinResult
+
+import com.example.coinidentifier.MockCoinResults
+
+import com.example.coinidentifier.backend.services.CoinCapture
+
 fun CoinCapture.toCoinResult(): CoinResult {
     return when {
         this.coin_name.contains("1", ignoreCase = true)

@@ -2,9 +2,8 @@ package com.example.coinidentifier.FrontEndUIUX.Screens.scan
 
 import android.Manifest
 import android.content.pm.PackageManager
-import android.os.Build
-import android.view.HapticFeedbackConstants
-import android.view.View
+import android.os.Environment
+import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.*
@@ -43,6 +42,18 @@ import com.example.coinidentifier.R
 import com.example.coinidentifier.utils.SettingsManager
 import com.example.coinidentifier.utils.HapticFeedbackHelper
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import java.io.File
+import com.example.coinidentifier.data.*
+import com.example.coinidentifier.utils.SoundHelper
+import com.example.coinidentifier.utils.TTSHelper
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import com.example.coinidentifier.CoinResult
+import com.example.coinidentifier.CoinResultScreen
+import com.example.coinidentifier.backend.services.CoinCaptureService
+import com.example.coinidentifier.backend.services.LocalCoinStorage
+import com.example.coinidentifier.data.CoinAnalysisService
 
 // ============================================
 // DATA CLASSES
@@ -54,13 +65,17 @@ enum class FocusState {
     CAPTURING       // Taking photo
 }
 
+enum class UploadState {
+    IDLE, UPLOADING, SUCCESS, LOCAL_ONLY, FAILED
+}
+
 // ============================================
 // MAIN CAMERA SCREEN
 // ============================================
 
 @Composable
 fun CameraScreen(
-    onResultReady: (imagePath: String) -> Unit = {},
+    onResultReady: (imagePath: String, prediction: CoinPrediction?) -> Unit = { _, _ -> },
     onNavigateToSnapHistory: () -> Unit = {},
     onClose: () -> Unit = {}
 ) {
@@ -68,14 +83,25 @@ fun CameraScreen(
     val lifecycleOwner = LocalLifecycleOwner.current
     val cs = MaterialTheme.colorScheme
     val view = LocalView.current // GET COMPOSE VIEW FOR HAPTICS
+    val scope = rememberCoroutineScope()
+
+
 
     androidx.activity.compose.BackHandler(onBack = onClose)
 
     // Settings Manager
     val settingsManager = remember { SettingsManager.getInstance(context) }
-    val soundHelper = remember { com.example.coinidentifier.utils.SoundHelper(context) }
-    val ttsHelper = remember { com.example.coinidentifier.utils.TTSHelper(context) }
-    val hapticHelper = remember { HapticFeedbackHelper(context) } // ADD THIS
+    val soundHelper = remember { SoundHelper(context) }
+    val ttsHelper = remember { TTSHelper(context) }
+    val hapticHelper = remember { HapticFeedbackHelper(context) }
+
+    // Initialize services
+    val supabaseService = remember { SupabaseService(context) }
+    val authManager = remember { AuthManager(context) }
+    val coinAnalysisService = remember { CoinAnalysisService(context) }
+    val session by remember { mutableStateOf(authManager.getCurrentSession()) }
+    val accessToken = session?.accessToken ?: ""
+    val coinService = CoinAnalysisService(context)
 
     val showGrid by settingsManager.showGrid.collectAsState()
     val soundEnabled by settingsManager.soundEnabled.collectAsState()
@@ -98,13 +124,42 @@ fun CameraScreen(
         )
     }
 
+    var hasStoragePermission by remember {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.WRITE_EXTERNAL_STORAGE
+            ) == PackageManager.PERMISSION_GRANTED
+        )
+    }
+
     // Camera states
+    var imageCapture by remember { mutableStateOf<ImageCapture?>(null) }
     var focusState by remember { mutableStateOf(FocusState.SEARCHING) }
     var capturedImagePath by remember { mutableStateOf<String?>(null) }
+    var capturedCloudUrl by remember { mutableStateOf<String?>(null) }
     var isFlashOn by remember { mutableStateOf(false) }
     var showSnapTips by remember { mutableStateOf(false) }
     var isProcessing by remember { mutableStateOf(false) }
+    var uploadState by remember { mutableStateOf(UploadState.IDLE) }
+    var showAuthRequired by remember { mutableStateOf(false) }
+    var uploadProgress by remember { mutableStateOf(0f) }
+    var coinPrediction by remember { mutableStateOf<CoinPrediction?>(null) }
+    var coinResult by remember { mutableStateOf<CoinResult?>(null) }
+    var isAnalyzing by remember { mutableStateOf(false) }
 
+
+    LaunchedEffect(capturedImagePath) {
+        capturedImagePath?.let { path ->
+            isAnalyzing = true
+            val prediction = coinAnalysisService.analyzeCoin(path)
+            coinPrediction = prediction
+            if (prediction != null) {
+                coinResult = coinService.analyzeCoinMock(prediction)
+            }
+            isAnalyzing = false
+        }
+    }
     // Show tips only on first launch (check SharedPreferences)
     LaunchedEffect(Unit) {
         val sharedPreferences = context.getSharedPreferences("camera_prefs", android.content.Context.MODE_PRIVATE)
@@ -114,33 +169,260 @@ fun CameraScreen(
             delay(500)
             showSnapTips = true
         }
-    }
 
-    // Mock focus detection (simulate focusing after 2 seconds)
-    LaunchedEffect(Unit) {
+        // Mock focus detection (simulate focusing after 2 seconds)
         focusState = FocusState.SEARCHING
         delay(2000) // Simulate focus detection
         focusState = FocusState.FOCUSED
     }
 
-    // Permission launcher
-    val permissionLauncher = rememberLauncherForActivityResult(
+    // Permission launchers
+    val cameraPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
         onResult = { granted -> hasCameraPermission = granted }
     )
 
+    val storagePermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        hasStoragePermission = granted
+    }
+
     LaunchedEffect(Unit) {
         if (!hasCameraPermission) {
-            permissionLauncher.launch(Manifest.permission.CAMERA)
+            cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+        }
+        if (!hasStoragePermission) {
+            storagePermissionLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
         }
     }
 
-    // Process when image captured
-    LaunchedEffect(capturedImagePath) {
-        if (capturedImagePath != null && !isProcessing) {
-            isProcessing = true
-            delay(1500) // Simulate processing
-            onResultReady(capturedImagePath!!)
+    // Helper function for local save
+    suspend fun saveToDatabaseLocally(
+        localPath: String,
+        coinName: String,
+        referencePrice: String,
+        prediction: CoinPrediction
+    ) {
+        try {
+            val localStorage = LocalCoinStorage(context)
+            localStorage.saveLocal(
+                coinName = coinName,
+                referencePrice = referencePrice,
+                country = prediction.country,
+                year = prediction.year,
+                denomination = prediction.denomination ?: prediction.coinType,
+                confidence = prediction.confidence,
+                localPath = localPath
+            )
+
+            Log.d("CameraScreen", "✅ Saved locally")
+            uploadState = UploadState.LOCAL_ONLY
+            delay(1500)
+            uploadState = UploadState.IDLE
+        } catch (e: Exception) {
+            Log.e("CameraScreen", "❌ Local save failed: ${e.message}")
+            uploadState = UploadState.FAILED
+            delay(1500)
+            uploadState = UploadState.IDLE
+        }
+    }
+
+    // NEW: Separate save function that runs in background
+    suspend fun saveCaptureToDatabaseAsync(
+        file: File,
+        prediction: CoinPrediction,
+        accessToken: String,
+        userId: String?
+    ) {
+        try {
+            val coinName = "${prediction.denomination ?: prediction.coinType}, ${prediction.country}, ${prediction.year}"
+            val referencePrice = prediction.estimatedValue ?: "$0.67-$1.06"
+
+            Log.d("CameraScreen", "Background save started for: $coinName")
+
+            if (userId != null) {
+                // User is signed in - save to cloud
+                uploadState = UploadState.UPLOADING
+                uploadProgress = 0.3f
+
+                try {
+                    // Upload image
+                    val cloudUrl = supabaseService.uploadImage(file.absolutePath, userId)
+                    uploadProgress = 0.6f
+
+                    // Save metadata
+                    val coinCaptureService = CoinCaptureService(context)
+                    val saveResult = coinCaptureService.saveCoinCapture(
+                        accessToken = accessToken,
+                        coinName = coinName,
+                        referencePrice = referencePrice,
+                        country = prediction.country,
+                        year = prediction.year,
+                        denomination = prediction.denomination ?: prediction.coinType,
+                        confidence = prediction.confidence,
+                        imageUrl = cloudUrl,
+                        localPath = file.absolutePath,
+                        collectionId = null
+                    )
+
+                    uploadProgress = 1.0f
+                    delay(300)
+
+                    saveResult.fold(
+                        onSuccess = {
+                            uploadState = UploadState.SUCCESS
+                            Log.d("CameraScreen", "✅ Cloud save successful")
+                            delay(1500)
+                            uploadState = UploadState.IDLE
+                        },
+                        onFailure = { error ->
+                            Log.e("CameraScreen", "❌ Cloud save failed: ${error.message}")
+                            saveToDatabaseLocally(file.absolutePath, coinName, referencePrice, prediction)
+                        }
+                    )
+                } catch (e: Exception) {
+                    Log.e("CameraScreen", "❌ Upload error: ${e.message}")
+                    saveToDatabaseLocally(file.absolutePath, coinName, referencePrice, prediction)
+                }
+            } else {
+                // Not signed in - save locally
+                saveToDatabaseLocally(file.absolutePath, coinName, referencePrice, prediction)
+                showAuthRequired = true
+            }
+        } catch (e: Exception) {
+            Log.e("CameraScreen", "❌ Save error: ${e.message}", e)
+            uploadState = UploadState.FAILED
+            delay(1500)
+            uploadState = UploadState.IDLE
+        }
+    }
+
+    fun capturePhoto() {
+        if (focusState == FocusState.FOCUSED && imageCapture != null) {
+            // ✅ TRIGGER HAPTIC FEEDBACK (FIXED)
+            if (hapticEnabled) {
+                hapticHelper.performHapticFeedback(HapticFeedbackHelper.HapticType.CLICK)
+            }
+
+            // ✅ PLAY CAMERA SHUTTER SOUND (FIXED)
+            if (soundEnabled) {
+                soundHelper.playScanSound()
+            }
+
+            // Trigger TTS feedback if enabled
+            if (ttsEnabled) {
+                ttsHelper.speak("Coin focused. Capturing image.")
+            }
+
+            focusState = FocusState.CAPTURING
+
+            val storageDir = context.getExternalFilesDir(Environment.DIRECTORY_PICTURES)
+            val saveDir = storageDir?.takeIf { it.exists() || it.mkdirs() } ?: context.cacheDir
+            val file = File(saveDir, "coin_${System.currentTimeMillis()}.jpg")
+
+            Log.d("CameraScreen", "Saving image to: ${file.absolutePath}")
+
+            val outputOptions = ImageCapture.OutputFileOptions.Builder(file).build()
+
+            imageCapture?.takePicture(
+                outputOptions,
+                ContextCompat.getMainExecutor(context),
+                object : ImageCapture.OnImageSavedCallback {
+                    override fun onImageSaved(output: ImageCapture.OutputFileResults) {
+                        if (!file.exists()) {
+                            Log.e("CameraScreen", "File doesn't exist after save!")
+                            focusState = FocusState.FOCUSED
+                            return
+                        }
+
+                        Log.d("CameraScreen", "✅ File saved successfully: ${file.length()} bytes")
+                        focusState = FocusState.FOCUSED
+
+                        scope.launch {
+                            try {
+                                isAnalyzing = true
+                                isProcessing = true
+
+                                // CRITICAL: Wait a moment to ensure file is fully written to disk
+                                delay(100)
+
+                                // Verify file is readable
+                                if (!file.canRead()) {
+                                    Log.e("CameraScreen", "❌ File is not readable!")
+                                    isAnalyzing = false
+                                    isProcessing = false
+                                    onResultReady(file.absolutePath, null)
+                                    return@launch
+                                }
+
+                                // Double-check file size
+                                val fileSize = file.length()
+                                Log.d("CameraScreen", "📁 Analyzing saved file: ${file.name} (${fileSize} bytes)")
+
+                                if (fileSize == 0L) {
+                                    Log.e("CameraScreen", "❌ File is empty!")
+                                    isAnalyzing = false
+                                    isProcessing = false
+                                    onResultReady(file.absolutePath, null)
+                                    return@launch
+                                }
+
+                                // ✅ ANALYZE THE SAVED FILE (just like Python does)
+                                Log.d("CameraScreen", "🔍 Starting analysis on saved JPG file...")
+                                val prediction = coinAnalysisService.analyzeCoin(file.absolutePath)
+
+                                isAnalyzing = false
+                                isProcessing = false
+
+                                if (prediction == null) {
+                                    Log.e("CameraScreen", "❌ Analysis returned null")
+                                    onResultReady(file.absolutePath, null)
+                                    return@launch
+                                }
+
+                                // Log the prediction
+                                Log.d("CameraScreen", "========== RAW PREDICTION ==========")
+                                Log.d("CameraScreen", "coinType: '${prediction.coinType}'")
+                                Log.d("CameraScreen", "denomination: '${prediction.denomination}'")
+                                Log.d("CameraScreen", "confidence: ${prediction.confidence}")
+                                Log.d("CameraScreen", "country: '${prediction.country}'")
+                                Log.d("CameraScreen", "year: '${prediction.year}'")
+                                Log.d("CameraScreen", "====================================")
+
+                                coinPrediction = prediction
+
+
+                                // Save in background (don't block navigation)
+                                launch {
+                                    saveCaptureToDatabaseAsync(
+                                        file = file,
+                                        prediction = prediction,
+                                        accessToken = accessToken,
+                                        userId = authManager.getUserId()
+                                    )
+                                }
+
+                                // Navigate immediately with prediction
+                                Log.d("CameraScreen", "✅ Navigating with prediction: ${prediction.coinType}")
+                                onResultReady(file.absolutePath, prediction)
+
+                            } catch (e: Exception) {
+                                Log.e("CameraScreen", "❌ Critical error: ${e.message}", e)
+                                isAnalyzing = false
+                                isProcessing = false
+                                uploadState = UploadState.IDLE
+                                onResultReady(file.absolutePath, null)
+                            }
+                        }
+                    }
+
+                    override fun onError(exc: ImageCaptureException) {
+                        focusState = FocusState.FOCUSED
+                        Log.e("CameraScreen", "❌ Capture failed: ${exc.message}", exc)
+                    }
+                }
+            )
         }
     }
 
@@ -149,6 +431,7 @@ fun CameraScreen(
             // Camera Preview
             CameraPreview(
                 isFlashOn = isFlashOn,
+                onImageCaptureReady = { capture -> imageCapture = capture },
                 modifier = Modifier.fillMaxSize()
             )
 
@@ -193,34 +476,48 @@ fun CameraScreen(
 
             // Bottom Controls
             BottomControlsBar(
-                onCaptureClick = {
-                    if (focusState == FocusState.FOCUSED && capturedImagePath == null) {
-                        // ✅ TRIGGER HAPTIC FEEDBACK (FIXED)
-                        if (hapticEnabled) {
-                            hapticHelper.performHapticFeedback(HapticFeedbackHelper.HapticType.CLICK)
-                        }
-
-                        // ✅ PLAY CAMERA SHUTTER SOUND (FIXED)
-                        if (soundEnabled) {
-                            soundHelper.playScanSound()
-                        }
-
-                        // Trigger TTS feedback if enabled
-                        if (ttsEnabled) {
-                            ttsHelper.speak("Coin focused. Capturing image.")
-                        }
-
-                        capturedImagePath = "mock_coin_${System.currentTimeMillis()}"
-                    }
-                },
+                onCaptureClick = { capturePhoto() },
                 onNavigateToSnapHistory = onNavigateToSnapHistory,
                 onSnapTipsClick = { showSnapTips = true },
                 modifier = Modifier.align(Alignment.BottomCenter)
             )
 
             // Processing Overlay
-            if (isProcessing) {
+            if (isProcessing || isAnalyzing) {
                 ProcessingOverlay()
+            }
+
+            capturedImagePath?.let { path ->
+                var coinPrediction by remember { mutableStateOf<CoinPrediction?>(null) }
+                var isAnalyzing by remember { mutableStateOf(false) }
+
+                LaunchedEffect(path) {
+                    isAnalyzing = true
+                    val prediction = coinAnalysisService.analyzeCoin(path)
+                    coinPrediction = prediction
+                    isAnalyzing = false
+                }
+
+                coinPrediction?.let { prediction ->
+                    LaunchedEffect(prediction) {
+                        // Call the suspend mock function inside a coroutine
+                        val resultMock = coinService.analyzeCoinMock(prediction)
+
+                    }
+                }
+
+                if (isAnalyzing) {
+                    ProcessingOverlay()
+                }
+            }
+
+            // Upload Status Overlay
+            when (uploadState) {
+                UploadState.UPLOADING -> UploadProgressOverlay(progress = uploadProgress)
+                UploadState.SUCCESS -> UploadSuccessOverlay()
+                UploadState.LOCAL_ONLY -> UploadLocalOverlay()
+                UploadState.FAILED -> UploadFailedOverlay()
+                else -> {}
             }
 
             // Snap Tips Dialog
@@ -228,11 +525,23 @@ fun CameraScreen(
                 SnapTipsDialog(onDismiss = { showSnapTips = false })
             }
 
+            // Auth Required Dialog
+            if (showAuthRequired) {
+                AuthRequiredDialog(
+                    onDismiss = { showAuthRequired = false },
+                    onSignIn = {
+                        // Navigate to sign in screen
+                        // You'll need to implement this navigation
+                        showAuthRequired = false
+                    }
+                )
+            }
+
         } else {
             // Permission Denied Screen
             PermissionDeniedScreen(
                 onRequestPermission = {
-                    permissionLauncher.launch(Manifest.permission.CAMERA)
+                    cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
                 }
             )
         }
@@ -246,11 +555,38 @@ fun CameraScreen(
 @Composable
 fun CameraPreview(
     isFlashOn: Boolean,
+    onImageCaptureReady: (ImageCapture) -> Unit,  // NEW: Pass image capture to parent
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    var camera by remember { mutableStateOf<Camera?>(null) }
+    var camera by remember { mutableStateOf<androidx.camera.core.Camera?>(null) }
+
+    // Create image capture once
+    val imageCapture = remember {
+        ImageCapture.Builder()
+            .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
+            .setJpegQuality(95)  // Add this for high quality (Python default)
+            .build()
+    }
+
+    // Notify parent that image capture is ready
+    LaunchedEffect(imageCapture) {
+        onImageCaptureReady(imageCapture)
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            val cameraProviderFuture = ProcessCameraProvider.getInstance(context)
+            cameraProviderFuture.addListener({
+                try {
+                    cameraProviderFuture.get().unbindAll()
+                } catch (e: Exception) {
+                    e.printStackTrace()
+                }
+            }, ContextCompat.getMainExecutor(context))
+        }
+    }
 
     AndroidView(
         factory = { ctx ->
@@ -269,11 +605,12 @@ fun CameraPreview(
                     camera = cameraProvider.bindToLifecycle(
                         lifecycleOwner,
                         cameraSelector,
-                        preview
+                        preview,
+                        imageCapture  // Add image capture use case
                     )
                     camera?.cameraControl?.enableTorch(isFlashOn)
                 } catch (exc: Exception) {
-                    // Handle error
+                    exc.printStackTrace()
                 }
             }, ContextCompat.getMainExecutor(ctx))
 
@@ -370,7 +707,7 @@ fun FocusFrame(
             Surface(
                 color = when (state) {
                     FocusState.SEARCHING -> Color.White.copy(alpha = 0.9f)
-                    FocusState.FOCUSED -> Color(0xFF4CAF50).copy(alpha = 0.95f)
+                    FocusState.FOCUSED -> Color(0xFF4CAF50).copy(alpha = 0.95f) // Green background
                     FocusState.CAPTURING -> cs.primary.copy(alpha = 0.95f)
                 },
                 shape = RoundedCornerShape(20.dp)
@@ -398,7 +735,7 @@ fun FocusFrame(
             CornerBrackets(
                 color = when (focusState) {
                     FocusState.SEARCHING -> Color.White.copy(alpha = alpha)
-                    FocusState.FOCUSED -> Color(0xFF4CAF50)
+                    FocusState.FOCUSED -> Color(0xFF4CAF50) // Green brackets
                     FocusState.CAPTURING -> cs.primary
                 }
             )
@@ -912,6 +1249,224 @@ fun GridOverlay(modifier: Modifier = Modifier) {
                     end = Offset(size.width, y),
                     strokeWidth = strokeWidth
                 )
+            }
+        }
+    )
+}
+
+// ============================================
+// NEW UPLOAD STATUS COMPONENTS FROM SECOND FILE
+// ============================================
+
+@Composable
+fun UploadProgressOverlay(progress: Float) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.7f)),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Box(
+                modifier = Modifier.size(100.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                CircularProgressIndicator(
+                    progress = { progress },
+                    modifier = Modifier.size(100.dp),
+                    strokeWidth = 8.dp,
+                    color = Color(0xFF4CAF50)
+                )
+                Text(
+                    text = "${(progress * 100).toInt()}%",
+                    color = Color.White,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+            Text(
+                "Uploading to cloud...",
+                color = Color.White,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
+    }
+}
+
+@Composable
+fun UploadSuccessOverlay() {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.7f)),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(80.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xFF4CAF50)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Check,
+                    contentDescription = "Success",
+                    tint = Color.White,
+                    modifier = Modifier.size(40.dp)
+                )
+            }
+            Text(
+                "Uploaded to cloud!",
+                color = Color.White,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                "Your coin image is now saved across all devices",
+                color = Color.White.copy(alpha = 0.8f),
+                fontSize = 14.sp
+            )
+        }
+    }
+}
+
+@Composable
+fun UploadLocalOverlay() {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.7f)),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(80.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xFF2196F3)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Save,
+                    contentDescription = "Local",
+                    tint = Color.White,
+                    modifier = Modifier.size(40.dp)
+                )
+            }
+            Text(
+                "Saved locally",
+                color = Color.White,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                "Sign in to upload images to the cloud",
+                color = Color.White.copy(alpha = 0.8f),
+                fontSize = 14.sp
+            )
+        }
+    }
+}
+
+@Composable
+fun UploadFailedOverlay() {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.7f)),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(80.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xFFF44336)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Error,
+                    contentDescription = "Error",
+                    tint = Color.White,
+                    modifier = Modifier.size(40.dp)
+                )
+            }
+            Text(
+                "Upload failed",
+                color = Color.White,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                "Image saved locally only",
+                color = Color.White.copy(alpha = 0.8f),
+                fontSize = 14.sp
+            )
+        }
+    }
+}
+
+@Composable
+fun AuthRequiredDialog(
+    onDismiss: () -> Unit,
+    onSignIn: () -> Unit
+) {
+    val cs = MaterialTheme.colorScheme
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                "Sign In Required",
+                fontWeight = FontWeight.Bold,
+                fontSize = 20.sp,
+                color = cs.onSurface
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    "Sign in to save your coin images to the cloud and:",
+                    fontSize = 14.sp,
+                    color = cs.onSurfaceVariant
+                )
+                Text("• Access from any device", fontSize = 14.sp, color = cs.onSurfaceVariant)
+                Text("• Never lose your coin collection", fontSize = 14.sp, color = cs.onSurfaceVariant)
+                Text("• Get AI-powered coin identification", fontSize = 14.sp, color = cs.onSurfaceVariant)
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    onSignIn()
+                    onDismiss()
+                },
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(containerColor = cs.primary)
+            ) {
+                Text("Sign In", fontWeight = FontWeight.Bold, color = cs.onPrimary)
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Continue without cloud", color = cs.onSurfaceVariant)
             }
         }
     )

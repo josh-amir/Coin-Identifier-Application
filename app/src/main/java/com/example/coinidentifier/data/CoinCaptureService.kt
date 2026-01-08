@@ -2,14 +2,9 @@ package com.example.coinidentifier.data
 
 import android.content.Context
 import android.util.Log
-import androidx.browser.trusted.Token
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
 import com.example.coinidentifier.BuildConfig
-import io.github.jan.supabase.SupabaseClient
-import io.github.jan.supabase.gotrue.auth
-import io.github.jan.supabase.postgrest.from
-import io.github.jan.supabase.storage.storage
+import com.example.coinidentifier.backend.services.CoinCapture
+import com.example.coinidentifier.backend.services.InsertCoinCaptureRequest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -19,10 +14,6 @@ import io.ktor.client.call.*
 import io.ktor.client.request.*
 import io.ktor.client.statement.*
 import io.ktor.http.*
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.launch
-import kotlinx.serialization.Serializer
 
 @Serializable
 data class CoinCapture(

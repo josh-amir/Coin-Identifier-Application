@@ -1,4 +1,13 @@
-package com.example.coinidentifier.backend.services
+package com.example.coinidentifier.ml
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Color
+import org.tensorflow.lite.Interpreter
+import org.tensorflow.lite.support.tensorbuffer.TensorBuffer
+import org.tensorflow.lite.DataType
+import java.io.FileInputStream
+import java.nio.channels.FileChannel
 
 object TFLiteHelper {
 
@@ -7,7 +16,7 @@ object TFLiteHelper {
     fun loadModel(context: Context) {
         if (interpreter != null) return
 
-        val fd = context.assets.openFd("coin_model.tflite")
+        val fd = context.assets.openFd("coin_model_fixed.tflite")
         val inputStream = FileInputStream(fd.fileDescriptor)
         val fileChannel = inputStream.channel
         val startOffset = fd.startOffset

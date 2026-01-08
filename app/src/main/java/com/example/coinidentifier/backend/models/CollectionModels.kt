@@ -1,5 +1,7 @@
 package com.example.coinidentifier.backend.models
 
+import android.graphics.Color
+
 // Renamed from Collection to CollectionCoin to avoid conflict with Kotlin's Collection interface
 data class CollectionCoin(
     val id: Int,

@@ -6,6 +6,7 @@ import android.graphics.BitmapFactory
 import android.graphics.Matrix
 import androidx.exifinterface.media.ExifInterface
 import android.util.Log
+import com.example.coinidentifier.MockCoinResults
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -92,12 +93,14 @@ class CoinAnalysisService(context: Context) {
         // Threshold — tune if needed
         return variance < 120.0
     }
+
+
     @Volatile
     private var tfliteInterpreter: Interpreter? = null
 
     init {
         try {
-            val model = loadModelFile("coin_model.tflite")
+            val model = loadModelFile("coin_model_fixed.tflite")
             tfliteInterpreter = Interpreter(model)
             Log.d(TAG, "✅ Model loaded successfully!")
 
@@ -121,9 +124,14 @@ class CoinAnalysisService(context: Context) {
     }
 
     private fun getInterpreter(): Interpreter? {
-        tfliteInterpreter?.let { return it }
+        tfliteInterpreter?.let { return it }  // return if already loaded
+
         return try {
-            val buffer = loadModelFileFromAssets(MODEL_FILE_NAME) ?: return null
+            val buffer = loadModelFileFromAssets(MODEL_FILE_NAME) ?: run {
+                Log.e(TAG, "❌ Model file not found: $MODEL_FILE_NAME")
+                return null
+            }
+
             val options = Interpreter.Options().apply {
                 setNumThreads(NUM_THREADS)
                 try {
@@ -132,11 +140,12 @@ class CoinAnalysisService(context: Context) {
                     Log.w(TAG, "NNAPI not available: ${e.message}")
                 }
             }
-            val interp = Interpreter(buffer, options)
-            tfliteInterpreter = interp
-            interp
+
+            tfliteInterpreter = Interpreter(buffer, options)
+            Log.d(TAG, "✅ Model loaded successfully via getInterpreter()")
+            tfliteInterpreter
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to load TFLite model: ${e.message}", e)
+            Log.e(TAG, "❌ Failed to load TFLite model: ${e.message}", e)
             null
         }
     }
@@ -257,6 +266,12 @@ class CoinAnalysisService(context: Context) {
         }
 
         return withContext(Dispatchers.IO) {
+            val interpreter = getInterpreter() ?: run {
+                Log.w(TAG, "❌ TFLite interpreter not available")
+                return@withContext null
+            }
+
+
             try {
                 Log.d(TAG, "🔍 Starting coin analysis for: $imagePath")
 
@@ -396,6 +411,14 @@ class CoinAnalysisService(context: Context) {
             )
             mockPredictions.random()
         }
+    }
+
+    fun mapPredictionToCoinResult(prediction: CoinPrediction) = when(prediction.coinType.replace(" ", "").lowercase()) {
+        "1peso" -> MockCoinResults.getOnePeso().copy(confidence = prediction.confidence)
+        "5peso" -> MockCoinResults.getFivePeso().copy(confidence = prediction.confidence)
+        "10peso" -> MockCoinResults.getTenPeso().copy(confidence = prediction.confidence)
+        "20peso" -> MockCoinResults.getTwentyPeso().copy(confidence = prediction.confidence)
+        else -> MockCoinResults.getNotNGC().copy(confidence = prediction.confidence)
     }
 
     suspend fun isBackendAvailable(): Boolean {

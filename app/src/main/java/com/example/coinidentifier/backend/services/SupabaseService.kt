@@ -1,6 +1,18 @@
-package com.example.coinidentifier.backend.services
+package com.example.coinidentifier.service.FrontEndUIUX.Results.CoinResult
 
-import android.graphics.Bitmap
+import android.content.Context
+import android.util.Log
+import com.example.coinidentifier.BuildConfig
+import io.github.jan.supabase.SupabaseClient
+import io.github.jan.supabase.createSupabaseClient
+import io.github.jan.supabase.postgrest.Postgrest
+import io.github.jan.supabase.postgrest.postgrest
+import io.github.jan.supabase.storage.Storage
+import io.github.jan.supabase.storage.storage
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
+import io.ktor.http.parameters
 
 class SupabaseService(context: Context) {
 
@@ -50,7 +62,7 @@ class SupabaseService(context: Context) {
                     val bitmap = android.graphics.BitmapFactory.decodeFile(localImagePath)
                     val baos = java.io.ByteArrayOutputStream()
                     // Adjust quality for production to balance size/quality
-                    bitmap.compress(Bitmap.CompressFormat.JPEG, 80, baos)
+                    bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 80, baos)
                     val bytes = baos.toByteArray()
                     Log.d(TAG, "Original size: ${file.length()}, Compressed size: ${bytes.size}")
                     bytes

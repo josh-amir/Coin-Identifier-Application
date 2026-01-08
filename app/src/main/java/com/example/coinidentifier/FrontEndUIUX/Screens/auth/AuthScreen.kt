@@ -233,8 +233,14 @@ fun LoginForm(onBack: () -> Unit, onGoToSignUp: () -> Unit, onSubmit: () -> Unit
                         val result = SupabaseAuthService.signIn(email, password)
                         result.fold(
                             onSuccess = { user ->
-                                Toast.makeText(context, "Welcome back, ${user.email}!", Toast.LENGTH_SHORT).show()
+                                val emailText = user.email ?: "User"
+                                Toast.makeText(
+                                    context.applicationContext,
+                                    "Welcome back, $emailText!",
+                                    Toast.LENGTH_SHORT
+                                ).show()
                                 onSubmit()
+                                return@fold
                             },
                             onFailure = { error ->
                                 errorMessage = error.message ?: "Login failed"
@@ -358,8 +364,14 @@ fun SignUpForm(onBack: () -> Unit, onGoToLogin: () -> Unit, onSubmit: () -> Unit
                         val result = SupabaseAuthService.signUp(email, password)
                         result.fold(
                             onSuccess = { user ->
-                                Toast.makeText(context, "Account created! Welcome aboard!", Toast.LENGTH_SHORT).show()
+                                val emailText = user.email ?: "User"
+                                Toast.makeText(
+                                    context.applicationContext,
+                                    "Account created! Welcome, $emailText!",
+                                    Toast.LENGTH_SHORT
+                                ).show()
                                 onSubmit()
+                                return@fold
                             },
                             onFailure = { error ->
                                 errorMessage = error.message ?: "Sign up failed"

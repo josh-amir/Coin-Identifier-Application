@@ -5,7 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.Matrix
 import androidx.exifinterface.media.ExifInterface
 import android.util.Log
-import com.example.coinidentifier.PythonBackend
+import com.example.coinidentifier.backend.services.PythonBackend
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext

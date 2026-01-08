@@ -160,10 +160,8 @@ object AIAssistantResponses {
                 "  • Voice Announcements (NEW!)\n\n" +
                 "💾 DATA & STORAGE:\n" +
                 "  • Auto-Save Scans\n" +
-                "  • Currency Display (₱/$/€/¥)\n" +
-                "  • Clear Scan History\n" +
-                "  • Export History Data\n" +
-                "  • Backup & Restore\n\n" +
+                "  • History Limit (100 scans)\n" +
+                "  • Clear Scan History\n\n" +
                 "🔔 NOTIFICATIONS:\n" +
                 "  • Push Notifications\n\n" +
                 "ℹ️ SUPPORT:\n" +
@@ -175,9 +173,9 @@ object AIAssistantResponses {
 
         "add coin" to "💾 After scanning a coin, it's automatically saved to your History! To view it: 1) Go to History tab, 2) Find your scanned coin, 3) Tap to view full details. All scans are kept in chronological order for easy reference!",
 
-        "clear history" to "To clear your scan history: Go to Settings > Data & Storage > Clear Scan History. Note: This will permanently delete all scan records. Consider exporting your data first if you want to keep a backup!",
+        "clear history" to "To clear your scan history: Go to Settings > Data & Storage > Clear Scan History. Note: This will permanently delete all scan records. Your most recent 100 scans are automatically kept.",
 
-        "export history" to "📤 Export Your Scan History:\n\nGo to Settings > Data & Storage > Export History. Choose format:\n  • CSV for spreadsheets\n  • JSON for data backup\n  • PDF for printed records\n\nExports include: Coin names, prices, timestamps, and scan details!",
+        "history limit" to "📊 Sinsilyo automatically keeps your last 100 scans to save space and keep the app running smoothly. Older scans are automatically removed when you exceed the limit. This ensures optimal performance!",
 
         "sort" to "🔄 Your scan history is automatically sorted by date (newest first). Use the filter chips at the top to view:\n  • All scans\n  • Today's scans\n  • Yesterday's scans\n\nUse the search bar to find specific coins by name or denomination!",
 
@@ -210,12 +208,9 @@ object AIAssistantResponses {
         // Add more responses here - continuing with Settings, Data Management, etc.
         // For brevity, I'll add a few key ones and include a comment showing the structure
 
-        "currency" to "Change currency display in Settings > General > Currency. We support: PHP (₱) Philippine Peso, USD ($) US Dollar, EUR (€) Euro, and JPY (¥) Japanese Yen. All coin values in your history update automatically to your selected currency!",
         "dark mode" to "Enable dark mode in Settings > General > Dark Mode toggle. This provides: Comfortable viewing at night, Reduced eye strain in low light, Battery savings on OLED screens, and Consistent theme across all screens. Toggle anytime!",
-        "backup" to "Backup your data in Settings > Data > Backup & Restore > Create Backup. This saves: All scanned coins, Scan history, Bookmarks, Preferences, Settings, and Custom notes. Backups are encrypted and stored locally or to cloud!",
-        "export" to "Export your scan history in Settings > Data > Export History. Formats: 📊 CSV (Excel/Sheets), 📋 JSON (developers), 📈 Excel (.xlsx) with formatting. Choose data to include: All fields, Timestamps, Prices, Custom selection.",
 
-        "help" to "I can help you with: scanning coins, viewing scan history, changing settings, exporting data, learning about coins, and more! Just ask me anything!",
+        "help" to "I can help you with: scanning coins, viewing scan history, changing settings, learning about coins, and more! Just ask me anything!",
         "start" to "Getting started: 1) Tap the camera icon to scan your first coin, 2) View it in History tab, 3) Explore guides to learn more. Welcome to coin collecting!",
 
         // ========== SPECIFIC PHILIPPINE COINS (Detailed) ==========

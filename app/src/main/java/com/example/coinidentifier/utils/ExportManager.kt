@@ -19,29 +19,23 @@ class ExportManager(private val context: Context) {
 
     suspend fun exportToCSV(): Uri? = withContext(Dispatchers.IO) {
         try {
-            val fileName = "sinsilyo_collection_${getTimestamp()}.csv"
+            val fileName = "sinsilyo_history_${getTimestamp()}.csv"
             val file = File(context.getExternalFilesDir(null), fileName)
 
-            val collections = loadCollections()
             val scanHistory = loadScanHistory()
 
             val csvData = buildString {
                 // Header
-                appendLine("Collection Name,Coin Name,Country,Year,Value,Currency,Date Added")
-
-                // Export collections
-                collections.forEach { collection ->
-                    appendLine("${collection.name},${collection.coinCount} coins,,,,Stored,")
-                }
+                appendLine("ID,Coin Name,Reference Price,Timestamp")
 
                 // Export scan history
                 scanHistory.forEach { historyItem ->
-                    appendLine("Scan History,${historyItem.coinName},,,,${historyItem.referencePrice},${historyItem.timestamp}")
+                    appendLine("${historyItem.id},${historyItem.coinName},${historyItem.referencePrice},${historyItem.timestamp}")
                 }
 
                 // If no data, add a message
-                if (collections.isEmpty() && scanHistory.isEmpty()) {
-                    appendLine("No data,No collections or scan history found,,,,,")
+                if (scanHistory.isEmpty()) {
+                    appendLine("0,No scan history found,,")
                 }
             }
 
@@ -59,21 +53,10 @@ class ExportManager(private val context: Context) {
 
     suspend fun exportToJSON(): Uri? = withContext(Dispatchers.IO) {
         try {
-            val fileName = "sinsilyo_collection_${getTimestamp()}.json"
+            val fileName = "sinsilyo_history_${getTimestamp()}.json"
             val file = File(context.getExternalFilesDir(null), fileName)
 
-            val collections = loadCollections()
             val scanHistory = loadScanHistory()
-
-            val collectionsArray = JSONArray()
-            collections.forEach { collection ->
-                collectionsArray.put(JSONObject().apply {
-                    put("id", collection.id)
-                    put("name", collection.name)
-                    put("coinCount", collection.coinCount)
-                    put("iconColor", collection.iconColor.toString())
-                })
-            }
 
             val scanHistoryArray = JSONArray()
             scanHistory.forEach { historyItem ->
@@ -87,10 +70,9 @@ class ExportManager(private val context: Context) {
 
             val jsonObject = JSONObject().apply {
                 put("appName", "Sinsilyo")
+                put("exportType", "Scan History")
                 put("exportDate", getTimestamp())
-                put("totalCollections", collections.size)
                 put("totalScans", scanHistory.size)
-                put("collections", collectionsArray)
                 put("scanHistory", scanHistoryArray)
             }
 
@@ -109,22 +91,18 @@ class ExportManager(private val context: Context) {
     suspend fun exportToExcel(): Uri? = withContext(Dispatchers.IO) {
         // Export as CSV with .xlsx extension (can be opened in Excel)
         try {
-            val fileName = "sinsilyo_collection_${getTimestamp()}.xlsx"
+            val fileName = "sinsilyo_history_${getTimestamp()}.xlsx"
             val file = File(context.getExternalFilesDir(null), fileName)
 
-            val collections = loadCollections()
             val scanHistory = loadScanHistory()
 
             val csvData = buildString {
-                appendLine("Collection Name,Coin Name,Country,Year,Value,Currency,Date Added")
-                collections.forEach { collection ->
-                    appendLine("${collection.name},${collection.coinCount} coins,,,,Stored,")
-                }
+                appendLine("ID,Coin Name,Reference Price,Timestamp")
                 scanHistory.forEach { historyItem ->
-                    appendLine("Scan History,${historyItem.coinName},,,,${historyItem.referencePrice},${historyItem.timestamp}")
+                    appendLine("${historyItem.id},${historyItem.coinName},${historyItem.referencePrice},${historyItem.timestamp}")
                 }
-                if (collections.isEmpty() && scanHistory.isEmpty()) {
-                    appendLine("No data,No collections or scan history found,,,,,")
+                if (scanHistory.isEmpty()) {
+                    appendLine("0,No scan history found,,")
                 }
             }
 
@@ -213,17 +191,8 @@ class ExportManager(private val context: Context) {
     }
 
     private fun getCollectionsBackup(): JSONArray {
-        val collections = loadCollections()
-        val jsonArray = JSONArray()
-        collections.forEach { collection ->
-            jsonArray.put(JSONObject().apply {
-                put("id", collection.id)
-                put("name", collection.name)
-                put("coinCount", collection.coinCount)
-                put("iconColor", collection.iconColor.toString())
-            })
-        }
-        return jsonArray
+        // Collections removed from app - return empty array
+        return JSONArray()
     }
 
     private fun getScanHistoryBackup(): JSONArray {
@@ -240,34 +209,8 @@ class ExportManager(private val context: Context) {
         return jsonArray
     }
 
-    private fun loadCollections(): List<SimpleCollection> {
-        val collectionsJson = prefs.getString("saved_collections", null)
-        return if (collectionsJson.isNullOrEmpty()) {
-            emptyList()
-        } else {
-            try {
-                collectionsJson.split("|||").mapNotNull { collectionStr ->
-                    try {
-                        val parts = collectionStr.split(",")
-                        SimpleCollection(
-                            id = parts[0].toInt(),
-                            name = parts[1],
-                            coinCount = parts[2].toInt(),
-                            iconColor = parts[3]
-                        )
-                    } catch (e: Exception) {
-                        null
-                    }
-                }
-            } catch (e: Exception) {
-                emptyList()
-            }
-        }
-    }
-
     private fun loadScanHistory(): List<SimpleScanHistory> {
         // Load scan history from SharedPreferences
-        // For now, return empty list - will be populated when backend adds scan saving
         val historyJson = prefs.getString("scan_history", null)
         return if (historyJson.isNullOrEmpty()) {
             emptyList()
@@ -289,14 +232,7 @@ class ExportManager(private val context: Context) {
         }
     }
 
-    // Simple data classes for export
-    private data class SimpleCollection(
-        val id: Int,
-        val name: String,
-        val coinCount: Int,
-        val iconColor: String
-    )
-
+    // Simple data class for export
     private data class SimpleScanHistory(
         val id: Int,
         val coinName: String,

@@ -38,7 +38,6 @@ import com.example.coinidentifier.MainActivity
 import com.example.coinidentifier.utils.LocaleHelper
 import com.example.coinidentifier.ai.AIAssistantDialog
 import com.example.coinidentifier.utils.SettingsManager
-import com.example.coinidentifier.utils.ExportManager
 // import com.example.coinidentifier.utils.HapticFeedbackHelper
 import com.example.coinidentifier.utils.SoundHelper
 import kotlinx.coroutines.launch
@@ -54,11 +53,9 @@ fun SettingsScreen(
     onContactSupport: () -> Unit = {}
 ) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
 
     // Initialize managers
     val settingsManager = remember { SettingsManager.getInstance(context) }
-    val exportManager = remember { ExportManager(context) }
     // val hapticHelper = remember { HapticFeedbackHelper(context) }
     val soundHelper = remember { SoundHelper(context) }
 
@@ -72,8 +69,6 @@ fun SettingsScreen(
     var showClearHistoryDialog by remember { mutableStateOf(false) }
     var showPrivacyDialog by remember { mutableStateOf(false) }
     var showAboutDialog by remember { mutableStateOf(false) }
-    var showExportDialog by remember { mutableStateOf(false) }
-    var showBackupDialog by remember { mutableStateOf(false) }
     var showAIAssistantDialog by remember { mutableStateOf(false) }
 
     // Cleanup
@@ -201,30 +196,24 @@ fun SettingsScreen(
         )
 
         SettingsItem(
+            icon = Icons.Outlined.History,
+            title = "History Limit",
+            value = "Keep last 100 scans",
+            onClick = {
+                Toast.makeText(
+                    context,
+                    "Automatically keeps your 100 most recent scans",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        )
+
+        SettingsItem(
             icon = Icons.Outlined.Delete,
             title = "Clear Scan History",
             onClick = {
                 // if (hapticFeedback) // hapticHelper.performHapticFeedback()
                 showClearHistoryDialog = true
-            }
-        )
-
-        SettingsItem(
-            icon = Icons.Outlined.FileDownload,
-            title = "Export Collection",
-            value = "CSV/JSON",
-            onClick = {
-                // if (hapticFeedback) // hapticHelper.performHapticFeedback()
-                showExportDialog = true
-            }
-        )
-
-        SettingsItem(
-            icon = Icons.Outlined.Backup,
-            title = "Backup & Restore",
-            onClick = {
-                // if (hapticFeedback) // hapticHelper.performHapticFeedback()
-                showBackupDialog = true
             }
         )
 
@@ -313,16 +302,16 @@ fun SettingsScreen(
         AlertDialog(
             onDismissRequest = { showClearHistoryDialog = false },
             containerColor = MaterialTheme.colorScheme.surface,
-            title = { Text("Clear History?", color = MaterialTheme.colorScheme.primary) },
+            title = { Text("Clear Scan History?", color = MaterialTheme.colorScheme.primary) },
             text = {
                 Column {
-                    Text("This will delete:", color = MaterialTheme.colorScheme.onSurface)
+                    Text("This will permanently delete:", color = MaterialTheme.colorScheme.onSurface)
                     Spacer(modifier = Modifier.height(8.dp))
-                    Text("• All scan history", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("• All scan history records", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text("• Coin identification logs", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(modifier = Modifier.height(8.dp))
-                    Text("Collections will NOT be deleted.",
-                        color = MaterialTheme.colorScheme.primary,
+                    Text("This action cannot be undone.",
+                        color = MaterialTheme.colorScheme.error,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Medium)
                 }
@@ -379,65 +368,6 @@ fun SettingsScreen(
         )
     }
 
-    if (showExportDialog) {
-        ExportDialog(
-            onExport = { format ->
-                showExportDialog = false
-                scope.launch {
-                    val uri = when(format) {
-                        "CSV" -> exportManager.exportToCSV()
-                        "JSON" -> exportManager.exportToJSON()
-                        else -> exportManager.exportToExcel()
-                    }
-
-                    if (uri != null) {
-                        if (soundEnabled) soundHelper.playSuccessSound()
-                        // if (hapticFeedback) hapticHelper.performHapticFeedback(HapticFeedbackHelper.HapticType.SUCCESS)
-
-                        val mimeType = when(format) {
-                            "CSV" -> "text/csv"
-                            "JSON" -> "application/json"
-                            else -> "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-                        }
-                        exportManager.shareFile(uri, mimeType)
-
-                        Toast.makeText(context, "Collection exported successfully!", Toast.LENGTH_SHORT).show()
-                    } else {
-                        // if (hapticFeedback) hapticHelper.performHapticFeedback(HapticFeedbackHelper.HapticType.ERROR)
-                        Toast.makeText(context, "Export failed", Toast.LENGTH_SHORT).show()
-                    }
-                }
-            },
-            onDismiss = { showExportDialog = false }
-        )
-    }
-
-    if (showBackupDialog) {
-        BackupRestoreDialog(
-            onBackup = {
-                showBackupDialog = false
-                scope.launch {
-                    val uri = exportManager.createBackup()
-                    if (uri != null) {
-                        if (soundEnabled) soundHelper.playSuccessSound()
-                        // if (hapticFeedback) hapticHelper.performHapticFeedback(HapticFeedbackHelper.HapticType.SUCCESS)
-                        exportManager.shareFile(uri, "application/octet-stream")
-                        Toast.makeText(context, "Backup created successfully!", Toast.LENGTH_SHORT).show()
-                    } else {
-                        // if (hapticFeedback) hapticHelper.performHapticFeedback(HapticFeedbackHelper.HapticType.ERROR)
-                        Toast.makeText(context, "Backup failed", Toast.LENGTH_SHORT).show()
-                    }
-                }
-            },
-            onRestore = {
-                showBackupDialog = false
-                // if (hapticFeedback) hapticHelper.performHapticFeedback()
-                Toast.makeText(context, "Select backup file to restore", Toast.LENGTH_SHORT).show()
-                // TODO: Implement file picker for restore
-            },
-            onDismiss = { showBackupDialog = false }
-        )
-    }
 
     if (showAIAssistantDialog) {
         AIAssistantDialog(

@@ -13,6 +13,11 @@ class TTSHelper(context: Context) {
         textToSpeech = TextToSpeech(context) { status ->
             if (status == TextToSpeech.SUCCESS) {
                 textToSpeech?.language = Locale.US
+                // Set speech rate for consistent, clear pronunciation across all devices
+                // 0.9f is slightly slower than default but not sluggish
+                textToSpeech?.setSpeechRate(0.9f)
+                // Set pitch to normal for natural-sounding voice
+                textToSpeech?.setPitch(1.0f)
                 isInitialized = true
             }
         }
@@ -54,4 +59,3 @@ class TTSHelper(context: Context) {
 
     fun isReady(): Boolean = isInitialized
 }
-

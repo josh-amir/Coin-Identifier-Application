@@ -19,8 +19,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
+import androidx.compose.runtime.Composable
+import androidx.compose.foundation.*
 import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -48,13 +53,18 @@ import com.example.coinidentifier.data.*
 import com.example.coinidentifier.utils.SoundHelper
 import com.example.coinidentifier.utils.TTSHelper
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import com.example.coinidentifier.CoinResult
-import com.example.coinidentifier.data.toCoinResult
-import com.example.coinidentifier.backend.services.CoinCapture
+import com.example.coinidentifier.MockCoinResults
+import com.example.coinidentifier.backend.models.CameraViewModel
 import com.example.coinidentifier.backend.services.CoinCaptureService
 import com.example.coinidentifier.backend.services.LocalCoinStorage
 import com.example.coinidentifier.data.CoinAnalysisService
+import androidx.lifecycle.viewmodel.compose.viewModel
+
 
 // ============================================
 // DATA CLASSES
@@ -73,21 +83,81 @@ enum class UploadState {
 // ============================================
 // MAIN CAMERA SCREEN
 // ============================================
+fun CoinPrediction?.toCoinResult(): CoinResult {
+    if (this == null) {
+        return MockCoinResults.getNotNGC().copy(confidence = 0f)
+    }
+
+    // Normalize strings for matching
+    val coinTypeLower = this.coinType.lowercase().trim()
+    val denominationLower = this.denomination?.lowercase()?.trim() ?: ""
+
+    // Combined search string
+    val searchStr = "$coinTypeLower $denominationLower"
+
+    Log.d("CoinPrediction", "Matching: coinType='$coinTypeLower', denomination='$denominationLower'")
+
+    // Match to mock results
+    val matchedResult = when {
+        // 1 Peso - but NOT 10 or 20
+        (searchStr.contains(Regex("\\b1\\b")) &&
+                !searchStr.contains("10") &&
+                !searchStr.contains("20")) ||
+                searchStr.contains("one peso") -> {
+            Log.d("CoinPrediction", "✅ Matched: 1 Peso")
+            MockCoinResults.getOnePeso()
+        }
+
+        // 5 Peso
+        searchStr.contains(Regex("\\b5\\b")) ||
+                searchStr.contains("five peso") -> {
+            Log.d("CoinPrediction", "✅ Matched: 5 Peso")
+            MockCoinResults.getFivePeso()
+        }
+
+        // 10 Peso
+        searchStr.contains("10") ||
+                searchStr.contains("ten peso") -> {
+            Log.d("CoinPrediction", "✅ Matched: 10 Peso")
+            MockCoinResults.getTenPeso()
+        }
+
+        // 20 Peso
+        searchStr.contains("20") ||
+                searchStr.contains("twenty peso") -> {
+            Log.d("CoinPrediction", "✅ Matched: 20 Peso")
+            MockCoinResults.getTwentyPeso()
+        }
+
+        else -> {
+            Log.w("CoinPrediction", "⚠️ No match found for: '$searchStr'")
+            MockCoinResults.getNotNGC()
+        }
+    }
+
+    // ✅ RETURN WITH UPDATED VALUES BUT PRESERVE DRAWABLE RESOURCES
+    return matchedResult.copy(
+        confidence = this.confidence,
+        referencePrice = this.estimatedValue ?: matchedResult.referencePrice,
+        country = this.country ?: matchedResult.country,
+        yearsOfMinting = this.year ?: matchedResult.yearsOfMinting,
+        // Drawable resources are automatically preserved from matchedResult
+    )
+}
 
 @Composable
 fun CameraScreen(
-    onResultReady: (imagePath: String, prediction: CoinPrediction?) -> Unit = { _, _ -> },
+    onResultReady: (imagePath: String, coinResult: CoinResult?) -> Unit = { _, _ -> },
     onNavigateToSnapHistory: () -> Unit = {},
-    onClose: () -> Unit = {}
+    onClose: () -> Unit = {},
+    viewModel: CameraViewModel = viewModel()
 ) {
 
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val cs = MaterialTheme.colorScheme
-    val view = LocalView.current // GET COMPOSE VIEW FOR HAPTICS
+    val view = LocalView.current
     val scope = rememberCoroutineScope()
-
-
 
     androidx.activity.compose.BackHandler(onBack = onClose)
 
@@ -103,7 +173,6 @@ fun CameraScreen(
     val coinAnalysisService = remember { CoinAnalysisService(context) }
     val session by remember { mutableStateOf(authManager.getCurrentSession()) }
     val accessToken = session?.accessToken ?: ""
-    val coinService = CoinAnalysisService(context)
 
     val showGrid by settingsManager.showGrid.collectAsState()
     val soundEnabled by settingsManager.soundEnabled.collectAsState()
@@ -139,7 +208,6 @@ fun CameraScreen(
     var imageCapture by remember { mutableStateOf<ImageCapture?>(null) }
     var focusState by remember { mutableStateOf(FocusState.SEARCHING) }
     var capturedImagePath by remember { mutableStateOf<String?>(null) }
-    var capturedCloudUrl by remember { mutableStateOf<String?>(null) }
     var isFlashOn by remember { mutableStateOf(false) }
     var showSnapTips by remember { mutableStateOf(false) }
     var isProcessing by remember { mutableStateOf(false) }
@@ -150,8 +218,7 @@ fun CameraScreen(
     var coinResult by remember { mutableStateOf<CoinResult?>(null) }
     var isAnalyzing by remember { mutableStateOf(false) }
 
-
-    // Show tips only on first launch (check SharedPreferences)
+    // Show tips only on first launch
     LaunchedEffect(Unit) {
         val sharedPreferences = context.getSharedPreferences("camera_prefs", android.content.Context.MODE_PRIVATE)
         val hasShownTips = sharedPreferences.getBoolean("snap_tips_shown", false)
@@ -161,9 +228,9 @@ fun CameraScreen(
             showSnapTips = true
         }
 
-        // Mock focus detection (simulate focusing after 2 seconds)
+        // Mock focus detection
         focusState = FocusState.SEARCHING
-        delay(2000) // Simulate focus detection
+        delay(2000)
         focusState = FocusState.FOCUSED
     }
 
@@ -219,84 +286,123 @@ fun CameraScreen(
         }
     }
 
+    // Handle upload state changes from ViewModel
+    val vmUploadState by viewModel.uploadState.collectAsState()
+
+    LaunchedEffect(vmUploadState) {
+        when (val state = vmUploadState) {
+            is com.example.coinidentifier.backend.models.UploadState.Loading -> {
+                Log.d("CameraScreen", "⏳ Uploading...")
+                uploadState = UploadState.UPLOADING
+                uploadProgress = 0.5f
+            }
+            is com.example.coinidentifier.backend.models.UploadState.Success -> {
+                Log.d("CameraScreen", "✅ Upload completed: ${state.url}")
+                uploadProgress = 1.0f
+
+                // Now save metadata to database
+                scope.launch {
+                    try {
+                        val coinCaptureService = CoinCaptureService(context)
+                        val coinName = "${coinPrediction?.denomination ?: coinPrediction?.coinType}, ${coinPrediction?.country}, ${coinPrediction?.year}"
+                        val referencePrice = coinPrediction?.estimatedValue ?: "$0.67-$1.06"
+
+                        val saveResult = coinCaptureService.saveCoinCapture(
+                            accessToken = accessToken,
+                            coinName = coinName,
+                            referencePrice = referencePrice,
+                            country = coinPrediction?.country,
+                            year = coinPrediction?.year,
+                            denomination = coinPrediction?.denomination ?: coinPrediction?.coinType,
+                            confidence = coinPrediction?.confidence ?: 0f,
+                            imageUrl = state.url,
+                            localPath = capturedImagePath ?: "",
+                            collectionId = null
+                        )
+
+                        saveResult.fold(
+                            onSuccess = {
+                                uploadState = UploadState.SUCCESS
+                                Log.d("CameraScreen", "✅ Metadata saved to database")
+                                delay(1500)
+                                uploadState = UploadState.IDLE
+                                viewModel.resetUploadState()
+                            },
+                            onFailure = { error ->
+                                Log.e("CameraScreen", "❌ Metadata save failed: ${error.message}")
+                                uploadState = UploadState.FAILED
+                                delay(1500)
+                                uploadState = UploadState.IDLE
+                                viewModel.resetUploadState()
+                            }
+                        )
+                    } catch (e: Exception) {
+                        Log.e("CameraScreen", "❌ Error saving metadata: ${e.message}")
+                        uploadState = UploadState.FAILED
+                        delay(1500)
+                        uploadState = UploadState.IDLE
+                        viewModel.resetUploadState()
+                    }
+                }
+            }
+            is com.example.coinidentifier.backend.models.UploadState.Error -> {
+                Log.e("CameraScreen", "❌ Upload error: ${state.message}")
+
+                // Fall back to local save
+                coinPrediction?.let { prediction ->
+                    capturedImagePath?.let { path ->
+                        val coinName = "${prediction.denomination ?: prediction.coinType}, ${prediction.country}, ${prediction.year}"
+                        val referencePrice = prediction.estimatedValue ?: "$0.67-$1.06"
+                        saveToDatabaseLocally(path, coinName, referencePrice, prediction)
+                    }
+                }
+                viewModel.resetUploadState()
+            }
+            is com.example.coinidentifier.backend.models.UploadState.Idle -> {
+                // Do nothing
+            }
+        }
+    }
+
     // NEW: Separate save function that runs in background
-    suspend fun saveCaptureToDatabaseAsync(
+    fun saveCaptureToDatabaseAsync(
         file: File,
         prediction: CoinPrediction,
-        accessToken: String,
         userId: String?
     ) {
-        try {
-            val coinName = "${prediction.denomination ?: prediction.coinType}, ${prediction.country}, ${prediction.year}"
-            val referencePrice = prediction.estimatedValue ?: "$0.67-$1.06"
+        scope.launch {
+            try {
+                val coinName = "${prediction.denomination ?: prediction.coinType}, ${prediction.country}, ${prediction.year}"
+                val referencePrice = prediction.estimatedValue ?: "$0.67-$1.06"
 
-            Log.d("CameraScreen", "Background save started for: $coinName")
+                Log.d("CameraScreen", "Background save started for: $coinName")
 
-            if (userId != null) {
-                // User is signed in - save to cloud
-                uploadState = UploadState.UPLOADING
-                uploadProgress = 0.3f
-
-                try {
-                    // Upload image
-                    val cloudUrl = supabaseService.uploadImage(file.absolutePath, userId)
-                    uploadProgress = 0.6f
-
-                    // Save metadata
-                    val coinCaptureService = CoinCaptureService(context)
-                    val saveResult = coinCaptureService.saveCoinCapture(
-                        accessToken = accessToken,
-                        coinName = coinName,
-                        referencePrice = referencePrice,
-                        country = prediction.country,
-                        year = prediction.year,
-                        denomination = prediction.denomination ?: prediction.coinType,
-                        confidence = prediction.confidence,
-                        imageUrl = cloudUrl,
-                        localPath = file.absolutePath,
-                        collectionId = null
-                    )
-
-                    uploadProgress = 1.0f
-                    delay(300)
-
-                    saveResult.fold(
-                        onSuccess = {
-                            uploadState = UploadState.SUCCESS
-                            Log.d("CameraScreen", "✅ Cloud save successful")
-                            delay(1500)
-                            uploadState = UploadState.IDLE
-                        },
-                        onFailure = { error ->
-                            Log.e("CameraScreen", "❌ Cloud save failed: ${error.message}")
-                            saveToDatabaseLocally(file.absolutePath, coinName, referencePrice, prediction)
-                        }
-                    )
-                } catch (e: Exception) {
-                    Log.e("CameraScreen", "❌ Upload error: ${e.message}")
+                if (userId != null) {
+                    // User is signed in - use ViewModel to upload
+                    Log.d("CameraScreen", "📤 Uploading via ViewModel...")
+                    viewModel.uploadImage(file.absolutePath, userId)
+                } else {
+                    // Not signed in - save locally
                     saveToDatabaseLocally(file.absolutePath, coinName, referencePrice, prediction)
+                    showAuthRequired = true
                 }
-            } else {
-                // Not signed in - save locally
-                saveToDatabaseLocally(file.absolutePath, coinName, referencePrice, prediction)
-                showAuthRequired = true
+            } catch (e: Exception) {
+                Log.e("CameraScreen", "❌ Save error: ${e.message}", e)
+                uploadState = UploadState.FAILED
+                delay(1500)
+                uploadState = UploadState.IDLE
             }
-        } catch (e: Exception) {
-            Log.e("CameraScreen", "❌ Save error: ${e.message}", e)
-            uploadState = UploadState.FAILED
-            delay(1500)
-            uploadState = UploadState.IDLE
         }
     }
 
     fun capturePhoto() {
         if (focusState == FocusState.FOCUSED && imageCapture != null) {
-            // ✅ TRIGGER HAPTIC FEEDBACK (FIXED)
+            // Trigger haptic feedback
             if (hapticEnabled) {
                 hapticHelper.performHapticFeedback(HapticFeedbackHelper.HapticType.CLICK)
             }
 
-            // ✅ PLAY CAMERA SHUTTER SOUND (FIXED)
+            // Play camera shutter sound
             if (soundEnabled) {
                 soundHelper.playScanSound()
             }
@@ -329,6 +435,7 @@ fun CameraScreen(
 
                         Log.d("CameraScreen", "✅ File saved successfully: ${file.length()} bytes")
                         focusState = FocusState.FOCUSED
+                        capturedImagePath = file.absolutePath
 
                         scope.launch {
                             try {
@@ -336,26 +443,18 @@ fun CameraScreen(
                                 isProcessing = true
                                 delay(100)
 
-                                if (!file.canRead()) {
-                                    Log.e("CameraScreen", "❌ File is not readable!")
+                                if (!file.canRead() || file.length() == 0L) {
+                                    Log.e("CameraScreen", "❌ Invalid File")
                                     isAnalyzing = false
                                     isProcessing = false
-                                    onResultReady(file.absolutePath, null)
+                                    onResultReady(file.absolutePath, MockCoinResults.getNotNGC())
                                     return@launch
                                 }
 
                                 val fileSize = file.length()
                                 Log.d("CameraScreen", "📁 Analyzing saved file: ${file.name} (${fileSize} bytes)")
 
-                                if (fileSize == 0L) {
-                                    Log.e("CameraScreen", "❌ File is empty!")
-                                    isAnalyzing = false
-                                    isProcessing = false
-                                    onResultReady(file.absolutePath, null)
-                                    return@launch
-                                }
-
-                                // ✅ ANALYZE THE SAVED FILE
+                                // Analyze the saved file
                                 Log.d("CameraScreen", "🔍 Starting analysis on saved JPG file...")
                                 val prediction = coinAnalysisService.analyzeCoin(file.absolutePath)
 
@@ -364,7 +463,7 @@ fun CameraScreen(
 
                                 if (prediction == null) {
                                     Log.e("CameraScreen", "❌ Analysis returned null")
-                                    onResultReady(file.absolutePath, null)
+                                    onResultReady(file.absolutePath, MockCoinResults.getNotNGC())
                                     return@launch
                                 }
 
@@ -375,55 +474,40 @@ fun CameraScreen(
                                 Log.d("CameraScreen", "confidence: ${prediction.confidence}")
                                 Log.d("CameraScreen", "country: '${prediction.country}'")
                                 Log.d("CameraScreen", "year: '${prediction.year}'")
+                                Log.d("CameraScreen", "estimatedValue: '${prediction.estimatedValue}'")
                                 Log.d("CameraScreen", "====================================")
 
-                                // ✅ CREATE A TEMPORARY CoinCapture OBJECT FROM PREDICTION
-                                // Using correct snake_case parameter names from your CoinCapture class
-                                val tempCoinCapture = CoinCapture(
-                                    id = "temp_${System.currentTimeMillis()}",
-                                    coin_name = prediction.denomination ?: prediction.coinType,
-                                    reference_price = prediction.estimatedValue ?: "Unknown",
-                                    country = prediction.country,
-                                    year = prediction.year,
-                                    denomination = prediction.denomination,
-                                    confidence = prediction.confidence,
-                                    image_url = file.absolutePath,
-                                    local_path = file.absolutePath,
-                                    collection_id = null,
-                                    created_at = System.currentTimeMillis().toString(),
-                                    updated_at = System.currentTimeMillis().toString()
-                                )
-
-                                // ✅ CONVERT TO CoinResult USING YOUR MAPPING FUNCTION
-                                val coinResult = tempCoinCapture.toCoinResult()
+                                // Convert to CoinResult
+                                val result = prediction.toCoinResult()
 
                                 Log.d("CameraScreen", "========== MAPPED RESULT ==========")
-                                Log.d("CameraScreen", "Input coin_name: '${tempCoinCapture.coin_name}'")
-                                Log.d("CameraScreen", "Output denomination: '${coinResult.denomination}'")
-                                Log.d("CameraScreen", "Output denominationSymbol: '${coinResult.denominationSymbol}'")
-                                Log.d("CameraScreen", "confidence: ${coinResult.confidence}")
+                                Log.d("CameraScreen", "denomination: '${result.denomination}'")
+                                Log.d("CameraScreen", "denominationSymbol: '${result.denominationSymbol}'")
+                                Log.d("CameraScreen", "confidence: ${result.confidence}")
+                                Log.d("CameraScreen", "referencePrice: '${result.referencePrice}'")
                                 Log.d("CameraScreen", "====================================")
 
-                                // Save in background (don't block navigation)
-                                launch {
-                                    saveCaptureToDatabaseAsync(
-                                        file = file,
-                                        prediction = prediction,
-                                        accessToken = accessToken,
-                                        userId = authManager.getUserId()
-                                    )
-                                }
+                                coinPrediction = prediction
+                                coinResult = result
 
-                                // ✅ NOW NAVIGATE WITH THE CORRECT CoinResult
-                                Log.d("CameraScreen", "✅ Navigating with CoinResult: ${coinResult.denomination}")
-                                onResultReady(file.absolutePath, prediction)
+                                // Save in background (don't block navigation)
+                                saveCaptureToDatabaseAsync(
+                                    file = file,
+                                    prediction = prediction,
+                                    userId = authManager.getUserId()
+                                )
+
+
+                                // Navigate with the result
+                                Log.d("CameraScreen", "✅ Navigating with prediction: ${prediction.denomination ?: prediction.coinType}")
+                                onResultReady(file.absolutePath, result)
 
                             } catch (e: Exception) {
                                 Log.e("CameraScreen", "❌ Critical error: ${e.message}", e)
                                 isAnalyzing = false
                                 isProcessing = false
                                 uploadState = UploadState.IDLE
-                                onResultReady(file.absolutePath, null)
+                                onResultReady(file.absolutePath, MockCoinResults.getNotNGC())
                             }
                         }
                     }
@@ -498,7 +582,6 @@ fun CameraScreen(
                 ProcessingOverlay()
             }
 
-
             // Upload Status Overlay
             when (uploadState) {
                 UploadState.UPLOADING -> UploadProgressOverlay(progress = uploadProgress)
@@ -519,7 +602,6 @@ fun CameraScreen(
                     onDismiss = { showAuthRequired = false },
                     onSignIn = {
                         // Navigate to sign in screen
-                        // You'll need to implement this navigation
                         showAuthRequired = false
                     }
                 )

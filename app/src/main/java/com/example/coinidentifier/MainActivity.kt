@@ -126,6 +126,8 @@ fun MainAppScreen(darkTheme: Boolean, onDarkThemeChange: (Boolean) -> Unit) {
     var exploreTabIndex by remember { mutableStateOf(0) }
     var searchQuery by remember { mutableStateOf("") }
     var currentCurrency by remember { mutableStateOf("PHP") }
+    var capturedImagePath by remember { mutableStateOf<String?>(null) }
+    var capturedCoinResult by remember { mutableStateOf<CoinResult?>(null) }
 
     // Snap History for the History screen
     val snapHistory = remember {
@@ -423,9 +425,10 @@ fun MainAppScreen(darkTheme: Boolean, onDarkThemeChange: (Boolean) -> Unit) {
                         )
 
                         "Scan" -> CameraScreen(
-                            onResultReady = { imagePath, prediction-> currentScreen = "ScanResult" },
-                            onNavigateToSnapHistory = {
-                                navigateTo("History")
+                            onResultReady = { imagePath, coinResult ->
+                                capturedImagePath = imagePath
+                                capturedCoinResult = coinResult
+                                currentScreen = "ScanResult"
                             },
                             onClose = { currentScreen = "Home" }
                         )
@@ -501,19 +504,36 @@ fun MainAppScreen(darkTheme: Boolean, onDarkThemeChange: (Boolean) -> Unit) {
                         }
 
                         "ScanResult" -> {
+                            val coinResult = capturedCoinResult ?: MockCoinResults.getNotNGC()
+                            val imagePath = capturedImagePath
+
+                            val resultType = when {
+                                !coinResult.isNGC -> ResultType.NOT_NGC
+                                coinResult.confidence < 0.5f -> ResultType.NOT_RECOGNIZED
+                                else -> ResultType.SUCCESS
+                            }
+
                             CoinResultScreen(
-                                coinResult = MockCoinResults.getOnePeso(),
-                                resultType = ResultType.SUCCESS,
-                                capturedImagePath = null,
-                                onScanAgain = { currentScreen = "Scan" },
-                                onAddToCollection = {
-                                    Toast.makeText(
-                                        context,
-                                        "Coin saved to history!",
-                                        Toast.LENGTH_SHORT
-                                    ).show()
+                                coinResult = coinResult,
+                                resultType = resultType,
+                                capturedImagePath = imagePath,
+                                showLowConfidenceWarning = coinResult.confidence < 0.7f && resultType == ResultType.SUCCESS,
+                                onScanAgain = {
+                                    capturedImagePath = null
+                                    capturedCoinResult = null
+                                    currentScreen = "Scan"
                                 },
-                                onBack = { currentScreen = "Home" }
+                                onAddToCollection = {
+                                    Toast.makeText(context, "Coin saved!", Toast.LENGTH_SHORT).show()
+                                    capturedImagePath = null
+                                    capturedCoinResult = null
+                                    currentScreen = "Home"
+                                },
+                                onBack = {
+                                    capturedImagePath = null
+                                    capturedCoinResult = null
+                                    currentScreen = "Home"
+                                }
                             )
                         }
 

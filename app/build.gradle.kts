@@ -143,4 +143,13 @@ dependencies {
     implementation("io.ktor:ktor-utils:2.3.7")
     // Kotlinx Serialization
 
+    // Compose
+    implementation ("androidx.compose:compose-bom:2024.02.00")
+    implementation ("androidx.compose.ui:ui")
+    implementation ("androidx.compose.material3:material3")
+    implementation ("androidx.compose.ui:ui-tooling-preview")
+
+    // Compose ViewModel (THIS FIXES YOUR ERROR)
+    implementation ("androidx.lifecycle:lifecycle-viewmodel-compose:2.7.0")
+
 }

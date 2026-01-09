@@ -98,7 +98,6 @@ val SubtitleStyle = TextStyle(
     fontWeight = FontWeight.Medium,
     color = Color.LightGray
 )
-
 @Composable
 fun HomeScreenContent(
     onStartScan: () -> Unit,
@@ -111,7 +110,7 @@ fun HomeScreenContent(
     onNavigateToHowToUse: () -> Unit = {},
     onNavigateToGuides: () -> Unit = {},
     onNavigateToHistory: () -> Unit = {},
-    onNavigateToTrivia: () -> Unit = {}, // ADD THIS
+    onNavigateToTrivia: () -> Unit = {},
     onCoinClick: (CoinArticle) -> Unit,
     onGuideClick: (GuideArticle) -> Unit,
     onTriviaClick: (TriviaArticle) -> Unit,
@@ -124,21 +123,6 @@ fun HomeScreenContent(
 
     var searchQuery by remember { mutableStateOf("") }
     var showAIChatbot by remember { mutableStateOf(false) }
-
-    var isLoggedIn by remember { mutableStateOf(false) }
-    var userCoins by remember { mutableStateOf<List<CoinCapture>>(emptyList()) }
-    var isLoading by remember { mutableStateOf(false) }
-
-    // Get state from ViewModel if available
-    if (viewModel != null) {
-        val vmIsLoggedIn by viewModel.isLoggedIn.collectAsState()
-        val vmUserCoins by viewModel.userCoins.collectAsState()
-        val vmIsLoading by viewModel.isLoading.collectAsState()
-
-        isLoggedIn = vmIsLoggedIn
-        userCoins = vmUserCoins
-        isLoading = vmIsLoading
-    }
 
     val bgBrush = remember(cs.surface, cs.background) {
         Brush.radialGradient(
@@ -179,36 +163,10 @@ fun HomeScreenContent(
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // Collection Section (shows if user is logged in or in loading state)
-            if (isLoading) {
-                // Show loading indicator
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(200.dp)
-                        .padding(bottom = 24.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    CircularProgressIndicator(color = cs.primary)
-                }
-            } else if (isLoggedIn && userCoins.isNotEmpty()) {
-                CollectionSummarySection(
-                    coins = userCoins,
-                    onSeeAllClick = onNavigateToCollection,
-                    modifier = Modifier.padding(bottom = 24.dp)
-                )
-            } else if (!isLoggedIn) {
-                // Show demo/guest view
-                GuestCollectionSection(
-                    onNavigateToCollection = onNavigateToCollection,
-                    modifier = Modifier.padding(bottom = 24.dp)
-                )
-            }
+            // ✅ REMOVED: Collection Section completely removed
+            // No GuestCollectionSection, no CollectionSummarySection
 
             HeroSection(onStartScan)
-
-            //Spacer(modifier = Modifier.height(24.dp))
-            //StatsSection(currentCurrency = currentCurrency)
 
             Spacer(modifier = Modifier.height(32.dp))
             PesoCoinGuidesSection(
@@ -226,7 +184,7 @@ fun HomeScreenContent(
 
             Spacer(modifier = Modifier.height(32.dp))
             DidYouKnowSection(
-                onViewAll = onNavigateToTrivia, // ADD THIS
+                onViewAll = onNavigateToTrivia,
                 onTriviaClick = onTriviaClick
             )
 
@@ -285,214 +243,10 @@ fun HomeScreenContent(
     }
 }
 
-@Composable
-fun GuestCollectionSection(
-    onNavigateToCollection: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val cs = MaterialTheme.colorScheme
+// ✅ REMOVED: GuestCollectionSection - Delete this entire function
+// ✅ REMOVED: CollectionSummarySection - Delete this entire function
 
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = cs.surfaceVariant.copy(alpha = 0.8f)
-        ),
-        shape = RoundedCornerShape(20.dp),
-        border = BorderStroke(1.dp, cs.outline.copy(alpha = 0.3f))
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Icon(
-                Icons.Filled.Collections,
-                contentDescription = null,
-                tint = cs.primary,
-                modifier = Modifier.size(48.dp)
-            )
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            Text(
-                text = "Your Coin Collection",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                color = cs.onSurface
-            )
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            Text(
-                text = "Sign in to save and track your coin collection",
-                style = MaterialTheme.typography.bodyMedium,
-                color = cs.onSurfaceVariant,
-                textAlign = TextAlign.Center
-            )
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            Button(
-                onClick = onNavigateToCollection,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = cs.primary
-                ),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text("View Demo Collection")
-            }
-        }
-    }
-}
-
-@Composable
-fun CollectionSummarySection(
-    coins: List<CoinCapture>,
-    onSeeAllClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val cs = MaterialTheme.colorScheme
-
-    val uniqueCoins = coins.distinctBy { it.id }.size
-    val totalValue = coins.sumOf { it.reference_price?.toDoubleOrNull() ?: 0.0 }
-    val recentCoins = coins.take(2)
-
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = cs.surfaceVariant.copy(alpha = 0.8f)
-        ),
-        shape = RoundedCornerShape(20.dp),
-        border = BorderStroke(1.dp, cs.outline.copy(alpha = 0.3f))
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp)
-        ) {
-            // Header
-            Row(
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(
-                    text = "Your Coin Collection",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = cs.onSurface
-                )
-                Text(
-                    text = "See All",
-                    color = cs.primary,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.clickable { onSeeAllClick() }
-                )
-            }
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            // Stats Row
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Column {
-                    Text(
-                        text = uniqueCoins.toString(),
-                        style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = cs.primary
-                    )
-                    Text(
-                        text = "Unique Coins",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = cs.onSurfaceVariant
-                    )
-                }
-
-                Column(
-                    horizontalAlignment = Alignment.End
-                ) {
-                    Text(
-                        text = "₱${String.format("%.2f", totalValue)}",
-                        style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = cs.primary
-                    )
-                    Text(
-                        text = "Total Value",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = cs.onSurfaceVariant
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            // Recent Coins Preview
-            if (recentCoins.isNotEmpty()) {
-                Text(
-                    text = "Recently Added:",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = cs.onSurfaceVariant
-                )
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    recentCoins.forEach { coin ->
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(40.dp)
-                                    .clip(CircleShape)
-                                    .background(cs.surface.copy(alpha = 0.9f))
-                                    .border(1.dp, cs.outline.copy(alpha = 0.2f), CircleShape),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = "₱",
-                                    fontSize = 18.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = cs.primary
-                                )
-                            }
-
-                            Spacer(modifier = Modifier.width(12.dp))
-
-                            Column(
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Text(
-                                    text = coin.coin_name,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.Medium,
-                                    color = cs.onSurface
-                                )
-                                Text(
-                                    text = coin.reference_price ?: "",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = cs.onSurfaceVariant
-                                )
-                            }
-
-                            Text(
-                                text = "₱${String.format("%.2f", coin.reference_price ?: 0.0)}",
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = cs.primary
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
+// Keep all other composables (HomeHeader, SearchBar, HeroSection, etc.) as they were
 
 @Composable
 private fun HomeHeader(

@@ -13,9 +13,11 @@ class TTSHelper(context: Context) {
         textToSpeech = TextToSpeech(context) { status ->
             if (status == TextToSpeech.SUCCESS) {
                 textToSpeech?.language = Locale.US
-                // Set speech rate to a slower, more natural pace
-                // Default is 1.0, values: 0.5 (half speed) to 2.0 (double speed)
-                textToSpeech?.setSpeechRate(0.85f)
+                // Set speech rate for consistent, clear pronunciation across all devices
+                // 0.9f is slightly slower than default but not sluggish
+                textToSpeech?.setSpeechRate(0.9f)
+                // Set pitch to normal for natural-sounding voice
+                textToSpeech?.setPitch(1.0f)
                 isInitialized = true
             }
         }

@@ -104,6 +104,10 @@ dependencies {
     debugImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 
+    // implementation for improved profile screen
+    implementation("io.coil-kt:coil-compose:2.5.0")
+
+
     implementation("org.tensorflow:tensorflow-lite:2.14.0")
     implementation("org.tensorflow:tensorflow-lite-support:0.4.4")
     implementation("com.squareup.retrofit2:retrofit:2.9.0")

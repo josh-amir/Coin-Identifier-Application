@@ -1,6 +1,11 @@
 package com.example.coinidentifier.FrontEndUIUX.Screens.profile
 
+import android.content.Context
+import android.net.Uri
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -19,27 +24,73 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import coil.compose.rememberAsyncImagePainter
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProfileScreen(onBack: () -> Unit) {
     val cs = MaterialTheme.colorScheme
     val context = LocalContext.current
+    val prefs = context.getSharedPreferences("user_profile", Context.MODE_PRIVATE)
 
-    // User data (use ViewModel/Repository in production)
-    var fullName by remember { mutableStateOf("Coin Hunter") }
-    var email by remember { mutableStateOf("hunter@sinsilyo.ph") }
-    var phoneNumber by remember { mutableStateOf("+63 912 345 6789") }
-    var location by remember { mutableStateOf("Manila, Philippines") }
-    var bio by remember { mutableStateOf("Passionate coin collector and history enthusiast.") }
+    // Load saved data or use defaults
+    var fullName by remember { mutableStateOf(prefs.getString("full_name", "Coin Hunter") ?: "Coin Hunter") }
+    var email by remember { mutableStateOf(prefs.getString("email", "hunter@sinsilyo.ph") ?: "hunter@sinsilyo.ph") }
+    var phoneNumber by remember { mutableStateOf(prefs.getString("phone_number", "+63 912 345 6789") ?: "+63 912 345 6789") }
+    var location by remember { mutableStateOf(prefs.getString("location", "Manila, Philippines") ?: "Manila, Philippines") }
+    var bio by remember { mutableStateOf(prefs.getString("bio", "Passionate coin collector and history enthusiast.") ?: "Passionate coin collector and history enthusiast.") }
+    var profilePhotoUri by remember { mutableStateOf<String?>(prefs.getString("profile_photo_uri", null)) }
 
     var isEditing by remember { mutableStateOf(false) }
     var showDeleteDialog by remember { mutableStateOf(false) }
+    var showPhotoOptions by remember { mutableStateOf(false) }
+    var isUploadingPhoto by remember { mutableStateOf(false) }
+    var tempCameraUri by remember { mutableStateOf<Uri?>(null) }
+
+    // Gallery picker
+    val galleryLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri: Uri? ->
+        uri?.let {
+            isUploadingPhoto = true
+            profilePhotoUri = it.toString()
+            prefs.edit().putString("profile_photo_uri", it.toString()).apply()
+            isUploadingPhoto = false
+            Toast.makeText(context, "Photo updated successfully!", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    // Camera picker
+    val cameraLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.TakePicture()
+    ) { success ->
+        if (success && tempCameraUri != null) {
+            isUploadingPhoto = true
+            profilePhotoUri = tempCameraUri.toString()
+            prefs.edit().putString("profile_photo_uri", tempCameraUri.toString()).apply()
+            isUploadingPhoto = false
+            Toast.makeText(context, "Photo captured successfully!", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    // Save profile data to SharedPreferences
+    fun saveProfile() {
+        prefs.edit().apply {
+            putString("full_name", fullName)
+            putString("email", email)
+            putString("phone_number", phoneNumber)
+            putString("location", location)
+            putString("bio", bio)
+            apply()
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -90,25 +141,49 @@ fun ProfileScreen(onBack: () -> Unit) {
                         .border(4.dp, cs.surface, CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        text = fullName.firstOrNull()?.toString()?.uppercase() ?: "C",
-                        fontSize = 48.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = cs.onPrimary
-                    )
+                    if (profilePhotoUri != null) {
+                        // Display uploaded photo
+                        Image(
+                            painter = rememberAsyncImagePainter(
+                                model = Uri.parse(profilePhotoUri)
+                            ),
+                            contentDescription = "Profile Photo",
+                            modifier = Modifier.fillMaxSize(),
+                            contentScale = ContentScale.Crop
+                        )
+                    } else {
+                        // Display initials
+                        Text(
+                            text = fullName.firstOrNull()?.toString()?.uppercase() ?: "C",
+                            fontSize = 48.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = cs.onPrimary
+                        )
+                    }
+
+                    // Upload overlay
+                    if (isUploadingPhoto) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(cs.surface.copy(alpha = 0.7f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(32.dp),
+                                color = cs.primary
+                            )
+                        }
+                    }
                 }
 
-                // Camera Icon for changing photo
+                // Camera Icon button
                 Box(
                     modifier = Modifier
                         .size(36.dp)
                         .clip(CircleShape)
                         .background(cs.primary)
-                        .clickable {
-                            Toast
-                                .makeText(context, "Change photo feature coming soon!", Toast.LENGTH_SHORT)
-                                .show()
-                        },
+                        .clickable { showPhotoOptions = true },
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -200,6 +275,12 @@ fun ProfileScreen(onBack: () -> Unit) {
                     OutlinedButton(
                         onClick = {
                             isEditing = false
+                            // Reload saved values
+                            fullName = prefs.getString("full_name", "Coin Hunter") ?: "Coin Hunter"
+                            email = prefs.getString("email", "hunter@sinsilyo.ph") ?: "hunter@sinsilyo.ph"
+                            phoneNumber = prefs.getString("phone_number", "+63 912 345 6789") ?: "+63 912 345 6789"
+                            location = prefs.getString("location", "Manila, Philippines") ?: "Manila, Philippines"
+                            bio = prefs.getString("bio", "Passionate coin collector and history enthusiast.") ?: "Passionate coin collector and history enthusiast."
                             Toast.makeText(context, "Changes discarded", Toast.LENGTH_SHORT).show()
                         },
                         modifier = Modifier
@@ -216,6 +297,7 @@ fun ProfileScreen(onBack: () -> Unit) {
                     Button(
                         onClick = {
                             isEditing = false
+                            saveProfile()
                             Toast.makeText(context, "Profile updated successfully!", Toast.LENGTH_SHORT).show()
                         },
                         modifier = Modifier
@@ -306,7 +388,8 @@ fun ProfileScreen(onBack: () -> Unit) {
                 TextButton(
                     onClick = {
                         showDeleteDialog = false
-                        Toast.makeText(context, "Account deleted", Toast.LENGTH_SHORT).show()
+                        prefs.edit().clear().apply()
+                        Toast.makeText(context, "Account data cleared", Toast.LENGTH_SHORT).show()
                         onBack()
                     }
                 ) {
@@ -319,6 +402,144 @@ fun ProfileScreen(onBack: () -> Unit) {
                 }
             }
         )
+    }
+
+    // PHOTO OPTIONS DIALOG
+    if (showPhotoOptions) {
+        PhotoOptionsDialog(
+            onDismiss = { showPhotoOptions = false },
+            onTakePhoto = {
+                showPhotoOptions = false
+                val photoFile = java.io.File(
+                    context.cacheDir,
+                    "profile_${System.currentTimeMillis()}.jpg"
+                )
+                val uri = androidx.core.content.FileProvider.getUriForFile(
+                    context,
+                    "${context.packageName}.fileprovider",
+                    photoFile
+                )
+                tempCameraUri = uri
+                cameraLauncher.launch(uri)
+            },
+            onChooseGallery = {
+                showPhotoOptions = false
+                galleryLauncher.launch("image/*")
+            },
+            onRemovePhoto = {
+                showPhotoOptions = false
+                profilePhotoUri = null
+                prefs.edit().remove("profile_photo_uri").apply()
+                Toast.makeText(context, "Photo removed", Toast.LENGTH_SHORT).show()
+            },
+            hasPhoto = profilePhotoUri != null
+        )
+    }
+}
+
+@Composable
+private fun PhotoOptionsDialog(
+    onDismiss: () -> Unit,
+    onTakePhoto: () -> Unit,
+    onChooseGallery: () -> Unit,
+    onRemovePhoto: () -> Unit,
+    hasPhoto: Boolean
+) {
+    val cs = MaterialTheme.colorScheme
+
+    Dialog(onDismissRequest = onDismiss) {
+        Card(
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = cs.surface)
+        ) {
+            Column(
+                modifier = Modifier.padding(20.dp)
+            ) {
+                Text(
+                    "Profile Photo",
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = cs.onSurface
+                )
+
+                Spacer(modifier = Modifier.height(20.dp))
+
+                PhotoOptionItem(
+                    icon = Icons.Filled.CameraAlt,
+                    text = "Take Photo",
+                    onClick = onTakePhoto
+                )
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                PhotoOptionItem(
+                    icon = Icons.Filled.PhotoLibrary,
+                    text = "Choose from Gallery",
+                    onClick = onChooseGallery
+                )
+
+                if (hasPhoto) {
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    PhotoOptionItem(
+                        icon = Icons.Filled.Delete,
+                        text = "Remove Photo",
+                        onClick = onRemovePhoto,
+                        isDestructive = true
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                TextButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Cancel", color = cs.onSurfaceVariant)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PhotoOptionItem(
+    icon: ImageVector,
+    text: String,
+    onClick: () -> Unit,
+    isDestructive: Boolean = false
+) {
+    val cs = MaterialTheme.colorScheme
+    val color = if (isDestructive) cs.error else cs.primary
+
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onClick() },
+        shape = RoundedCornerShape(12.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = color.copy(alpha = 0.1f)
+        )
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = text,
+                tint = color,
+                modifier = Modifier.size(24.dp)
+            )
+            Spacer(modifier = Modifier.width(16.dp))
+            Text(
+                text = text,
+                color = cs.onSurface,
+                fontWeight = FontWeight.Medium
+            )
+        }
     }
 }
 

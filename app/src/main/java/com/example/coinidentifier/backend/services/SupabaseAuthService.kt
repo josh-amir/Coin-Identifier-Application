@@ -1,6 +1,7 @@
 package com.example.coinidentifier.backend.services
 
 import com.example.coinidentifier.BuildConfig
+import com.example.coinidentifier.backend.auth.AuthState
 import io.ktor.client.*
 import io.ktor.client.call.*
 import io.ktor.client.engine.okhttp.*
@@ -104,6 +105,7 @@ object SupabaseAuthService {
             if (response.status.isSuccess()) {
                 val authResponse = response.body<AuthResponse>()
                 authResponse.user?.let { user ->
+                    AuthState.setUser(authResponse.user)
                     Result.success(user)
                 } ?: run {
                     Result.success(AuthUser(id = "pending_${System.currentTimeMillis()}", email = email))
@@ -138,6 +140,7 @@ object SupabaseAuthService {
                 val authResponse = response.body<AuthResponse>()
 
                 if (authResponse.user != null) {
+                    AuthState.setUser(authResponse.user)
                     Result.success(authResponse.user)
                 } else if (authResponse.access_token != null) {
                     Result.success(AuthUser(

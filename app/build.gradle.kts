@@ -81,6 +81,7 @@ android {
 }
 
 dependencies {
+    implementation(libs.androidx.navigation.runtime.ktx)
     val cameraVersion = "1.3.1"
     implementation("io.coil-kt:coil-compose:2.5.0")
     implementation("androidx.camera:camera-core:$cameraVersion")
@@ -140,6 +141,9 @@ dependencies {
     implementation("io.github.jan-tennert.supabase:postgrest-kt:2.0.0") // or latest version
     implementation("io.github.jan-tennert.supabase:storage-kt:2.0.0")
     implementation("io.github.jan-tennert.supabase:realtime-kt:2.0.0")
+    implementation("io.github.jan-tennert.supabase:postgrest-kt:2.0.0")
+    implementation("io.github.jan-tennert.supabase:gotrue-kt:2.0.0")
+    implementation("io.ktor:ktor-client-android:2.3.7")
 
     // Ktor (required by Supabase)
     implementation("io.ktor:ktor-client-android:2.3.7")
@@ -155,5 +159,11 @@ dependencies {
 
     // Compose ViewModel (THIS FIXES YOUR ERROR)
     implementation ("androidx.lifecycle:lifecycle-viewmodel-compose:2.7.0")
+
+    implementation("androidx.navigation:navigation-compose:2.7.3")
+// latest stable
+    implementation("androidx.compose.ui:ui:1.6.0")
+// match your Compose version
+    implementation("androidx.compose.material3:material3:1.2.0")
 
 }

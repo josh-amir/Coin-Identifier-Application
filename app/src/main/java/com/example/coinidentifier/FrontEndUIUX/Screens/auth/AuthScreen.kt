@@ -32,19 +32,40 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.navigation.NavController
 import com.example.coinidentifier.FrontEndUIUX.Theme.CoinDarkOlive
 import com.example.coinidentifier.FrontEndUIUX.Theme.CoinGold
 import com.example.coinidentifier.FrontEndUIUX.Theme.CoinTextDark
 import com.example.coinidentifier.FrontEndUIUX.Screens.home.SubtitleStyle
 import com.example.coinidentifier.FrontEndUIUX.Screens.home.TitleStyle
+import com.example.coinidentifier.backend.auth.AuthState
 import com.example.coinidentifier.backend.services.SupabaseAuthService
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalAnimationApi::class)
 @Composable
-fun AuthScreen(onLoginSuccess: () -> Unit, onSkip: () -> Unit) {
+fun AuthScreen(
+    navController: NavController ,
+    onLoginSuccess: () -> Unit,
+    onSkip: () -> Unit) {
     var authMode by remember { mutableStateOf("menu") } // menu, login, signup
 
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Text("Authentication", fontSize = 28.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+        Spacer(modifier = Modifier.height(24.dp))
+        Button(onClick = {
+            // After auth success, go back to Settings or Home
+            navController.popBackStack()
+        }) {
+            Text("Sign In")
+        }
+    }
     // Background Gradient (Subtle vertical fade)
     val bgGradient = Brush.verticalGradient(
         colors = listOf(Color(0xFF2C302E), CoinDarkOlive)
@@ -164,7 +185,10 @@ fun AuthMenu(onLoginClick: () -> Unit, onSignUpClick: () -> Unit, onSkipClick: (
             text = "Skip for now",
             color = Color.Gray,
             fontSize = 14.sp,
-            modifier = Modifier.clickable { onSkipClick() }.padding(8.dp)
+            modifier = Modifier.clickable {
+                AuthState.UserAuthState.hasSkippedLogin.value = true
+                onSkipClick()
+            }.padding(8.dp)
         )
     }
 }

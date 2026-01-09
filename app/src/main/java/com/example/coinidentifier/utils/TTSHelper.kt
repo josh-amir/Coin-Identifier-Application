@@ -13,6 +13,9 @@ class TTSHelper(context: Context) {
         textToSpeech = TextToSpeech(context) { status ->
             if (status == TextToSpeech.SUCCESS) {
                 textToSpeech?.language = Locale.US
+                // Set speech rate to a slower, more natural pace
+                // Default is 1.0, values: 0.5 (half speed) to 2.0 (double speed)
+                textToSpeech?.setSpeechRate(0.85f)
                 isInitialized = true
             }
         }
@@ -54,4 +57,3 @@ class TTSHelper(context: Context) {
 
     fun isReady(): Boolean = isInitialized
 }
-

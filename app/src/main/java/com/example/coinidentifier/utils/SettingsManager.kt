@@ -4,10 +4,14 @@ import android.content.Context
 import android.content.SharedPreferences
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
-class SettingsManager(context: Context) {
+class SettingsManager private constructor(context: Context) {
+
     private val prefs: SharedPreferences =
         context.getSharedPreferences("app_settings", Context.MODE_PRIVATE)
+
+    private val appContext = context.applicationContext
 
     // Settings state flows
     private val _soundEnabled = MutableStateFlow(prefs.getBoolean("sound_enabled", true))
@@ -31,6 +35,7 @@ class SettingsManager(context: Context) {
     private val _hapticFeedback = MutableStateFlow(prefs.getBoolean("haptic_feedback", true))
     val hapticFeedback: StateFlow<Boolean> = _hapticFeedback
 
+    // ✅ CHANGED: Default to TRUE
     private val _ttsEnabled = MutableStateFlow(prefs.getBoolean("tts_enabled", true))
     val ttsEnabled: StateFlow<Boolean> = _ttsEnabled
 
@@ -40,6 +45,16 @@ class SettingsManager(context: Context) {
     // Language preference (default: English)
     private val _currentLanguage = MutableStateFlow(prefs.getString("app_language", "en") ?: "en")
     val currentLanguage: StateFlow<String> = _currentLanguage
+
+    // ✅ ADD: Initialize TTS on app start if enabled
+    init {
+        if (_ttsEnabled.value) {
+            android.os.Handler(android.os.Looper.getMainLooper()).post {
+                TTSHelper.getInstance(appContext)
+                android.util.Log.d("SettingsManager", "✅ TTS initialized on app start")
+            }
+        }
+    }
 
     // Update functions
     fun setSoundEnabled(enabled: Boolean) {

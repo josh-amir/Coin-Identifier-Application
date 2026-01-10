@@ -6,6 +6,7 @@ import com.example.coinidentifier.CoinResult
 import com.example.coinidentifier.FrontEndUIUX.Screens.history.SnapHistoryItem
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
+import java.io.File
 
 object HistoryManager {
     private const val PREFS_NAME = "coin_app_prefs"
@@ -14,54 +15,51 @@ object HistoryManager {
 
     // Save history to SharedPreferences
     fun saveHistory(context: Context, history: List<SnapHistoryItem>) {
-        Log.d("HistoryManager", "💾 Saving ${history.size} items to SharedPreferences")
+        Log.d("HistoryManager", "Saving ${history.size} items to SharedPreferences")
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val gson = Gson()
         val json = gson.toJson(history)
-        Log.d("HistoryManager", "📄 JSON length: ${json.length}")
+        Log.d("HistoryManager", "JSON length: ${json.length}")
         prefs.edit().putString(HISTORY_KEY, json).apply()
-        Log.d("HistoryManager", "✅ Save complete")
+        Log.d("HistoryManager", "Save complete")
     }
 
     // Load history from SharedPreferences
     fun loadHistory(context: Context): MutableList<SnapHistoryItem> {
-        Log.d("HistoryManager", "💾 Loading history from SharedPreferences")
+        Log.d("HistoryManager", "Loading history from SharedPreferences")
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val json = prefs.getString(HISTORY_KEY, "[]") ?: "[]"
-        Log.d("HistoryManager", "📄 Loaded JSON length: ${json.length}")
+        Log.d("HistoryManager", "Loaded JSON length: ${json.length}")
         val gson = Gson()
         val type = object : TypeToken<List<SnapHistoryItem>>() {}.type
         val list: List<SnapHistoryItem> = try {
             gson.fromJson(json, type) ?: emptyList()
         } catch (e: Exception) {
-            Log.e("HistoryManager", "❌ Error parsing JSON: ${e.message}")
+            Log.e("HistoryManager", "Error parsing JSON: ${e.message}")
             emptyList()
         }
-        Log.d("HistoryManager", "✅ Loaded ${list.size} items")
+        Log.d("HistoryManager", "Loaded ${list.size} items")
         return list.toMutableList()
     }
 
-    // ✅ UPDATED: Add new item to history WITH FULL COIN DATA
+    // Add new item to history WITH FULL COIN DATA
     fun addToHistory(
         context: Context,
         coinResult: CoinResult,
         imagePath: String
     ): SnapHistoryItem {
-        Log.d("HistoryManager", "💾 Adding new item to history")
-        Log.d("HistoryManager", "  Coin: ${coinResult.denomination}")
+        Log.d("HistoryManager", "Adding new item to history")
+        Log.d("HistoryManager", "Coin: ${coinResult.denomination}")
 
         val history = loadHistory(context)
         val timestamp = System.currentTimeMillis()
 
-        // ✅ NOW STORES ALL COIN DATA
         val newItem = SnapHistoryItem(
             id = (timestamp % Int.MAX_VALUE).toInt(),
             coinName = "${coinResult.denomination}, ${coinResult.country}, ${coinResult.yearsOfMinting}",
             referencePrice = coinResult.referencePrice,
             timestamp = getTimestampLabel(timestamp),
             imageUrl = imagePath,
-
-            // ✅ NEW: Store complete coin data
             denomination = coinResult.denomination,
             denominationSymbol = coinResult.denominationSymbol,
             country = coinResult.country,
@@ -83,42 +81,84 @@ object HistoryManager {
             sizeImageRes = coinResult.sizeImageRes
         )
 
-        Log.d("HistoryManager", "📦 Created item: ${newItem.coinName}")
-        Log.d("HistoryManager", "   ID: ${newItem.id}")
-        Log.d("HistoryManager", "   Price: ${newItem.referencePrice}")
-        Log.d("HistoryManager", "   Composition: ${newItem.composition}")
-        Log.d("HistoryManager", "   Timestamp: ${newItem.timestamp}")
+        Log.d("HistoryManager", "Created item: ${newItem.coinName}")
 
-        // Add to beginning (most recent first)
         history.add(0, newItem)
         Log.d("HistoryManager", "  History size before trim: ${history.size}")
 
-        // Keep only last 100 items
         if (history.size > MAX_HISTORY_SIZE) {
             history.subList(MAX_HISTORY_SIZE, history.size).clear()
             Log.d("HistoryManager", "  Trimmed to $MAX_HISTORY_SIZE items")
         }
 
         saveHistory(context, history)
-        Log.d("HistoryManager", "✅ Item added successfully")
+        Log.d("HistoryManager", "Item added successfully")
         return newItem
     }
 
-    // Delete items from history
+    // ✅ ENHANCED: Delete items from history AND clean up associated image files
     fun deleteItems(context: Context, itemsToDelete: List<SnapHistoryItem>) {
-        Log.d("HistoryManager", "💾 Deleting ${itemsToDelete.size} items")
+        Log.d("HistoryManager", "🗑Deleting ${itemsToDelete.size} items")
+
+        // Delete associated image files
+        itemsToDelete.forEach { item ->
+            item.imageUrl?.let { imagePath ->
+                try {
+                    val imageFile = File(imagePath)
+                    if (imageFile.exists()) {
+                        val deleted = imageFile.delete()
+                        if (deleted) {
+                            Log.d("HistoryManager", "  Deleted image: ${imageFile.name}")
+                        } else {
+                            Log.w("HistoryManager", "  Failed to delete image: ${imageFile.name}")
+                        }
+                    }
+                } catch (e: Exception) {
+                    Log.e("HistoryManager", "  Error deleting image: ${e.message}")
+                }
+            }
+        }
+
+        // Remove from history list
         val history = loadHistory(context)
+        val sizeBefore = history.size
         history.removeAll(itemsToDelete)
+        val sizeAfter = history.size
+
+        Log.d("HistoryManager", "  Removed ${sizeBefore - sizeAfter} items from history")
+
         saveHistory(context, history)
-        Log.d("HistoryManager", "✅ Deletion complete")
+        Log.d("HistoryManager", "Deletion complete")
     }
 
-    // Clear all history
+    // ✅ ENHANCED: Clear all history AND delete all associated images
     fun clearHistory(context: Context) {
-        Log.d("HistoryManager", "💾 Clearing all history")
+        Log.d("HistoryManager", "Clearing all history")
+
+        // Load history to get image paths
+        val history = loadHistory(context)
+
+        // Delete all associated images
+        var deletedCount = 0
+        history.forEach { item ->
+            item.imageUrl?.let { imagePath ->
+                try {
+                    val imageFile = File(imagePath)
+                    if (imageFile.exists() && imageFile.delete()) {
+                        deletedCount++
+                    }
+                } catch (e: Exception) {
+                    Log.e("HistoryManager", "  Error deleting image: ${e.message}")
+                }
+            }
+        }
+
+        Log.d("HistoryManager", "  Deleted $deletedCount image files")
+
+        // Clear SharedPreferences
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         prefs.edit().putString(HISTORY_KEY, "[]").apply()
-        Log.d("HistoryManager", "✅ History cleared")
+        Log.d("HistoryManager", "History cleared")
     }
 
     // Get timestamp label
@@ -137,7 +177,7 @@ object HistoryManager {
         }
     }
 
-    // ✅ NEW: Helper function to convert SnapHistoryItem back to CoinResult
+    // Helper function to convert SnapHistoryItem back to CoinResult
     fun toCoinResult(item: SnapHistoryItem): CoinResult {
         return CoinResult(
             denomination = item.denomination,

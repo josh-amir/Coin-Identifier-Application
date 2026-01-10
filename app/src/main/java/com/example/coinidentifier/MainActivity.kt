@@ -91,11 +91,19 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         setContent {
-            CoinIdentifierTheme {
-                val navController = rememberNavController()
-                val isDark = isSystemInDarkTheme()
-                var darkTheme by remember { mutableStateOf(isDark) }
+            val context = LocalContext.current
+            val prefs = remember {
+                context.getSharedPreferences("coin_app_prefs", Context.MODE_PRIVATE)
+            }
 
+            val navController = rememberNavController()
+            val systemDark = isSystemInDarkTheme()
+
+            // Load saved preference or use system default
+            val savedDarkMode = prefs.getBoolean("dark_mode", systemDark)
+            var darkTheme by remember { mutableStateOf(savedDarkMode) }
+
+            CoinIdentifierTheme(darkTheme = darkTheme) {
                 NavHost(
                     navController = navController,
                     startDestination = "splash"
@@ -123,7 +131,10 @@ class MainActivity : ComponentActivity() {
                         MainAppScreen(
                             navController = navController,
                             darkTheme = darkTheme,
-                            onDarkThemeChange = { darkTheme = it }
+                            onDarkThemeChange = { newValue ->
+                                darkTheme = newValue
+                                prefs.edit().putBoolean("dark_mode", newValue).apply()
+                            }
                         )
                     }
 
@@ -175,6 +186,12 @@ class MainActivity : ComponentActivity() {
             HistoryManager.deleteItems(context, items)
             snapHistory.removeAll(items)
             Toast.makeText(context, "Deleted ${items.size} item(s)", Toast.LENGTH_SHORT).show()
+        }
+
+        fun clearAllHistory() {
+            HistoryManager.clearHistory(context)
+            snapHistory.clear() // Clear the UI list
+            Toast.makeText(context, "History cleared", Toast.LENGTH_SHORT).show()
         }
 
         val navigationHistory = remember { mutableStateListOf<String>() }
@@ -446,7 +463,8 @@ class MainActivity : ComponentActivity() {
                                 onDarkThemeEnabledChange = onDarkThemeChange,
                                 currentCurrency = currentCurrency,
                                 onCurrencyChange = { newCurrency -> currentCurrency = newCurrency },
-                                onContactSupport = { navigateTo("ContactSupport") }
+                                onContactSupport = { navigateTo("ContactSupport") },
+                                onClearHistory = { clearAllHistory() }
                             )
 
                             "Team" -> DevelopersScreen(
@@ -463,6 +481,8 @@ class MainActivity : ComponentActivity() {
                                 snapHistory = snapHistory,
                                 onOpenScanner = { navigateTo("Scan") },
                                 onHistoryItemClick = { historyItem ->
+                                    navigationHistory.add("History")
+
                                     // Convert SnapHistoryItem back to CoinResult using helper
                                     val coinResult = HistoryManager.toCoinResult(historyItem)
 
@@ -530,10 +550,20 @@ class MainActivity : ComponentActivity() {
                                         capturedCoinResult = null
                                         currentScreen = "Scan"
                                     },
+                                    onViewHistory = {  // ✅ NEW callback
+                                        capturedImagePath = null
+                                        capturedCoinResult = null
+                                        navigationHistory.add("ScanResult")
+                                        currentScreen = "History"
+                                    },
                                     onBack = {
                                         capturedImagePath = null
                                         capturedCoinResult = null
-                                        currentScreen = "Home"
+                                        if (navigationHistory.isNotEmpty()) {
+                                            currentScreen = navigationHistory.removeAt(navigationHistory.lastIndex)
+                                        } else {
+                                            currentScreen = "Home"
+                                        }
                                     }
                                 )
                             }

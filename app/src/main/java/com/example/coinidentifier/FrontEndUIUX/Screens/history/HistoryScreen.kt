@@ -33,6 +33,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.ui.layout.ContentScale
 import coil.compose.rememberAsyncImagePainter
 import java.io.File
+import androidx.compose.foundation.combinedClickable
 
 // ============================================
 // DATA CLASS - Moved here from CollectionScreen
@@ -491,7 +492,6 @@ fun EnhancedHistoryItemCard(
     )
 
     Card(
-        onClick = onClick,
         modifier = Modifier
             .fillMaxWidth()
             .scale(scale)
@@ -730,7 +730,7 @@ fun EmptyHistoryState(onIdentify: () -> Unit) {
             fontWeight = FontWeight.Medium
         )
 
-        Spacer(modifier = Modifier.height(40.dp))
+        Spacer(modifier = Modifier.height(32.dp))
 
         Button(
             onClick = onIdentify,
@@ -763,32 +763,6 @@ fun EmptyHistoryState(onIdentify: () -> Unit) {
                     fontWeight = FontWeight.Bold
                 )
             }
-        }
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            InfoCard(
-                icon = Icons.Outlined.Speed,
-                text = "Fast\nIdentification",
-                modifier = Modifier.weight(1f),
-                cs = cs
-            )
-            InfoCard(
-                icon = Icons.Outlined.CloudDone,
-                text = "Auto\nSave",
-                modifier = Modifier.weight(1f),
-                cs = cs
-            )
-            InfoCard(
-                icon = Icons.AutoMirrored.Outlined.TrendingUp,
-                text = "Price\nTracking",
-                modifier = Modifier.weight(1f),
-                cs = cs
-            )
         }
     }
 }

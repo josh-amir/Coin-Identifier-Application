@@ -539,7 +539,7 @@ private fun StatItem(value: String, label: String) {
 private fun PesoCoinGuidesSection(onViewAll: () -> Unit, onGuideClick: (GuideArticle) -> Unit) {
     val cs = MaterialTheme.colorScheme
 
-    val previewGuides = remember { ContentDataManager.guideArticles.take(3) }
+    val previewGuides = remember { ContentDataManager.guideArticles.take(5) }
 
     Column {
         Row(
@@ -639,7 +639,7 @@ private fun ArticleCard(article: GuideArticle, onClick: () -> Unit) {
 private fun PhilippineCoinHistorySection(onViewAll: () -> Unit, onCoinClick: (CoinArticle) -> Unit) {
     val cs = MaterialTheme.colorScheme
 
-    val previewCoins = remember { ContentDataManager.coinArticles.take(2) }
+    val previewCoins = remember { ContentDataManager.coinArticles.take(6) }
 
     Column {
         Row(

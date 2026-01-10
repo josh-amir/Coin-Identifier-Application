@@ -68,62 +68,77 @@ fun DevelopersScreen(onNavigateBack: () -> Unit = {}) {
         }
 
         Column(modifier = Modifier.padding(16.dp)) {
-        // Enhanced Header Section
-        Card(
-            modifier = Modifier
-                .fillMaxWidth()
-                .shadow(4.dp, RoundedCornerShape(20.dp)),
-            shape = RoundedCornerShape(20.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = cs.surface
-            )
-        ) {
-            Box(
+            Card(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(
-                        Brush.linearGradient(
-                            colors = listOf(
-                                cs.primary.copy(alpha = 0.15f),
-                                cs.secondary.copy(alpha = 0.1f),
-                                cs.tertiary.copy(alpha = 0.08f)
+                    .shadow(4.dp, RoundedCornerShape(20.dp)),
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = cs.surface
+                )
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(
+                            Brush.linearGradient(
+                                colors = listOf(
+                                    cs.primary.copy(alpha = 0.15f),
+                                    cs.secondary.copy(alpha = 0.1f),
+                                    cs.tertiary.copy(alpha = 0.08f)
+                                )
                             )
                         )
-                    )
-                    .padding(24.dp)
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(
-                        Icons.Filled.Group,
-                        contentDescription = null,
-                        tint = cs.primary,
-                        modifier = Modifier.size(48.dp)
-                    )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Text(
-                        "Meet The Team",
-                        fontSize = 28.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = cs.onSurface,
-                        textAlign = TextAlign.Center
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        "The minds behind Sinsilyo",
-                        fontSize = 15.sp,
-                        color = cs.onSurfaceVariant,
-                        textAlign = TextAlign.Center
-                    )
-                    Spacer(modifier = Modifier.height(16.dp))
+                ) {
                     Row(
-                        horizontalArrangement = Arrangement.spacedBy(16.dp)
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(20.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Start
                     ) {
-                        InfoChip("5", "Developers", cs)
-                        InfoChip("3", "Teams", cs)
+                        // Icon on the left
+                        Box(
+                            modifier = Modifier
+                                .size(60.dp)
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(cs.primary.copy(alpha = 0.2f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                Icons.Filled.Group,
+                                contentDescription = null,
+                                tint = cs.primary,
+                                modifier = Modifier.size(32.dp)
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.width(16.dp))
+
+                        // Text content aligned to icon
+                        Column(
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Text(
+                                text = "Meet The Team",
+                                fontSize = 24.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = cs.onSurface,
+                                letterSpacing = (-0.5).sp
+                            )
+
+                            Spacer(modifier = Modifier.height(4.dp))
+
+                            Text(
+                                text = "The minds behind Sinsilyo",
+                                fontSize = 14.sp,
+                                color = cs.onSurfaceVariant,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
                     }
                 }
             }
-        }
 
         Spacer(modifier = Modifier.height(24.dp))
 
@@ -224,32 +239,6 @@ fun DevelopersScreen(onNavigateBack: () -> Unit = {}) {
     }
 }
 
-@Composable
-fun InfoChip(value: String, label: String, cs: ColorScheme) {
-    Card(
-        shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = cs.secondaryContainer.copy(alpha = 0.5f)
-        )
-    ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text(
-                value,
-                fontSize = 20.sp,
-                fontWeight = FontWeight.ExtraBold,
-                color = cs.onSecondaryContainer
-            )
-            Text(
-                label,
-                fontSize = 11.sp,
-                color = cs.onSecondaryContainer.copy(alpha = 0.7f)
-            )
-        }
-    }
-}
 
 @Composable
 fun TeamSectionHeader(title: String, icon: ImageVector, cs: ColorScheme) {

@@ -235,77 +235,7 @@ object MockCoinResults {
 }
 
 // ============================================
-// SCREENSHOT UTILITY FUNCTION
-// ============================================
-
-fun saveScreenshotToGallery(
-    context: Context,
-    view: android.view.View,
-    coinName: String,
-    onSuccess: () -> Unit,
-    onError: (String) -> Unit
-) {
-    try {
-        // Create bitmap from view
-        val bitmap = Bitmap.createBitmap(
-            view.width,
-            view.height,
-            Bitmap.Config.ARGB_8888
-        )
-        val canvas = Canvas(bitmap)
-        view.draw(canvas)
-
-        // Generate filename
-        val timestamp = System.currentTimeMillis()
-        val fileName = "Sinsilyo_${coinName.replace(" ", "_")}_$timestamp.jpg"
-
-        val outputStream: OutputStream?
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            // For Android 10 and above - use MediaStore
-            val values = ContentValues().apply {
-                put(MediaStore.Images.Media.DISPLAY_NAME, fileName)
-                put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
-                put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/Sinsilyo")
-            }
-
-            val uri = context.contentResolver.insert(
-                MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
-                values
-            )
-
-            outputStream = uri?.let { context.contentResolver.openOutputStream(it) }
-        } else {
-            // For Android 9 and below - use traditional file storage
-            val imagesDir = Environment.getExternalStoragePublicDirectory(
-                Environment.DIRECTORY_PICTURES
-            ).toString() + "/Sinsilyo"
-
-            val dir = File(imagesDir)
-            if (!dir.exists()) {
-                dir.mkdirs()
-            }
-
-            val image = File(dir, fileName)
-            outputStream = FileOutputStream(image)
-        }
-
-        outputStream?.use {
-            bitmap.compress(Bitmap.CompressFormat.JPEG, 95, it)
-            onSuccess()
-        } ?: run {
-            onError("Failed to create output stream")
-        }
-
-        bitmap.recycle()
-
-    } catch (e: Exception) {
-        onError(e.message ?: "Unknown error")
-    }
-}
-
-// ============================================
-// UPDATED: MAIN RESULT SCREEN WITH DOWNLOAD
+// UPDATED: MAIN RESULT SCREEN
 // ============================================
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -316,76 +246,19 @@ fun CoinResultScreen(
     capturedImagePath: String? = null,
     showLowConfidenceWarning: Boolean = false,
     onScanAgain: () -> Unit = {},
-    onBack: () -> Unit = {}
+    onBack: () -> Unit = {},
+    onViewHistory: () -> Unit = {}
 ) {
     val cs = MaterialTheme.colorScheme
     val context = LocalContext.current
     val view = LocalView.current
     var isVisible by remember { mutableStateOf(false) }
-    var isSaving by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         delay(100)
         isVisible = true
     }
 
-    // Storage permission launcher for Android 9 and below
-    val storagePermissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission(),
-        onResult = { granted ->
-            if (granted) {
-                Toast.makeText(context, "Permission granted! Try saving again.", Toast.LENGTH_SHORT).show()
-            } else {
-                Toast.makeText(context, "Storage permission denied", Toast.LENGTH_SHORT).show()
-            }
-        }
-    )
-
-    // Function to handle save
-    fun handleSaveResult() {
-        // Check if we need storage permission (Android 9 and below)
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
-            val hasPermission = ContextCompat.checkSelfPermission(
-                context,
-                Manifest.permission.WRITE_EXTERNAL_STORAGE
-            ) == PackageManager.PERMISSION_GRANTED
-
-            if (!hasPermission) {
-                storagePermissionLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
-                return
-            }
-        }
-
-        // Start saving
-        isSaving = true
-
-        // Add small delay to show saving state
-        view.postDelayed({
-            val coinName = "${coinResult.denomination}_${coinResult.country}_${coinResult.yearsOfMinting}"
-
-            saveScreenshotToGallery(
-                context = context,
-                view = view,
-                coinName = coinName,
-                onSuccess = {
-                    isSaving = false
-                    Toast.makeText(
-                        context,
-                        "Result saved to gallery!",
-                        Toast.LENGTH_LONG
-                    ).show()
-                },
-                onError = { error ->
-                    isSaving = false
-                    Toast.makeText(
-                        context,
-                        "Failed to save: $error",
-                        Toast.LENGTH_SHORT
-                    ).show()
-                }
-            )
-        }, 100)
-    }
 
     Box(modifier = Modifier.fillMaxSize()) {
         Column(
@@ -404,7 +277,9 @@ fun CoinResultScreen(
                     SuccessResultContent(
                         coinResult = coinResult,
                         capturedImagePath = capturedImagePath,
-                        isVisible = isVisible
+                        isVisible = isVisible,
+                        onScanAgain = onScanAgain,
+                        onViewHistory = onViewHistory
                     )
                 }
                 ResultType.NOT_NGC -> {
@@ -419,44 +294,9 @@ fun CoinResultScreen(
             }
         }
 
-        // Bottom buttons (only for SUCCESS)
-        if (resultType == ResultType.SUCCESS) {
-            BottomActionButtons(
-                onScanAgain = onScanAgain,
-                onSaveResult = ::handleSaveResult
-            )
-        }
-
         // Low confidence warning overlay
         if (showLowConfidenceWarning && resultType == ResultType.SUCCESS) {
             LowConfidenceBanner()
-        }
-
-        // Saving overlay
-        if (isSaving) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.7f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    CircularProgressIndicator(
-                        color = Color(0xFF4CAF50),
-                        modifier = Modifier.size(60.dp),
-                        strokeWidth = 6.dp
-                    )
-                    Text(
-                        "Saving result...",
-                        color = Color.White,
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-            }
         }
     }
 }
@@ -551,12 +391,14 @@ private fun TopBar(
     }
 }
 
-// SUCCESS RESULT CONTENT (No changes)
+// SUCCESS RESULT CONTENT
 @Composable
 private fun SuccessResultContent(
     coinResult: CoinResult,
     capturedImagePath: String?,
-    isVisible: Boolean
+    isVisible: Boolean,
+    onScanAgain: () -> Unit = {},
+    onViewHistory: () -> Unit = {}
 ) {
     val cs = MaterialTheme.colorScheme
 
@@ -575,7 +417,7 @@ private fun SuccessResultContent(
             )
         }
 
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(8.dp))
 
         AnimatedVisibility(
             visible = isVisible,
@@ -590,20 +432,34 @@ private fun SuccessResultContent(
                     color = cs.onBackground
                 )
 
-                ReferencePrice(coinResult.referencePrice)
+                DescriptionSection(coinResult.denomination)
                 CompositionSection(coinResult.composition)
                 SizeSection(
                     weight = coinResult.weight,
                     diameter = coinResult.diameter,
                     thickness = coinResult.thickness,
-                    sizeImageRes = coinResult.sizeImageRes // PASS THE IMAGE
+                    sizeImageRes = coinResult.sizeImageRes
                 )
                 LetteringSection(coinResult.obverseLettering, coinResult.reverseLettering)
                 AdditionalDetails(coinResult)
             }
         }
 
-        Spacer(modifier = Modifier.height(100.dp))
+        Spacer(modifier = Modifier.height(16.dp))
+
+        // Action buttons at bottom of scroll content
+        AnimatedVisibility(
+            visible = isVisible,
+            enter = fadeIn() + slideInVertically(),
+            modifier = Modifier.padding(horizontal = 16.dp)
+        ) {
+            InlineActionButtons(
+                onScanAgain = onScanAgain,
+                onViewHistory = onViewHistory
+            )
+        }
+
+        Spacer(modifier = Modifier.height(24.dp))
     }
 }
 
@@ -637,8 +493,8 @@ private fun HeroSection(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 40.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly,
+                    .padding(top = 28.dp, start = 28.dp, end = 28.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 // UPDATED: Obverse with real image
@@ -646,6 +502,9 @@ private fun HeroSection(
                     label = "Obverse",
                     imageRes = coinResult.obverseImageRes
                 )
+
+                // ✅ Add spacer to push coins to edges
+                Spacer(modifier = Modifier.width(20.dp))
 
                 // UPDATED: Reverse with real image
                 CoinImagePlaceholder(
@@ -785,24 +644,30 @@ private fun CapturedPhotoCircle(
 // ============================================
 
 @Composable
-private fun ReferencePrice(price: String) {
+private fun DescriptionSection(denomination: String) {
+    val description = when {
+        denomination.contains("1 peso", ignoreCase = true) ->
+            "The 1 peso coin is part of the New Generation Currency series introduced in 2017. It features José Rizal, the national hero of the Philippines, and showcases the Waling-waling orchid on its reverse."
+        denomination.contains("5 peso", ignoreCase = true) ->
+            "The 5 peso coin honors Emilio Aguinaldo, the first President of the Philippines. The reverse depicts the Malayan pit viper, a native Philippine snake species, representing the country's rich biodiversity."
+        denomination.contains("10 peso", ignoreCase = true) ->
+            "The 10 peso coin features Apolinario Mabini, known as the 'Brains of the Revolution'. Its distinctive bi-metallic design makes it easily recognizable among Philippine coins."
+        denomination.contains("20 peso", ignoreCase = true) ->
+            "The 20 peso coin, the highest denomination in the NGC series, features Manuel L. Quezon, the second President of the Philippines. Its golden color and larger size distinguish it from other circulating coins."
+        else ->
+            "This coin is part of the New Generation Currency (NGC) series, featuring Philippine heroes and national symbols. It represents modern Philippine numismatic design and heritage."
+    }
+
     InfoCard(
-        icon = Icons.Filled.Money,
-        title = "Reference price",
-        iconColor = Color(0xFFFFCA28)
+        icon = Icons.Filled.Description,
+        title = "About this coin",
+        iconColor = MaterialTheme.colorScheme.primary
     ) {
         Text(
-            price,
-            fontSize = 24.sp,
-            fontWeight = FontWeight.Bold,
-            color = Color(0xFFFFCA28)
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-        Text(
-            "The actual value of the coin may differ depending on its condition, luster, rarity, and other factors. This is a rough estimation.",
-            fontSize = 13.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            lineHeight = 18.sp
+            description,
+            fontSize = 14.sp,
+            color = MaterialTheme.colorScheme.onSurface,
+            lineHeight = 20.sp
         )
     }
 }
@@ -812,7 +677,7 @@ private fun CompositionSection(composition: String) {
     InfoCard(
         icon = Icons.Filled.Layers,
         title = "Composition",
-        iconColor = Color(0xFF8D6E63)
+        iconColor = MaterialTheme.colorScheme.onSecondaryContainer
     ) {
         Text(
             composition,
@@ -836,7 +701,7 @@ private fun SizeSection(
     InfoCard(
         icon = Icons.Filled.Straighten,
         title = "Size",
-        iconColor = Color(0xFF9C27B0)
+        iconColor = MaterialTheme.colorScheme.tertiary
     ) {
         // Just the image, no text details
         if (sizeImageRes != null) {
@@ -873,7 +738,7 @@ private fun LetteringSection(obverse: String, reverse: String) {
     InfoCard(
         icon = Icons.Filled.TextFields,
         title = "Lettering",
-        iconColor = Color(0xFF2196F3)
+        iconColor = MaterialTheme.colorScheme.primary
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Column {
@@ -914,7 +779,7 @@ private fun AdditionalDetails(coinResult: CoinResult) {
     InfoCard(
         icon = Icons.Filled.Info,
         title = "Additional Details",
-        iconColor = Color(0xFF757575)
+        iconColor = MaterialTheme.colorScheme.tertiary
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             DetailRow("Krause number:", coinResult.krauseNumber)
@@ -992,7 +857,7 @@ private fun InfoCard(
                 )
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(6.dp))
 
             content()
         }
@@ -1000,63 +865,60 @@ private fun InfoCard(
 }
 
 // ============================================
-// UPDATED: BOTTOM ACTION BUTTONS WITH DOWNLOAD
+// ============================================
+// INLINE ACTION BUTTONS (replaces floating buttons)
 // ============================================
 
 @Composable
-private fun BoxScope.BottomActionButtons(
+private fun InlineActionButtons(
     onScanAgain: () -> Unit,
-    onSaveResult: () -> Unit // Changed from onAddToCollection
+    onViewHistory: () -> Unit
 ) {
-    Surface(
-        modifier = Modifier
-            .align(Alignment.BottomCenter)
-            .fillMaxWidth(),
-        color = MaterialTheme.colorScheme.surface,
-        shadowElevation = 8.dp
+    val cs = MaterialTheme.colorScheme
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        val cs = MaterialTheme.colorScheme
-
-        Row(
+        // Scan Again Button
+        Button(
+            onClick = onScanAgain,
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            // Scan Again FAB
-            FloatingActionButton(
-                onClick = onScanAgain,
+                .size(56.dp),
+            colors = ButtonDefaults.buttonColors(
                 containerColor = cs.primary,
-                modifier = Modifier.size(56.dp)
-            ) {
-                Icon(
-                    Icons.Filled.CameraAlt,
-                    contentDescription = "Scan again",
-                    tint = Color.White
-                )
-            }
+                contentColor = cs.onPrimary
+            ),
+            shape = RoundedCornerShape(16.dp),
+            contentPadding = PaddingValues(0.dp)
+        ) {
+            Icon(
+                Icons.Filled.CameraAlt,
+                contentDescription = "Scan again",
+                modifier = Modifier.size(24.dp)
+            )
+        }
 
-            // Download/Save Result Button
-            Button(
-                onClick = onSaveResult,
-                modifier = Modifier
-                    .weight(1f)
-                    .height(56.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = Color(0xFF4CAF50), // Green color for download
-                    contentColor = Color.White
-                ),
-                shape = RoundedCornerShape(12.dp)
+        // View History Button
+        Button(
+            onClick = onViewHistory,
+            modifier = Modifier
+                .weight(1f)
+                .height(56.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                contentColor = MaterialTheme.colorScheme.onSecondary
+            ),
+            shape = RoundedCornerShape(12.dp)
+        ) {
+            Row(
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Icon(
-                    Icons.Filled.Download,
-                    contentDescription = "Download result",
-                    modifier = Modifier.size(20.dp)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    "Download Result",
+                    "View History",
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold
                 )

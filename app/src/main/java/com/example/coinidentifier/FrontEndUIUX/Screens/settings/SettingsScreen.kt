@@ -43,6 +43,7 @@
     // import com.example.coinidentifier.utils.HapticFeedbackHelper
     import com.example.coinidentifier.utils.SoundHelper
     import kotlinx.coroutines.launch
+    import com.example.coinidentifier.utils.HistoryManager
     
     
     @Composable
@@ -55,7 +56,8 @@
         currentCurrency: String = "PHP",
         onCurrencyChange: (String) -> Unit = {},
         onContactSupport: () -> Unit = {},
-        onSignOut: () -> Unit = {}
+        onSignOut: () -> Unit = {},
+        onClearHistory: (() -> Unit)? = null
     ) {
         val context = LocalContext.current
         val prefs = context.getSharedPreferences("coin_app_prefs", Context.MODE_PRIVATE)
@@ -210,19 +212,6 @@
             )
     
             SettingsItem(
-                icon = Icons.Outlined.History,
-                title = "History Limit",
-                value = "Keep last 100 scans",
-                onClick = {
-                    Toast.makeText(
-                        context,
-                        "Automatically keeps your 100 most recent scans",
-                        Toast.LENGTH_SHORT
-                    ).show()
-                }
-            )
-    
-            SettingsItem(
                 icon = Icons.Outlined.Delete,
                 title = "Clear Scan History",
                 onClick = {
@@ -367,41 +356,61 @@
                 }
             )
         }
-    
+
         if (showClearHistoryDialog) {
             AlertDialog(
                 onDismissRequest = { showClearHistoryDialog = false },
                 containerColor = MaterialTheme.colorScheme.surface,
-                title = { Text("Clear Scan History?", color = MaterialTheme.colorScheme.primary) },
+                title = {
+                    Text(
+                        "Clear Scan History?",
+                        color = MaterialTheme.colorScheme.error,
+                        fontWeight = FontWeight.Bold
+                    )
+                },
                 text = {
                     Column {
-                        Text("This will permanently delete:", color = MaterialTheme.colorScheme.onSurface)
-                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            "This will permanently delete:",
+                            color = MaterialTheme.colorScheme.onSurface,
+                            fontWeight = FontWeight.Medium
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
+
                         Text("• All scan history records", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text("• Coin identification logs", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text("This action cannot be undone.",
+                        Text("• Captured coin images", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("• Coin identification details", color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Text(
+                            "⚠️ This action cannot be undone.",
                             color = MaterialTheme.colorScheme.error,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium)
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold
+                        )
                     }
                 },
                 confirmButton = {
                     TextButton(
                         onClick = {
-                            // Clear scan history from SharedPreferences
-                            val prefs = context.getSharedPreferences("coin_app_prefs", Context.MODE_PRIVATE)
-                            prefs.edit().apply {
-                                remove("scan_history")
-                                putString("scan_history", "[]") // Empty JSON array
-                                apply()
-                            }
-    
+                            HistoryManager.clearHistory(context)
+                            onClearHistory?.invoke() // ✅ Notify MainActivity
+
                             showClearHistoryDialog = false
                             if (soundEnabled) soundHelper.playSuccessSound()
-                            Toast.makeText(context, "Scan history cleared successfully!", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(
+                                context,
+                                "✓ History cleared!",
+                                Toast.LENGTH_SHORT
+                            ).show()
                         }
-                    ) { Text("Delete", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold) }
+                    ) {
+                        Text(
+                            "Delete All",
+                            color = MaterialTheme.colorScheme.error,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                 },
                 dismissButton = {
                     TextButton(onClick = { showClearHistoryDialog = false }) {

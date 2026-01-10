@@ -3,6 +3,7 @@ package com.example.coinidentifier.FrontEndUIUX.Screens.auth
 
 
 import android.content.Context
+import android.util.Log
 import android.widget.Toast
 import androidx.compose.animation.*
 import androidx.compose.foundation.BorderStroke
@@ -42,6 +43,7 @@ import com.example.coinidentifier.FrontEndUIUX.Theme.CoinTextDark
 import com.example.coinidentifier.FrontEndUIUX.Screens.home.SubtitleStyle
 import com.example.coinidentifier.FrontEndUIUX.Screens.home.TitleStyle
 import com.example.coinidentifier.backend.auth.AuthState
+import com.example.coinidentifier.backend.services.HistorySyncService
 import com.example.coinidentifier.backend.services.SupabaseAuthService
 import kotlinx.coroutines.launch
 
@@ -261,6 +263,7 @@ fun LoginForm(onBack: () -> Unit, onGoToSignUp: () -> Unit, onSubmit: () -> Unit
                         val result = SupabaseAuthService.signIn(email, password)
                         result.fold(
                             onSuccess = { user ->
+
                                 // Update sign-in state in SharedPreferences
                                 val prefs = context.getSharedPreferences("coin_app_prefs", Context.MODE_PRIVATE)
                                 prefs.edit().apply {
@@ -270,9 +273,28 @@ fun LoginForm(onBack: () -> Unit, onGoToSignUp: () -> Unit, onSubmit: () -> Unit
                                     apply()
                                 }
 
+
+
                                 // Update AuthState (this will automatically set isLoggedIn = true)
                                 AuthState.setUser(user)
                                 AuthState.UserAuthState.hasSkippedLogin.value = false
+
+                                try {
+                                    val syncService = HistorySyncService(context)
+                                    syncService.syncFromCloud().fold(
+                                        onSuccess = { count ->
+                                            Log.d("Auth", "✅ Synced $count captures from cloud")
+                                        },
+                                        onFailure = { error ->
+                                            Log.e("Auth", "⚠️ Sync failed: ${error.message}")
+                                            // Don't block login if sync fails
+                                        }
+                                    )
+                                } catch (e: Exception) {
+                                    Log.e("Auth", "⚠️ Sync error: ${e.message}")
+                                    // Don't block login if sync fails
+                                }
+
 
                                 val emailText = user.email ?: "User"
                                 Toast.makeText(
@@ -282,12 +304,15 @@ fun LoginForm(onBack: () -> Unit, onGoToSignUp: () -> Unit, onSubmit: () -> Unit
                                 ).show()
                                 onSubmit()
                                 return@fold
+
                             },
                             onFailure = { error ->
                                 errorMessage = error.message ?: "Login failed"
                                 isLoading = false
                             }
+
                         )
+
                     } catch (e: Exception) {
                         errorMessage = e.message ?: "An error occurred"
                         isLoading = false
@@ -418,6 +443,23 @@ fun SignUpForm(onBack: () -> Unit, onGoToLogin: () -> Unit, onSubmit: () -> Unit
                                 // Update AuthState (this will automatically set isLoggedIn = true)
                                 AuthState.setUser(user)
                                 AuthState.UserAuthState.hasSkippedLogin.value = false
+
+
+                                try {
+                                    val syncService = HistorySyncService(context)
+                                    syncService.syncFromCloud().fold(
+                                        onSuccess = { count ->
+                                            Log.d("Auth", "✅ Synced $count captures from cloud")
+                                        },
+                                        onFailure = { error ->
+                                            Log.e("Auth", "⚠️ Sync failed: ${error.message}")
+                                            // Don't block login if sync fails
+                                        }
+                                    )
+                                } catch (e: Exception) {
+                                    Log.e("Auth", "⚠️ Sync error: ${e.message}")
+                                    // Don't block login if sync fails
+                                }
 
                                 val emailText = user.email ?: "User"
                                 Toast.makeText(

@@ -1,7 +1,6 @@
 package com.example.coinidentifier.FrontEndUIUX.Screens.profile
 
 import android.net.Uri
-import android.util.Log
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -34,13 +33,13 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.navigation.NavHostController
 import coil.compose.rememberAsyncImagePainter
+import com.example.coinidentifier.BuildConfig
 import com.example.coinidentifier.backend.auth.AuthState
 import com.example.coinidentifier.backend.services.SupabaseManager
 import io.github.jan.supabase.gotrue.auth
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Columns
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.Serializable
 
 // Define a data class for profile
@@ -60,8 +59,8 @@ data class Profile(
 @Composable
 fun ProfileScreen(
     navController: NavHostController,
-    onGoToAuth: () -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onGoToAuth: () -> Unit
 ) {
     val cs = MaterialTheme.colorScheme
     val context = LocalContext.current
@@ -94,8 +93,6 @@ fun ProfileScreen(
 
     // Load user profile from Supabase
     LaunchedEffect(authUser) {
-        Log.d("ProfileScreen", "Auth user: $authUser")
-        Log.d("ProfileScreen", "Auth user ID: ${authUser?.id}")
         isLoading = true
         loadError = null
 
@@ -113,7 +110,6 @@ fun ProfileScreen(
         }
 
         try {
-            withTimeout(10000) { // 10 second timeout
             // Fetch profile from Supabase
             val profile = supabaseClient.postgrest
                 .from("profiles")
@@ -121,9 +117,6 @@ fun ProfileScreen(
                     filter { eq("id", authUser!!.id) }
                 }
                 .decodeSingleOrNull<Profile>()
-
-            Log.d("ProfileScreen", "Fetched profile: $profile")
-            Log.d("ProfileScreen", "User ID: ${authUser!!.id}")
 
             if (profile != null) {
                 userProfile = profile
@@ -162,14 +155,11 @@ fun ProfileScreen(
                 userProfile = createdProfile
                 email = authUser?.email ?: ""
             }
-                }
         } catch (e: Exception) {
             loadError = e.message
-            Log.e("ProfileScreen", "Error loading profile: $loadError", e)
-            e.printStackTrace()
             Toast.makeText(
                 context,
-                "Failed to load profile: $loadError",
+                "Failed to load profile: ${e.message}",
                 Toast.LENGTH_LONG
             ).show()
         } finally {
@@ -186,26 +176,46 @@ fun ProfileScreen(
                 isUploadingPhoto = true
                 try {
                     authUser?.let { user ->
-                        supabaseClient.postgrest
-                            .from("profiles")
-                            .update(
-                                mapOf("avatar_url" to it.toString())
-                            ) {
-                                filter { eq("id", user.id) }
-                            }
+                        // Read the image bytes from URI
+                        val inputStream = context.contentResolver.openInputStream(it)
+                        val bytes = inputStream?.readBytes()
+                        inputStream?.close()
 
-                        profilePhotoUri = it.toString()
-                        Toast.makeText(
-                            context,
-                            "Photo updated successfully!",
-                            Toast.LENGTH_SHORT
-                        ).show()
+                        if (bytes != null) {
+                            // Upload to Supabase Storage
+                            val fileName = "avatars/${user.id}/avatar_${System.currentTimeMillis()}.jpg"
+
+                            SupabaseManager.storage
+                                .from(BuildConfig.SUPABASE_BUCKET_NAME)
+                                .upload(fileName, bytes)
+
+                            // Get the public URL
+                            val publicUrl = SupabaseManager.storage
+                                .from(BuildConfig.SUPABASE_BUCKET_NAME)
+                                .publicUrl(fileName)
+
+                            // Update profile with the public URL
+                            SupabaseManager.postgrest
+                                .from("profiles")
+                                .update(
+                                    mapOf("avatar_url" to publicUrl)
+                                ) {
+                                    filter { eq("id", user.id) }
+                                }
+
+                            profilePhotoUri = publicUrl
+                            Toast.makeText(
+                                context,
+                                "Photo updated successfully!",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
                     }
                 } catch (e: Exception) {
                     Toast.makeText(
                         context,
                         "Failed to save photo: ${e.message}",
-                        Toast.LENGTH_SHORT
+                        Toast.LENGTH_LONG
                     ).show()
                 } finally {
                     isUploadingPhoto = false
@@ -223,26 +233,46 @@ fun ProfileScreen(
                 isUploadingPhoto = true
                 try {
                     authUser?.let { user ->
-                        supabaseClient.postgrest
-                            .from("profiles")
-                            .update(
-                                mapOf("avatar_url" to tempCameraUri.toString())
-                            ) {
-                                filter { eq("id", user.id) }
-                            }
+                        // Read the image bytes from URI
+                        val inputStream = context.contentResolver.openInputStream(tempCameraUri!!)
+                        val bytes = inputStream?.readBytes()
+                        inputStream?.close()
 
-                        profilePhotoUri = tempCameraUri.toString()
-                        Toast.makeText(
-                            context,
-                            "Photo captured successfully!",
-                            Toast.LENGTH_SHORT
-                        ).show()
+                        if (bytes != null) {
+                            // Upload to Supabase Storage
+                            val fileName = "avatars/${user.id}/avatar_${System.currentTimeMillis()}.jpg"
+
+                            SupabaseManager.storage
+                                .from(BuildConfig.SUPABASE_BUCKET_NAME)
+                                .upload(fileName, bytes)
+
+                            // Get the public URL
+                            val publicUrl = SupabaseManager.storage
+                                .from(BuildConfig.SUPABASE_BUCKET_NAME)
+                                .publicUrl(fileName)
+
+                            // Update profile with the public URL
+                            SupabaseManager.postgrest
+                                .from("profiles")
+                                .update(
+                                    mapOf("avatar_url" to publicUrl)
+                                ) {
+                                    filter { eq("id", user.id) }
+                                }
+
+                            profilePhotoUri = publicUrl
+                            Toast.makeText(
+                                context,
+                                "Photo captured successfully!",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
                     }
                 } catch (e: Exception) {
                     Toast.makeText(
                         context,
                         "Failed to save photo: ${e.message}",
-                        Toast.LENGTH_SHORT
+                        Toast.LENGTH_LONG
                     ).show()
                 } finally {
                     isUploadingPhoto = false
@@ -250,7 +280,6 @@ fun ProfileScreen(
             }
         }
     }
-
     // Save profile data to Supabase
     fun saveProfile() {
         scope.launch {
@@ -744,7 +773,7 @@ fun ProfileScreen(
                                         "Account deleted successfully",
                                         Toast.LENGTH_SHORT
                                     ).show()
-                                    onGoToAuth()
+                                    onBack()
                                 }
                             } catch (e: Exception) {
                                 Toast.makeText(
@@ -794,6 +823,17 @@ fun ProfileScreen(
                 scope.launch {
                     try {
                         authUser?.let { user ->
+                            if (profilePhotoUri != null) {
+                                try {
+                                    // Extract filename from URL
+                                    val fileName = profilePhotoUri!!.substringAfterLast("/")
+                                    SupabaseManager.storage
+                                        .from(BuildConfig.SUPABASE_BUCKET_NAME)
+                                        .delete(fileName)
+                                } catch (e: Exception) {
+                                    // Ignore deletion errors
+                                }
+                            }
                             supabaseClient.postgrest
                                 .from("profiles")
                                 .update(mapOf("avatar_url" to null)) {

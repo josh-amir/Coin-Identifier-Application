@@ -16,22 +16,6 @@ import io.ktor.client.statement.*
 import io.ktor.http.*
 
 @Serializable
-data class CoinCapture(
-    val id: String,
-    val coin_name: String,
-    val reference_price: String,
-    val country: String?,
-    val year: String?,
-    val denomination: String?,
-    val confidence: Float?,
-    val image_url: String,
-    val local_path: String?,
-    val collection_id: String?,
-    val created_at: String,
-    val updated_at: String
-)
-
-@Serializable
 data class InsertCoinCaptureRequest(
     val coin_name: String,
     val reference_price: String,

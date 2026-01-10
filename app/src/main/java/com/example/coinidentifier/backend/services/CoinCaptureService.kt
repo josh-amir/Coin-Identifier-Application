@@ -3,6 +3,8 @@ package com.example.coinidentifier.backend.services
 import android.content.Context
 import android.util.Log
 import com.example.coinidentifier.BuildConfig
+import com.example.coinidentifier.CoinResult
+import com.example.coinidentifier.MockCoinResults
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -12,22 +14,25 @@ import io.ktor.client.call.*
 import io.ktor.client.request.*
 import io.ktor.client.statement.*
 import io.ktor.http.*
-import kotlinx.serialization.builtins.ListSerializer
+import io.ktor.client.engine.okhttp.*
+import io.ktor.client.plugins.contentnegotiation.*
+import io.ktor.serialization.kotlinx.json.*
 
 @Serializable
 data class CoinCapture(
-    val id: String,
+    val id: String? = null,
+    val user_id: String? = null,
     val coin_name: String,
     val reference_price: String,
-    val country: String?,
-    val year: String?,
-    val denomination: String?,
-    val confidence: Float?,
-    val image_url: String,
-    val local_path: String?,
-    val collection_id: String?,
-    val created_at: String,
-    val updated_at: String
+    val country: String? = null,
+    val year: String? = null,
+    val denomination: String? = null,
+    val confidence: Float? = null,
+    val image_url: String? = null,
+    val local_path: String? = null,
+    val collection_id: String? = null,
+    val created_at: String? = null,
+    val updated_at: String? = null
 )
 
 @Serializable
@@ -46,40 +51,15 @@ data class InsertCoinCaptureRequest(
 class CoinCaptureService(private val context: Context) {
     companion object {
         private const val TAG = "CoinCaptureService"
-        private val supabaseUrl = BuildConfig.SUPABASE_URL
-        private val supabaseKey = BuildConfig.SUPABASE_ANON_KEY
-    }
-    private val client = HttpClient {
-        // Ktor configuration
     }
 
-    private val json = Json {
-        ignoreUnknownKeys = true
-        isLenient = true
-    }
-
-    suspend fun getAllCoinCaptures(
-        accessToken: String
-    ): Result<List<CoinCapture>> = withContext(Dispatchers.IO) {
-        try {
-            // Use the class properties directly (not from companion object)
-            val response: HttpResponse = client.get("${BuildConfig.SUPABASE_URL}/rest/v1/coin_captures") {
-                headers {
-                    append("apikey", BuildConfig.SUPABASE_ANON_KEY)
-                    append("Authorization", "Bearer $accessToken")
-                }
-                url {
-                    parameters.append("order", "created_at.desc")
-                }
-            }
-
-            if (response.status.isSuccess()) {
-                Result.success(response.body<List<CoinCapture>>())
-            } else {
-                Result.failure(Exception(response.bodyAsText()))
-            }
-        } catch (e: Exception) {
-            Result.failure(e)
+    private val client = HttpClient(OkHttp) {
+        install(ContentNegotiation) {
+            json(Json {
+                ignoreUnknownKeys = true
+                isLenient = true
+                prettyPrint = true
+            })
         }
     }
 
@@ -111,10 +91,12 @@ class CoinCaptureService(private val context: Context) {
                 collection_id = collectionId
             )
 
-            val response: HttpResponse = client.post("$supabaseUrl/rest/v1/coin_captures") {
+            Log.d(TAG, "📤 Saving capture: $coinName")
+
+            val response: HttpResponse = client.post("${BuildConfig.SUPABASE_URL}/rest/v1/coin_captures") {
                 contentType(ContentType.Application.Json)
                 headers {
-                    append("apikey", supabaseKey)
+                    append("apikey", BuildConfig.SUPABASE_ANON_KEY)
                     append("Authorization", "Bearer $accessToken")
                     append("Prefer", "return=representation")
                 }
@@ -124,17 +106,18 @@ class CoinCaptureService(private val context: Context) {
             if (response.status.isSuccess()) {
                 val captures = response.body<List<CoinCapture>>()
                 if (captures.isNotEmpty()) {
+                    Log.d(TAG, "✅ Capture saved successfully")
                     Result.success(captures.first())
                 } else {
                     Result.failure(Exception("No data returned from insert"))
                 }
             } else {
                 val errorText = response.bodyAsText()
-                Log.e("CoinCaptureService", "Save failed: $errorText")
+                Log.e(TAG, "❌ Save failed: $errorText")
                 Result.failure(Exception("Failed to save: $errorText"))
             }
         } catch (e: Exception) {
-            Log.e("CoinCaptureService", "Save error: ${e.message}", e)
+            Log.e(TAG, "❌ Save error: ${e.message}", e)
             Result.failure(e)
         }
     }
@@ -142,61 +125,74 @@ class CoinCaptureService(private val context: Context) {
     /**
      * Get all coin captures for a user
      */
-    suspend fun getUserCoinCaptures(accessToken: String, userId: String): Result<List<CoinCapture>> = withContext(Dispatchers.IO) {
+    suspend fun getUserCoinCaptures(
+        accessToken: String,
+        userId: String
+    ): Result<List<CoinCapture>> = withContext(Dispatchers.IO) {
         try {
-            val response: HttpResponse = client.get("$supabaseUrl/rest/v1/coin_captures") {
+            Log.d(TAG, "📥 Fetching captures for user: $userId")
+
+            val response: HttpResponse = client.get("${BuildConfig.SUPABASE_URL}/rest/v1/coin_captures") {
                 headers {
-                    append("apikey", supabaseKey)
+                    append("apikey", BuildConfig.SUPABASE_ANON_KEY)
                     append("Authorization", "Bearer $accessToken")
                 }
                 url {
                     parameters.append("user_id", "eq.$userId")
                     parameters.append("order", "created_at.desc")
-                    parameters.append("limit", "50") // Limit results
+                    parameters.append("limit", "100")
                 }
             }
 
             if (response.status.isSuccess()) {
                 val captures = response.body<List<CoinCapture>>()
-                Log.d("CoinCaptureService", "Fetched ${captures.size} coin captures")
+                Log.d(TAG, "✅ Fetched ${captures.size} coin captures")
                 Result.success(captures)
             } else {
                 val errorText = response.bodyAsText()
-                Log.e("CoinCaptureService", "Fetch failed: $errorText")
+                Log.e(TAG, "❌ Fetch failed: $errorText")
                 Result.failure(Exception("Failed to fetch: $errorText"))
             }
         } catch (e: Exception) {
-            Log.e("CoinCaptureService", "Fetch error: ${e.message}", e)
+            Log.e(TAG, "❌ Fetch error: ${e.message}", e)
             Result.failure(e)
         }
     }
 
     /**
-     * Get coin captures by collection
+     * Delete a coin capture
      */
-    suspend fun getCoinCapturesByCollection(accessToken: String, collectionId: String): Result<List<CoinCapture>> = withContext(Dispatchers.IO) {
+    suspend fun deleteCoinCapture(
+        accessToken: String,
+        captureId: String
+    ): Result<Unit> = withContext(Dispatchers.IO) {
         try {
-            val response: HttpResponse = client.get("$supabaseUrl/rest/v1/coin_captures") {
+            val response: HttpResponse = client.delete("${BuildConfig.SUPABASE_URL}/rest/v1/coin_captures") {
                 headers {
-                    append("apikey", supabaseKey)
+                    append("apikey", BuildConfig.SUPABASE_ANON_KEY)
                     append("Authorization", "Bearer $accessToken")
                 }
-                parameter("collection_id", "eq.$collectionId")
-                parameter("order", "created_at.desc")
+                parameter("id", "eq.$captureId")
             }
 
             if (response.status.isSuccess()) {
-                val captures = response.body<List<CoinCapture>>()
-                Result.success(captures)
+                Log.d(TAG, "✅ Capture deleted")
+                Result.success(Unit)
             } else {
-                Result.failure(Exception("Failed to fetch collection coins"))
+                Result.failure(Exception("Failed to delete capture"))
             }
         } catch (e: Exception) {
             Result.failure(e)
         }
     }
 
-    suspend fun deleteAllUserCaptures(accessToken: String, userId: String): Result<Unit> = withContext(Dispatchers.IO) {
+    /**
+     * Delete all captures for a user
+     */
+    suspend fun deleteAllUserCaptures(
+        accessToken: String,
+        userId: String
+    ): Result<Unit> = withContext(Dispatchers.IO) {
         try {
             val response: HttpResponse = client.delete("${BuildConfig.SUPABASE_URL}/rest/v1/coin_captures") {
                 headers {
@@ -215,52 +211,85 @@ class CoinCaptureService(private val context: Context) {
             Result.failure(e)
         }
     }
-    /**
-     * Update collection for a coin capture
-     */
-    suspend fun updateCoinCollection(accessToken: String, captureId: String, collectionId: String?): Result<Unit> = withContext(Dispatchers.IO) {
-        try {
-            val response: HttpResponse = client.patch("$supabaseUrl/rest/v1/coin_captures") {
-                contentType(ContentType.Application.Json)
-                headers {
-                    append("apikey", supabaseKey)
-                    append("Authorization", "Bearer $accessToken")
-                }
-                parameter("id", "eq.$captureId")
-                setBody(mapOf("collection_id" to collectionId))
-            }
+}
 
-            if (response.status.isSuccess()) {
-                Result.success(Unit)
-            } else {
-                Result.failure(Exception("Failed to update collection"))
-            }
-        } catch (e: Exception) {
-            Result.failure(e)
+/**
+ * Extension function to convert CoinCapture to CoinResult
+ */
+fun CoinCapture.toCoinResult(): CoinResult {
+    return when {
+        this.coin_name.contains("1", ignoreCase = true)
+                || this.coin_name.contains("one", ignoreCase = true)
+                || this.coin_name.contains("₱1") -> {
+            MockCoinResults.getOnePeso().copy(
+                confidence = this.confidence ?: 0.95f,
+                referencePrice = this.reference_price,
+                country = this.country ?: "Philippines",
+                yearsOfMinting = this.year ?: "Unknown"
+            )
+        }
+        this.coin_name.contains("5", ignoreCase = true)
+                || this.coin_name.contains("five", ignoreCase = true)
+                || this.coin_name.contains("₱5") -> {
+            MockCoinResults.getFivePeso().copy(
+                confidence = this.confidence ?: 0.94f,
+                referencePrice = this.reference_price,
+                country = this.country ?: "Philippines",
+                yearsOfMinting = this.year ?: "Unknown"
+            )
+        }
+        this.coin_name.contains("10", ignoreCase = true)
+                || this.coin_name.contains("ten", ignoreCase = true)
+                || this.coin_name.contains("₱10") -> {
+            MockCoinResults.getTenPeso().copy(
+                confidence = this.confidence ?: 0.96f,
+                referencePrice = this.reference_price,
+                country = this.country ?: "Philippines",
+                yearsOfMinting = this.year ?: "Unknown"
+            )
+        }
+        this.coin_name.contains("20", ignoreCase = true)
+                || this.coin_name.contains("twenty", ignoreCase = true)
+                || this.coin_name.contains("₱20") -> {
+            MockCoinResults.getTwentyPeso().copy(
+                confidence = this.confidence ?: 0.98f,
+                referencePrice = this.reference_price,
+                country = this.country ?: "Philippines",
+                yearsOfMinting = this.year ?: "Unknown"
+            )
+        }
+        else -> {
+            CoinResult(
+                denomination = this.coin_name,
+                denominationSymbol = getDenominationSymbol(this.coin_name),
+                country = this.country ?: "Philippines",
+                yearsOfMinting = this.year ?: "Unknown",
+                period = "Republic of the Philippines",
+                coinType = "Circulation coins",
+                composition = "Unknown",
+                weight = "Unknown",
+                diameter = "Unknown",
+                thickness = "Unknown",
+                edge = "Unknown",
+                shape = "Round",
+                obverseLettering = "Cannot read lettering",
+                reverseLettering = "Cannot read lettering",
+                krauseNumber = "Unknown",
+                isNGC = false,
+                confidence = this.confidence ?: 0.5f,
+                referencePrice = this.reference_price
+            )
         }
     }
+}
 
-    /**
-     * Delete a coin capture
-     */
-    suspend fun deleteCoinCapture(accessToken: String, captureId: String): Result<Unit> = withContext(Dispatchers.IO) {
-        try {
-            val response: HttpResponse = client.delete("$supabaseUrl/rest/v1/coin_captures") {
-                headers {
-                    append("apikey", supabaseKey)
-                    append("Authorization", "Bearer $accessToken")
-                }
-                parameter("id", "eq.$captureId")
-            }
-
-            if (response.status.isSuccess()) {
-                Result.success(Unit)
-            } else {
-                Result.failure(Exception("Failed to delete capture"))
-            }
-        } catch (e: Exception) {
-            Result.failure(e)
-        }
+private fun getDenominationSymbol(coinName: String): String {
+    return when {
+        coinName.contains("1", ignoreCase = true) -> "₱1"
+        coinName.contains("5", ignoreCase = true) -> "₱5"
+        coinName.contains("10", ignoreCase = true) -> "₱10"
+        coinName.contains("20", ignoreCase = true) -> "₱20"
+        else -> "?"
     }
 }
 
@@ -283,7 +312,6 @@ class LocalCoinStorage(private val context: Context) {
         val localPath: String,
         val timestamp: Long
     )
-
 
     fun saveLocal(
         coinName: String,
@@ -313,37 +341,31 @@ class LocalCoinStorage(private val context: Context) {
         val toSave = captures.take(100)
 
         val jsonString = json.encodeToString(
-            ListSerializer(LocalCoinCapture.serializer()),
+            kotlinx.serialization.builtins.ListSerializer(LocalCoinCapture.serializer()),
             toSave
         )
 
         prefs.edit().putString("captures", jsonString).apply()
+        Log.d("LocalCoinStorage", "✅ Saved locally: $coinName")
 
         return capture
     }
-
-
-
-    fun clearAll() {
-        prefs.edit().clear().apply()
-    }
-
 
     fun getAll(): List<LocalCoinCapture> {
         val jsonString = prefs.getString("captures", null) ?: return emptyList()
         return try {
             json.decodeFromString(
-                ListSerializer(LocalCoinCapture.serializer()),
+                kotlinx.serialization.builtins.ListSerializer(LocalCoinCapture.serializer()),
                 jsonString
             )
         } catch (e: Exception) {
+            Log.e("LocalCoinStorage", "Failed to parse local captures", e)
             emptyList()
         }
     }
 
     fun clear() {
         prefs.edit().clear().apply()
+        Log.d("LocalCoinStorage", "🗑️ Cleared all local captures")
     }
-
 }
-

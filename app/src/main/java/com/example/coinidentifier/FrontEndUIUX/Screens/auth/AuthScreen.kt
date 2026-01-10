@@ -46,6 +46,7 @@ import com.example.coinidentifier.backend.auth.AuthState
 import com.example.coinidentifier.backend.services.HistorySyncService
 import com.example.coinidentifier.backend.services.SupabaseAuthService
 import kotlinx.coroutines.launch
+import com.example.coinidentifier.backend.services.AuthManager
 
 @OptIn(ExperimentalAnimationApi::class)
 @Composable
@@ -279,6 +280,15 @@ fun LoginForm(onBack: () -> Unit, onGoToSignUp: () -> Unit, onSubmit: () -> Unit
                                 AuthState.setUser(user)
                                 AuthState.UserAuthState.hasSkippedLogin.value = false
 
+                                val authManager = AuthManager(context)
+                                authManager.saveSession(
+                                    userId = user.id,
+                                    email = user.email,
+                                    accessToken = "valid_token_${System.currentTimeMillis()}", // Replace with actual token from Supabase
+                                    refreshToken = null // Add if available from Supabase
+                                )
+
+
                                 try {
                                     val syncService = HistorySyncService(context)
                                     syncService.syncFromCloud().fold(
@@ -443,6 +453,20 @@ fun SignUpForm(onBack: () -> Unit, onGoToLogin: () -> Unit, onSubmit: () -> Unit
                                 // Update AuthState (this will automatically set isLoggedIn = true)
                                 AuthState.setUser(user)
                                 AuthState.UserAuthState.hasSkippedLogin.value = false
+
+                                try {
+                                    val syncService = HistorySyncService(context)
+                                    syncService.syncFromCloud().fold(
+                                        onSuccess = { count ->
+                                            Log.d("Auth", "✅ Synced $count captures from cloud")
+                                        },
+                                        onFailure = { error ->
+                                            Log.e("Auth", "⚠️ Sync failed: ${error.message}")
+                                        }
+                                    )
+                                } catch (e: Exception) {
+                                    Log.e("Auth", "⚠️ Sync error: ${e.message}")
+                                }
 
 
                                 try {

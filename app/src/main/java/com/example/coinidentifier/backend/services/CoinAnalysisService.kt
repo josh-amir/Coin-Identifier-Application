@@ -10,6 +10,8 @@ import com.example.coinidentifier.MockCoinResults
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.tensorflow.lite.Interpreter
 import java.io.File
 import java.io.FileInputStream
@@ -18,6 +20,7 @@ import java.nio.ByteOrder
 import java.nio.MappedByteBuffer
 import java.nio.channels.FileChannel
 import java.util.Calendar
+import java.util.concurrent.atomic.AtomicInteger
 
 data class CoinPrediction(
     val coinType: String,
@@ -44,9 +47,43 @@ class CoinAnalysisService(context: Context) {
     private val NUM_THREADS = 4
     private val CONFIDENCE_THRESHOLD = 0.80f
 
-    // REMOVED: EfficientNet constants - not needed!
-    // Your model expects RAW [0-255] values
+    // 🆕 Add mutex to prevent concurrent analysis
+    private val analysisMutex = Mutex()
 
+    // 🆕 Track analysis count for debugging
+    private val analysisCounter = AtomicInteger(0)
+
+    // 🆕 Track last analysis time to enforce minimum delay
+    @Volatile
+    private var lastAnalysisTime = 0L
+    private val MIN_ANALYSIS_INTERVAL_MS = 500L // Minimum 500ms between analyses
+
+    @Volatile
+    private var tfliteInterpreter: Interpreter? = null
+
+    init {
+        try {
+            val model = loadModelFile("coin_model_fixed.tflite")
+            val options = Interpreter.Options().apply {
+                setNumThreads(NUM_THREADS)
+                try {
+                    setUseNNAPI(true)
+                } catch (e: Exception) {
+                    Log.w(TAG, "NNAPI not available: ${e.message}")
+                }
+            }
+            tfliteInterpreter = Interpreter(model, options)
+            Log.d(TAG, "✅ Model loaded successfully!")
+
+            // Log model input/output shapes
+            val inputShape = tfliteInterpreter?.getInputTensor(0)?.shape()
+            val outputShape = tfliteInterpreter?.getOutputTensor(0)?.shape()
+            Log.d(TAG, "📊 Model input shape: ${inputShape?.contentToString()}")
+            Log.d(TAG, "📊 Model output shape: ${outputShape?.contentToString()}")
+        } catch (e: Exception) {
+            Log.e(TAG, "❌ Failed to load model: ${e.message}", e)
+        }
+    }
 
     private fun isImageBlurry(bitmap: Bitmap): Boolean {
         // Convert to grayscale manually
@@ -90,28 +127,7 @@ class CoinAnalysisService(context: Context) {
 
         Log.d(TAG, "📉 Blur variance: %.2f".format(variance))
 
-        // Threshold — tune if needed
         return variance < 120.0
-    }
-
-
-    @Volatile
-    private var tfliteInterpreter: Interpreter? = null
-
-    init {
-        try {
-            val model = loadModelFile("coin_model_fixed.tflite")
-            tfliteInterpreter = Interpreter(model)
-            Log.d(TAG, "✅ Model loaded successfully!")
-
-            // Log model input/output shapes
-            val inputShape = tfliteInterpreter?.getInputTensor(0)?.shape()
-            val outputShape = tfliteInterpreter?.getOutputTensor(0)?.shape()
-            Log.d(TAG, "📊 Model input shape: ${inputShape?.contentToString()}")
-            Log.d(TAG, "📊 Model output shape: ${outputShape?.contentToString()}")
-        } catch (e: Exception) {
-            Log.e(TAG, "❌ Failed to load model: ${e.message}", e)
-        }
     }
 
     private fun loadModelFile(filename: String): ByteBuffer {
@@ -124,7 +140,7 @@ class CoinAnalysisService(context: Context) {
     }
 
     private fun getInterpreter(): Interpreter? {
-        tfliteInterpreter?.let { return it }  // return if already loaded
+        tfliteInterpreter?.let { return it }
 
         return try {
             val buffer = loadModelFileFromAssets(MODEL_FILE_NAME) ?: run {
@@ -208,7 +224,6 @@ class CoinAnalysisService(context: Context) {
         val srcH = src.height
         if (srcW == targetW && srcH == targetH) return src
 
-        // Scale to cover target size (matches Python's ImageOps.fit)
         val scale = maxOf(
             targetW.toFloat() / srcW.toFloat(),
             targetH.toFloat() / srcH.toFloat()
@@ -218,7 +233,6 @@ class CoinAnalysisService(context: Context) {
 
         val scaled = Bitmap.createScaledBitmap(src, scaledW, scaledH, true)
 
-        // Center crop
         val x = (scaledW - targetW) / 2
         val y = (scaledH - targetH) / 2
         return Bitmap.createBitmap(
@@ -230,26 +244,18 @@ class CoinAnalysisService(context: Context) {
         )
     }
 
-    /**
-     * CONFIRMED: Your TFLite model has built-in Rescaling layer
-     * Send RAW pixel values [0-255] - the model will normalize internally
-     */
     private fun preprocessImageToBuffer(bitmap: Bitmap): ByteBuffer {
         val buffer = ByteBuffer.allocateDirect(4 * INPUT_WIDTH * INPUT_HEIGHT * 3)
-            .order(java.nio.ByteOrder.nativeOrder())
+            .order(ByteOrder.nativeOrder())
 
-        // Get all pixels at once
         val pixels = IntArray(INPUT_WIDTH * INPUT_HEIGHT)
         bitmap.getPixels(pixels, 0, INPUT_WIDTH, 0, 0, INPUT_WIDTH, INPUT_HEIGHT)
 
-        // Send RAW [0-255] values - model has internal Rescaling layer
         for (pixelValue in pixels) {
             val r = ((pixelValue shr 16) and 0xFF).toFloat()
             val g = ((pixelValue shr 8) and 0xFF).toFloat()
             val b = (pixelValue and 0xFF).toFloat()
 
-
-            // NO normalization - send raw values
             buffer.putFloat(r)
             buffer.putFloat(g)
             buffer.putFloat(b)
@@ -259,123 +265,164 @@ class CoinAnalysisService(context: Context) {
         return buffer
     }
 
+    /**
+     * 🆕 IMPROVED: Thread-safe analysis with proper delays and resource cleanup
+     */
     suspend fun analyzeCoin(imagePath: String): CoinPrediction? {
-        if (tfliteInterpreter == null) {
-            Log.e(TAG, "❌ Interpreter is null - model not loaded")
-            return null
-        }
+        // 🆕 Use mutex to ensure only one analysis at a time
+        return analysisMutex.withLock {
+            val analysisId = analysisCounter.incrementAndGet()
+            Log.d(TAG, "🎯 ========== ANALYSIS #$analysisId START ==========")
+            Log.d(TAG, "📁 Image path: $imagePath")
 
-        return withContext(Dispatchers.IO) {
-            val interpreter = getInterpreter() ?: run {
-                Log.w(TAG, "❌ TFLite interpreter not available")
-                return@withContext null
+            // 🆕 Enforce minimum delay between analyses
+            val timeSinceLastAnalysis = System.currentTimeMillis() - lastAnalysisTime
+            if (timeSinceLastAnalysis < MIN_ANALYSIS_INTERVAL_MS) {
+                val waitTime = MIN_ANALYSIS_INTERVAL_MS - timeSinceLastAnalysis
+                Log.d(TAG, "⏱️ Analysis #$analysisId: Waiting ${waitTime}ms before starting...")
+                delay(waitTime)
             }
 
+            lastAnalysisTime = System.currentTimeMillis()
 
-            try {
-                Log.d(TAG, "🔍 Starting coin analysis for: $imagePath")
+            withContext(Dispatchers.IO) {
+                var bitmap: Bitmap? = null
+                var rotated: Bitmap? = null
+                var resized: Bitmap? = null
 
-                val file = File(imagePath)
-                if (!file.exists()) {
-                    Log.e(TAG, "❌ Image file not found")
+                try {
+                    // 🆕 Add initial delay for UI feedback
+                    delay(200)
+
+                    val interpreter = getInterpreter() ?: run {
+                        Log.e(TAG, "❌ Analysis #$analysisId: Interpreter not available")
+                        return@withContext null
+                    }
+
+                    val file = File(imagePath)
+                    if (!file.exists()) {
+                        Log.e(TAG, "❌ Analysis #$analysisId: Image file not found")
+                        return@withContext null
+                    }
+
+                    val labels = loadLabels()
+                    if (labels.isEmpty()) {
+                        Log.e(TAG, "❌ Analysis #$analysisId: No labels found")
+                        return@withContext null
+                    }
+
+                    // 🆕 Load bitmap with delay
+                    Log.d(TAG, "📷 Analysis #$analysisId: Loading bitmap...")
+                    delay(150)
+
+                    bitmap = BitmapFactory.decodeFile(file.absolutePath) ?: run {
+                        Log.e(TAG, "❌ Analysis #$analysisId: Failed to decode bitmap")
+                        return@withContext null
+                    }
+
+                    Log.d(TAG, "📷 Analysis #$analysisId: Original image ${bitmap.width}x${bitmap.height}")
+
+                    // 🆕 Apply rotation with delay
+                    Log.d(TAG, "🔄 Analysis #$analysisId: Applying EXIF rotation...")
+                    delay(100)
+                    rotated = applyExifRotation(file.absolutePath, bitmap)
+
+                    // 🆕 Resize with delay
+                    Log.d(TAG, "📐 Analysis #$analysisId: Resizing to ${INPUT_WIDTH}x${INPUT_HEIGHT}...")
+                    delay(150)
+                    resized = centerCropAndResize(rotated, INPUT_WIDTH, INPUT_HEIGHT)
+                    Log.d(TAG, "📐 Analysis #$analysisId: Resize complete")
+
+                    // 🆕 Blur check with delay
+                    Log.d(TAG, "🔍 Analysis #$analysisId: Checking blur...")
+                    delay(100)
+                    if (isImageBlurry(resized)) {
+                        Log.w(TAG, "❌ Analysis #$analysisId: Image is too blurry")
+                        return@withContext null
+                    }
+
+                    // 🆕 Preprocessing with delay
+                    Log.d(TAG, "🎨 Analysis #$analysisId: Preprocessing image...")
+                    delay(150)
+                    val inputBuffer = preprocessImageToBuffer(resized)
+
+                    // Verify raw values
+                    val debugR = inputBuffer.float
+                    val debugG = inputBuffer.float
+                    val debugB = inputBuffer.float
+                    Log.d(TAG, "🎨 Analysis #$analysisId: First pixel RAW [%.0f, %.0f, %.0f]".format(debugR, debugG, debugB))
+                    inputBuffer.rewind()
+
+                    // Prepare output buffer - FRESH for each analysis
+                    val outputBuffer = Array(1) { FloatArray(labels.size) }
+
+                    // 🆕 Run inference with timing
+                    Log.d(TAG, "⚡ Analysis #$analysisId: Running inference...")
+                    delay(200) // Small delay before inference for stability
+
+                    val startTime = System.currentTimeMillis()
+                    interpreter.run(inputBuffer, outputBuffer)
+                    val inferenceTime = System.currentTimeMillis() - startTime
+
+                    Log.d(TAG, "⚡ Analysis #$analysisId: Inference completed in ${inferenceTime}ms")
+
+                    // 🆕 Add delay after inference for processing
+                    delay(150)
+
+                    val probs = outputBuffer[0]
+
+                    // 🆕 Log raw probabilities for debugging
+                    Log.d(TAG, "📊 Analysis #$analysisId: Raw probabilities: ${probs.contentToString()}")
+
+                    val indexed = probs.mapIndexed { idx, p -> idx to p }
+                        .sortedByDescending { it.second }
+
+                    val top3 = indexed.take(3).map { (idx, p) ->
+                        "${labels.getOrNull(idx) ?: "Unknown"}(${String.format("%.2f", p)})"
+                    }
+                    Log.d(TAG, "🏆 Analysis #$analysisId: Top 3 = ${top3.joinToString(", ")}")
+
+                    val topIndex = indexed.firstOrNull()?.first ?: 0
+                    val topProb = indexed.firstOrNull()?.second ?: 0f
+
+                    if (topProb < CONFIDENCE_THRESHOLD) {
+                        Log.w(TAG, "⚠️ Analysis #$analysisId: Low confidence ${String.format("%.2f", topProb)} < $CONFIDENCE_THRESHOLD")
+                        return@withContext null
+                    }
+
+                    val predictedLabel = labels.getOrNull(topIndex) ?: "Unknown"
+                    val confidence = topProb.coerceIn(0f, 1f)
+
+                    Log.d(TAG, "✅ Analysis #$analysisId: PREDICTION = $predictedLabel (${String.format("%.2f%%", confidence * 100)})")
+
+                    val result = CoinPrediction(
+                        coinType = predictedLabel,
+                        confidence = confidence,
+                        country = "Philippines",
+                        year = getYearFromCoinType(predictedLabel),
+                        denomination = predictedLabel,
+                        estimatedValue = getEstimatedValue(predictedLabel, confidence)
+                    )
+
+                    Log.d(TAG, "🎯 ========== ANALYSIS #$analysisId COMPLETE ==========")
+
+                    return@withContext result
+
+                } catch (e: Exception) {
+                    Log.e(TAG, "❌ Analysis #$analysisId FAILED: ${e.message}", e)
+                    e.printStackTrace()
                     return@withContext null
+                } finally {
+                    // 🆕 CRITICAL: Always clean up bitmaps
+                    try {
+                        resized?.let { if (it != rotated && !it.isRecycled) it.recycle() }
+                        rotated?.let { if (it != bitmap && !it.isRecycled) it.recycle() }
+                        bitmap?.let { if (!it.isRecycled) it.recycle() }
+                        Log.d(TAG, "🧹 Analysis #$analysisId: Bitmaps cleaned up")
+                    } catch (e: Exception) {
+                        Log.w(TAG, "⚠️ Analysis #$analysisId: Cleanup warning: ${e.message}")
+                    }
                 }
-
-                val interpreter = getInterpreter() ?: run {
-                    Log.w(TAG, "❌ TFLite interpreter not available")
-                    return@withContext null
-                }
-
-                val labels = loadLabels()
-                if (labels.isEmpty()) {
-                    Log.w(TAG, "❌ No labels found")
-                    return@withContext null
-                }
-
-                // Load and preprocess image
-                val bitmap = android.graphics.BitmapFactory.decodeFile(file.absolutePath) ?: run {
-                    Log.e(TAG, "❌ Failed to decode bitmap")
-                    return@withContext null
-                }
-
-                Log.d(TAG, "📷 Original image: ${bitmap.width}x${bitmap.height}")
-
-                // Apply EXIF rotation (matches Python's ImageOps.exif_transpose)
-                val rotated = applyExifRotation(file.absolutePath, bitmap)
-
-                // Resize with aspect ratio preservation (matches Python's ImageOps.fit)
-                val resized = centerCropAndResize(rotated, INPUT_WIDTH, INPUT_HEIGHT)
-                Log.d(TAG, "📐 Resized to: ${INPUT_WIDTH}x${INPUT_HEIGHT}")
-
-                if (isImageBlurry(resized)) {
-                    Log.w(TAG, "❌ Image is too blurry")
-                    return@withContext null
-                }
-
-                // Send raw [0-255] - model has built-in Rescaling layer
-                val inputBuffer = preprocessImageToBuffer(resized)
-
-                // Verify raw values
-                val debugR = inputBuffer.float
-                val debugG = inputBuffer.float
-                val debugB = inputBuffer.float
-                Log.d(TAG, "🎨 First pixel RAW: [%.0f, %.0f, %.0f] (sending to model)".format(debugR, debugG, debugB))
-                inputBuffer.rewind()
-
-                // Prepare output buffer
-                val outputBuffer = Array(1) { FloatArray(labels.size) }
-
-                // Run inference
-                val startTime = System.currentTimeMillis()
-                interpreter.run(inputBuffer, outputBuffer)
-                val inferenceTime = System.currentTimeMillis() - startTime
-                Log.d(TAG, "⚡ Inference time: ${inferenceTime}ms")
-
-                val raw = outputBuffer[0]
-
-                val probs = raw
-
-                // Get top predictions
-                val indexed = probs.mapIndexed { idx, p -> idx to p }
-                    .sortedByDescending { it.second }
-
-                // Log top 3 predictions
-                val top3 = indexed.take(3).map { (idx, p) ->
-                    "${labels.getOrNull(idx) ?: "Unknown"}(${String.format("%.2f", p)})"
-                }
-                Log.d(TAG, "🏆 Top 3: ${top3.joinToString(", ")}")
-
-                val topIndex = indexed.firstOrNull()?.first ?: 0
-                val topProb = indexed.firstOrNull()?.second ?: 0f
-
-                // Check confidence threshold
-                if (topProb < CONFIDENCE_THRESHOLD) {
-                    Log.w(TAG, "⚠️ Low confidence: ${String.format("%.2f", topProb)} < $CONFIDENCE_THRESHOLD")
-                    return@withContext null
-                }
-
-                val predictedLabel = labels.getOrNull(topIndex) ?: "Unknown"
-                val confidence = topProb.coerceIn(0f, 1f)
-
-                Log.d(TAG, "✅ Prediction: $predictedLabel (${String.format("%.2f", confidence)})")
-
-                // Clean up bitmaps
-                if (resized != rotated) resized.recycle()
-                if (rotated != bitmap) rotated.recycle()
-                bitmap.recycle()
-
-                return@withContext CoinPrediction(
-                    coinType = predictedLabel,
-                    confidence = confidence,
-                    country = "Philippines",
-                    year = getYearFromCoinType(predictedLabel),
-                    denomination = predictedLabel,
-                    estimatedValue = getEstimatedValue(predictedLabel, confidence)
-                )
-
-            } catch (e: Exception) {
-                Log.e(TAG, "❌ Analysis failed: ${e.message}", e)
-                return@withContext null
             }
         }
     }
@@ -430,6 +477,17 @@ class CoinAnalysisService(context: Context) {
                 Log.w(TAG, "Backend not available: ${e.message}")
                 false
             }
+        }
+    }
+
+    // 🆕 Add cleanup method
+    fun cleanup() {
+        try {
+            tfliteInterpreter?.close()
+            tfliteInterpreter = null
+            Log.d(TAG, "✅ Model interpreter cleaned up")
+        } catch (e: Exception) {
+            Log.w(TAG, "⚠️ Cleanup warning: ${e.message}")
         }
     }
 

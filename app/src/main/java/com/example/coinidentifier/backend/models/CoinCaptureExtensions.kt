@@ -1,5 +1,6 @@
 package com.example.coinidentifier.backend.models
 
+import android.util.Log
 import com.example.coinidentifier.CoinResult
 
 import com.example.coinidentifier.MockCoinResults

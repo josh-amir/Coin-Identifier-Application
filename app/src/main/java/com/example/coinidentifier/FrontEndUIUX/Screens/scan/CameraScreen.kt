@@ -159,6 +159,7 @@ fun CameraScreen(
     val cs = MaterialTheme.colorScheme
     val view = LocalView.current
     val scope = rememberCoroutineScope()
+    var currentCaptureId by remember { mutableStateOf(0) }
 
     androidx.activity.compose.BackHandler(onBack = onClose)
 
@@ -185,6 +186,7 @@ fun CameraScreen(
         onDispose {
             soundHelper.release()
             ttsHelper.release()
+            coinAnalysisService.cleanup()
         }
     }
 
@@ -396,8 +398,24 @@ fun CameraScreen(
         }
     }
 
+    // Modified capturePhoto function with better state management
     fun capturePhoto() {
         if (focusState == FocusState.FOCUSED && imageCapture != null) {
+            // Prevent multiple simultaneous captures
+            if (isProcessing || isAnalyzing) {
+                Log.w("CameraScreen", "⚠️ Already processing, ignoring capture request")
+                return
+            }
+
+            // Increment capture ID to track this specific operation
+            val thisCaptureId = ++currentCaptureId
+            Log.d("CameraScreen", "🎯 Starting capture #$thisCaptureId")
+
+            // Reset states for new capture
+            coinPrediction = null
+            coinResult = null
+            uploadState = UploadState.IDLE
+
             // Trigger haptic feedback
             if (hapticEnabled) {
                 hapticHelper.performHapticFeedback(HapticFeedbackHelper.HapticType.CLICK)
@@ -417,9 +435,9 @@ fun CameraScreen(
 
             val storageDir = context.getExternalFilesDir(Environment.DIRECTORY_PICTURES)
             val saveDir = storageDir?.takeIf { it.exists() || it.mkdirs() } ?: context.cacheDir
-            val file = File(saveDir, "coin_${System.currentTimeMillis()}.jpg")
+            val file = File(saveDir, "coin_${System.currentTimeMillis()}_${thisCaptureId}.jpg")
 
-            Log.d("CameraScreen", "Saving image to: ${file.absolutePath}")
+            Log.d("CameraScreen", "📁 Capture #$thisCaptureId: Saving to ${file.absolutePath}")
 
             val outputOptions = ImageCapture.OutputFileOptions.Builder(file).build()
 
@@ -428,24 +446,41 @@ fun CameraScreen(
                 ContextCompat.getMainExecutor(context),
                 object : ImageCapture.OnImageSavedCallback {
                     override fun onImageSaved(output: ImageCapture.OutputFileResults) {
+                        // Check if this capture is still current
+                        if (thisCaptureId != currentCaptureId) {
+                            Log.w("CameraScreen", "⚠️ Capture #$thisCaptureId superseded by #$currentCaptureId, aborting")
+                            file.delete() // Clean up old file
+                            return
+                        }
+
                         if (!file.exists()) {
-                            Log.e("CameraScreen", "File doesn't exist after save!")
+                            Log.e("CameraScreen", "❌ Capture #$thisCaptureId: File doesn't exist after save!")
                             focusState = FocusState.FOCUSED
                             return
                         }
 
-                        Log.d("CameraScreen", "✅ File saved successfully: ${file.length()} bytes")
+                        Log.d("CameraScreen", "✅ Capture #$thisCaptureId: File saved (${file.length()} bytes)")
                         focusState = FocusState.FOCUSED
                         capturedImagePath = file.absolutePath
 
                         scope.launch {
                             try {
+                                // Double-check we're still the current capture
+                                if (thisCaptureId != currentCaptureId) {
+                                    Log.w("CameraScreen", "⚠️ Capture #$thisCaptureId aborted during analysis")
+                                    file.delete()
+                                    return@launch
+                                }
+
                                 isAnalyzing = true
                                 isProcessing = true
+
+                                // Small delay to ensure file is fully written
                                 delay(100)
 
+                                // Validate file one more time
                                 if (!file.canRead() || file.length() == 0L) {
-                                    Log.e("CameraScreen", "❌ Invalid File")
+                                    Log.e("CameraScreen", "❌ Capture #$thisCaptureId: Invalid file")
                                     isAnalyzing = false
                                     isProcessing = false
                                     onResultReady(file.absolutePath, MockCoinResults.getNotNGC())
@@ -453,23 +488,31 @@ fun CameraScreen(
                                 }
 
                                 val fileSize = file.length()
-                                Log.d("CameraScreen", "📁 Analyzing saved file: ${file.name} (${fileSize} bytes)")
+                                Log.d("CameraScreen", "🔍 Capture #$thisCaptureId: Starting analysis (${fileSize} bytes)")
 
                                 // Analyze the saved file
-                                Log.d("CameraScreen", "🔍 Starting analysis on saved JPG file...")
                                 val prediction = coinAnalysisService.analyzeCoin(file.absolutePath)
+
+                                // Check again if we're still current after async operation
+                                if (thisCaptureId != currentCaptureId) {
+                                    Log.w("CameraScreen", "⚠️ Capture #$thisCaptureId result discarded (superseded)")
+                                    isAnalyzing = false
+                                    isProcessing = false
+                                    file.delete()
+                                    return@launch
+                                }
 
                                 isAnalyzing = false
                                 isProcessing = false
 
                                 if (prediction == null) {
-                                    Log.e("CameraScreen", "❌ Analysis returned null")
+                                    Log.e("CameraScreen", "❌ Capture #$thisCaptureId: Analysis returned null")
                                     onResultReady(file.absolutePath, MockCoinResults.getNotNGC())
                                     return@launch
                                 }
 
                                 // Log the prediction
-                                Log.d("CameraScreen", "========== RAW PREDICTION ==========")
+                                Log.d("CameraScreen", "========== CAPTURE #$thisCaptureId PREDICTION ==========")
                                 Log.d("CameraScreen", "coinType: '${prediction.coinType}'")
                                 Log.d("CameraScreen", "denomination: '${prediction.denomination}'")
                                 Log.d("CameraScreen", "confidence: ${prediction.confidence}")
@@ -483,11 +526,10 @@ fun CameraScreen(
 
                                 Log.d("CameraScreen", "========== MAPPED RESULT ==========")
                                 Log.d("CameraScreen", "denomination: '${result.denomination}'")
-                                Log.d("CameraScreen", "denominationSymbol: '${result.denominationSymbol}'")
                                 Log.d("CameraScreen", "confidence: ${result.confidence}")
-                                Log.d("CameraScreen", "referencePrice: '${result.referencePrice}'")
                                 Log.d("CameraScreen", "====================================")
 
+                                // Update state with fresh results
                                 coinPrediction = prediction
                                 coinResult = result
 
@@ -502,25 +544,49 @@ fun CameraScreen(
                                 )
 
                                 // Navigate with the result
-                                Log.d("CameraScreen", "✅ Navigating with prediction: ${prediction.denomination ?: prediction.coinType}")
+                                Log.d("CameraScreen", "✅ Capture #$thisCaptureId: Navigation with result")
                                 onResultReady(file.absolutePath, result)
 
                             } catch (e: Exception) {
-                                Log.e("CameraScreen", "❌ Critical error: ${e.message}", e)
+                                Log.e("CameraScreen", "❌ Capture #$thisCaptureId: Critical error: ${e.message}", e)
                                 isAnalyzing = false
                                 isProcessing = false
                                 uploadState = UploadState.IDLE
-                                onResultReady(file.absolutePath, MockCoinResults.getNotNGC())
+
+                                // Clean up on error
+                                if (thisCaptureId != currentCaptureId) {
+                                    file.delete()
+                                } else {
+                                    onResultReady(file.absolutePath, MockCoinResults.getNotNGC())
+                                }
                             }
                         }
                     }
 
                     override fun onError(exc: ImageCaptureException) {
                         focusState = FocusState.FOCUSED
-                        Log.e("CameraScreen", "❌ Capture failed: ${exc.message}", exc)
+                        isProcessing = false
+                        isAnalyzing = false
+                        Log.e("CameraScreen", "❌ Capture #$thisCaptureId failed: ${exc.message}", exc)
+
+                        // Clean up file on error
+                        file.delete()
                     }
                 }
             )
+        }
+    }
+
+// Also add cleanup when component is disposed
+    DisposableEffect(Unit) {
+        onDispose {
+            // Cancel any pending operations
+            currentCaptureId = Int.MAX_VALUE // Invalidate all pending captures
+
+            // Clean up sound resources
+            soundHelper.release()
+            ttsHelper.release()
+
         }
     }
 

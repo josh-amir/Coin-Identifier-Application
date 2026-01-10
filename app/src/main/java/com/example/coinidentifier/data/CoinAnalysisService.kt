@@ -403,6 +403,18 @@ class CoinAnalysisService(context: Context) {
         }
     }
 
+    // 🆕 Add cleanup method
+    fun cleanup() {
+        try {
+            tfliteInterpreter?.close()
+            tfliteInterpreter = null
+            Log.d(TAG, "✅ Model interpreter cleaned up")
+        } catch (e: Exception) {
+            Log.w(TAG, "⚠️ Cleanup warning: ${e.message}")
+        }
+    }
+
+
     companion object {
         suspend fun healthCheck(): Boolean {
             return try {

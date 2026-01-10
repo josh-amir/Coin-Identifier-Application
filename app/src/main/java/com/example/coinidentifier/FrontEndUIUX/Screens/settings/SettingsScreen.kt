@@ -101,21 +101,21 @@
                 fontWeight = FontWeight.ExtraBold,
                 letterSpacing = (-0.5).sp
             )
-    
+
             Spacer(modifier = Modifier.height(24.dp))
             ProfileSection(
                 isLoggedIn = isLoggedIn,
                 onOpenProfile = onOpenProfile,
                 onGoToAuth = {
-                // Navigate to Auth Screen
-                    navController.navigate("redirect_to_auth")
-                
-            })
+                    // Navigate to Auth Screen
+                    navController.navigate("auth")
+
+                })
             Spacer(modifier = Modifier.height(32.dp))
-    
+
             // --- APPEARANCE ---
             SettingsSectionTitle("Appearance")
-    
+
             SettingsSwitchItem(
                 icon = Icons.Outlined.DarkMode,
                 title = "Dark Mode",
@@ -125,12 +125,12 @@
                     onDarkThemeEnabledChange(it)
                 }
             )
-    
+
             Spacer(modifier = Modifier.height(24.dp))
-    
+
             // --- CAMERA & SCANNING ---
             SettingsSectionTitle("Camera & Scanning")
-    
+
             SettingsSwitchItem(
                 icon = Icons.Outlined.GridOn,
                 title = "Camera Grid Overlay",
@@ -145,7 +145,7 @@
                     ).show()
                 }
             )
-    
+
             SettingsSwitchItem(
                 icon = Icons.AutoMirrored.Outlined.VolumeUp,
                 title = "Scanner Sound",
@@ -161,7 +161,7 @@
                     ).show()
                 }
             )
-    
+
             SettingsSwitchItem(
                 icon = Icons.Outlined.Vibration,
                 title = "Haptic Feedback",
@@ -176,7 +176,7 @@
                     ).show()
                 }
             )
-    
+
             SettingsSwitchItem(
                 icon = Icons.Outlined.RecordVoiceOver,
                 title = "Voice Announcements",
@@ -190,12 +190,12 @@
                     ).show()
                 }
             )
-    
+
             Spacer(modifier = Modifier.height(24.dp))
-    
+
             // --- DATA & STORAGE ---
             SettingsSectionTitle("Data & Storage")
-    
+
             SettingsSwitchItem(
                 icon = Icons.Outlined.Save,
                 title = "Auto-Save Scans",
@@ -210,7 +210,7 @@
                     ).show()
                 }
             )
-    
+
             SettingsItem(
                 icon = Icons.Outlined.Delete,
                 title = "Clear Scan History",
@@ -219,12 +219,12 @@
                     showClearHistoryDialog = true
                 }
             )
-    
+
             Spacer(modifier = Modifier.height(24.dp))
-    
+
             // --- NOTIFICATIONS ---
             SettingsSectionTitle("Notifications")
-    
+
             SettingsSwitchItem(
                 icon = Icons.Outlined.Notifications,
                 title = "Push Notifications",
@@ -239,9 +239,9 @@
                     ).show()
                 }
             )
-    
+
             Spacer(modifier = Modifier.height(24.dp))
-    
+
             // --- CREDITS ---
             SettingsSectionTitle("Credits")
             SettingsItem(
@@ -250,111 +250,42 @@
                 value = "5 Members",
                 onClick = onOpenTeam
             )
-    
+
             Spacer(modifier = Modifier.height(24.dp))
-    
+
             // --- SUPPORT ---
             SettingsSectionTitle("Support")
-    
+
             SettingsItem(
                 icon = Icons.Outlined.SmartToy,
                 title = "AI Assistant",
                 value = "Ask questions",
                 onClick = { showAIAssistantDialog = true }
             )
-    
+
             SettingsItem(
                 icon = Icons.Outlined.Email,
                 title = "Contact Support",
                 onClick = onContactSupport
             )
-    
+
             SettingsItem(
                 icon = Icons.Outlined.PrivacyTip,
                 title = "Privacy Policy",
                 onClick = { showPrivacyDialog = true }
             )
-    
+
             SettingsItem(
                 icon = Icons.Outlined.Info,
                 title = "About Sinsilyo",
                 value = "v1.0",
                 onClick = { showAboutDialog = true }
             )
-    
+
             Spacer(modifier = Modifier.height(40.dp))
-    
-            Button(
-                onClick = {
-                    // if (hapticFeedback) // hapticHelper.performHapticFeedback()
-                    showSignOutDialog = true
-                },
-                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(50.dp)
-            ) {
-                Text("Sign Out", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onError)
-            }
-    
-            Spacer(modifier = Modifier.height(80.dp))
-        }
-    
-        // Sign Out Confirmation Dialog
-        if (showSignOutDialog) {
-            AlertDialog(
-                onDismissRequest = { showSignOutDialog = false },
-                containerColor = MaterialTheme.colorScheme.surface,
-                title = { 
-                    Text(
-                        "Sign Out?", 
-                        color = MaterialTheme.colorScheme.error,
-                        fontWeight = FontWeight.Bold
-                    ) 
-                },
-                text = {
-                    Text(
-                        "Are you sure you want to sign out? Your local data will be preserved.",
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                },
-                confirmButton = {
-                    TextButton(
-                        onClick = {
-                            showSignOutDialog = false
-                            // Clear auth state
-                            val prefs = context.getSharedPreferences("coin_app_prefs", Context.MODE_PRIVATE)
-                            prefs.edit().apply {
-                                putBoolean("is_logged_in", false)
-                                remove("user_email")
-                                apply()
-                            }
-                            
-                            if (soundEnabled) soundHelper.playSuccessSound()
-                            Toast.makeText(
-                                context, 
-                                "✓ Signed out successfully", 
-                                Toast.LENGTH_SHORT
-                            ).show()
-                            
-                            // Call the sign out callback
-                            onSignOut()
-                        }
-                    ) { 
-                        Text(
-                            "Sign Out", 
-                            color = MaterialTheme.colorScheme.error, 
-                            fontWeight = FontWeight.Bold
-                        ) 
-                    }
-                },
-                dismissButton = {
-                    TextButton(onClick = { showSignOutDialog = false }) {
-                        Text("Cancel", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-            )
+
+
+
         }
 
         if (showClearHistoryDialog) {

@@ -6,6 +6,13 @@ import io.github.jan.supabase.gotrue.providers.builtin.Email
 
 object SupabaseAuthService {
 
+    data class AuthUserWithTokens(
+        val id: String,
+        val email: String?,
+        val accessToken: String?,
+        val refreshToken: String?
+    )
+
     /**
      * Sign up a new user with email and password using Supabase SDK
      */
@@ -19,6 +26,9 @@ object SupabaseAuthService {
 
             // Get the current user after signup
             val user = SupabaseManager.auth.currentUserOrNull()
+
+
+
 
             if (user != null) {
                 val authUser = AuthState.AuthUser(
@@ -48,6 +58,7 @@ object SupabaseAuthService {
 
             // Get the current user after signin
             val user = SupabaseManager.auth.currentUserOrNull()
+
 
             if (user != null) {
                 val authUser = AuthState.AuthUser(

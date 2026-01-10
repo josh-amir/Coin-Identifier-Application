@@ -1,32 +1,24 @@
-package com.example.coinidentifier.service.FrontEndUIUX.Results.CoinResult
+package com.example.coinidentifier.backend.services
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.util.Log
 import com.example.coinidentifier.BuildConfig
-import io.github.jan.supabase.SupabaseClient
-import io.github.jan.supabase.createSupabaseClient
-import io.github.jan.supabase.postgrest.Postgrest
 import io.github.jan.supabase.postgrest.postgrest
-import io.github.jan.supabase.storage.Storage
 import io.github.jan.supabase.storage.storage
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
 import java.io.File
-import io.ktor.http.parameters
 
 class SupabaseService(context: Context) {
 
     private val TAG = "SupabaseService"
 
-    // Initialize Supabase client
-    private val client: SupabaseClient = createSupabaseClient(
-        supabaseUrl = BuildConfig.SUPABASE_URL,
-        supabaseKey = BuildConfig.SUPABASE_ANON_KEY
-    ) {
-        // Install required modules
-        install(Postgrest)
-        install(Storage)
-    }
+    // Use centralized client
+    private val client = SupabaseManager.client
 
     companion object {
         private const val BUCKET_NAME = BuildConfig.SUPABASE_BUCKET_NAME
@@ -57,22 +49,17 @@ class SupabaseService(context: Context) {
                 val fileName = "coin_${userId}_${System.currentTimeMillis()}.jpg"
                 Log.d(TAG, "Generated filename: $fileName")
 
-                // Compress image to reduce upload size (best-effort); fall back to original bytes on error
+                // Compress image to reduce upload size
                 val compressedBytes = try {
-                    val bitmap = android.graphics.BitmapFactory.decodeFile(localImagePath)
-                    val baos = java.io.ByteArrayOutputStream()
-                    // Adjust quality for production to balance size/quality
-                    bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 80, baos)
+                    val bitmap = BitmapFactory.decodeFile(localImagePath)
+                    val baos = ByteArrayOutputStream()
+                    bitmap.compress(Bitmap.CompressFormat.JPEG, 80, baos)
                     val bytes = baos.toByteArray()
                     Log.d(TAG, "Original size: ${file.length()}, Compressed size: ${bytes.size}")
                     bytes
                 } catch (e: Exception) {
                     Log.w(TAG, "Compression failed, using original bytes: ${e.message}")
-                    try {
-                        file.readBytes()
-                    } catch (re: Exception) {
-                        throw Exception("Failed to read file: ${re.message}")
-                    }
+                    file.readBytes()
                 }
 
                 // Upload to Supabase Storage with retries
@@ -95,8 +82,7 @@ class SupabaseService(context: Context) {
                         if (attempts >= maxAttempts) {
                             throw Exception("Storage upload failed after $attempts attempts: ${e.message}")
                         }
-                        // Exponential backoff
-                        kotlinx.coroutines.delay((attempts * 1000).toLong())
+                        delay((attempts * 1000).toLong())
                     }
                 }
 
@@ -117,7 +103,6 @@ class SupabaseService(context: Context) {
                     Log.d(TAG, "✅ Metadata saved successfully")
                 } catch (e: Exception) {
                     Log.w(TAG, "⚠️ Metadata save failed (but upload succeeded): ${e.message}")
-                    // Don't throw - upload succeeded even if metadata fails
                 }
 
                 Log.d(TAG, "=== Upload completed successfully ===")
@@ -129,6 +114,7 @@ class SupabaseService(context: Context) {
             }
         }
     }
+
     /**
      * Save image metadata to database
      */
@@ -151,7 +137,6 @@ class SupabaseService(context: Context) {
                 Log.d(TAG, "Metadata saved successfully")
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to save metadata: ${e.message}", e)
-                // Don't throw - metadata is secondary
             }
         }
     }
@@ -165,9 +150,8 @@ class SupabaseService(context: Context) {
                 Log.d(TAG, "Testing Supabase connection...")
                 Log.d(TAG, "URL: ${BuildConfig.SUPABASE_URL}")
 
-                // Option 1: Try a simple storage operation
+                // Test storage connection
                 try {
-                    // Test by trying to get a public URL (doesn't require file to exist)
                     val testUrl = client.storage
                         .from(BUCKET_NAME)
                         .publicUrl("connection_test.txt")
@@ -177,11 +161,9 @@ class SupabaseService(context: Context) {
                     Log.d(TAG, "Storage test failed: ${e.message}")
                 }
 
-                // Option 2: Try a simple database query
+                // Test database connection
                 try {
-                    // In v2.x, limit is set differently or not needed for simple test
-                    val result = client.postgrest.from(TABLE_NAME).select()
-                    // Just making the call is enough to test connection
+                    client.postgrest.from(TABLE_NAME).select()
                     Log.d(TAG, "✅ Database connection test passed")
                     return@withContext true
                 } catch (e: Exception) {
@@ -199,29 +181,55 @@ class SupabaseService(context: Context) {
     }
 
     /**
-     * Get user's images - WORKING VERSION
+     * Get user's images
      */
     suspend fun getUserImages(userId: String): List<Map<String, Any>> {
         return withContext(Dispatchers.IO) {
             try {
-                // Option 1: Use query parameters (recommended)
                 val response = client.postgrest
                     .from(TABLE_NAME)
                     .select() {
-                        // Set query parameters directly
-                        // Format: "column_name.operator.value"
-                        parameters {
-                            // Each parameter should be set like this
-                            append("user_id", "eq.$userId")
+                        filter {
+                            eq("user_id", userId)
                         }
                     }
                     .decodeList<Map<String, Any>>()
 
-                Log.d(TAG, "Fetched ${response.size} images")
+                Log.d(TAG, "Fetched ${response.size} images for user $userId")
                 response
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to fetch images: ${e.message}", e)
                 emptyList()
+            }
+        }
+    }
+
+    /**
+     * Delete image from storage and database
+     */
+    suspend fun deleteImage(userId: String, fileName: String): Boolean {
+        return withContext(Dispatchers.IO) {
+            try {
+                // Delete from storage
+                client.storage
+                    .from(BUCKET_NAME)
+                    .delete("$userId/$fileName")
+
+                // Delete from database
+                client.postgrest
+                    .from(TABLE_NAME)
+                    .delete {
+                        filter {
+                            eq("user_id", userId)
+                            eq("file_name", fileName)
+                        }
+                    }
+
+                Log.d(TAG, "✅ Image deleted successfully")
+                true
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed to delete image: ${e.message}", e)
+                false
             }
         }
     }

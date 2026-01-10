@@ -1,5 +1,8 @@
 package com.example.coinidentifier.FrontEndUIUX.Screens.auth
+//AuthScreen.kt
 
+
+import android.content.Context
 import android.widget.Toast
 import androidx.compose.animation.*
 import androidx.compose.foundation.BorderStroke
@@ -45,9 +48,10 @@ import kotlinx.coroutines.launch
 @OptIn(ExperimentalAnimationApi::class)
 @Composable
 fun AuthScreen(
-    navController: NavController ,
+    navController: NavController,
     onLoginSuccess: () -> Unit,
-    onSkip: () -> Unit) {
+    onSkip: () -> Unit
+) {
     var authMode by remember { mutableStateOf("menu") } // menu, login, signup
 
     Column(
@@ -257,6 +261,19 @@ fun LoginForm(onBack: () -> Unit, onGoToSignUp: () -> Unit, onSubmit: () -> Unit
                         val result = SupabaseAuthService.signIn(email, password)
                         result.fold(
                             onSuccess = { user ->
+                                // Update sign-in state in SharedPreferences
+                                val prefs = context.getSharedPreferences("coin_app_prefs", Context.MODE_PRIVATE)
+                                prefs.edit().apply {
+                                    putBoolean("is_logged_in", true)
+                                    putString("user_email", user.email)
+                                    putBoolean("has_skipped_login", false)
+                                    apply()
+                                }
+
+                                // Update AuthState (this will automatically set isLoggedIn = true)
+                                AuthState.setUser(user)
+                                AuthState.UserAuthState.hasSkippedLogin.value = false
+
                                 val emailText = user.email ?: "User"
                                 Toast.makeText(
                                     context.applicationContext,
@@ -388,6 +405,20 @@ fun SignUpForm(onBack: () -> Unit, onGoToLogin: () -> Unit, onSubmit: () -> Unit
                         val result = SupabaseAuthService.signUp(email, password)
                         result.fold(
                             onSuccess = { user ->
+                                // Update sign-in state in SharedPreferences
+                                val prefs = context.getSharedPreferences("coin_app_prefs", Context.MODE_PRIVATE)
+                                prefs.edit().apply {
+                                    putBoolean("is_logged_in", true)
+                                    putString("user_email", user.email)
+                                    putString("user_full_name", fullName)
+                                    putBoolean("has_skipped_login", false)
+                                    apply()
+                                }
+
+                                // Update AuthState (this will automatically set isLoggedIn = true)
+                                AuthState.setUser(user)
+                                AuthState.UserAuthState.hasSkippedLogin.value = false
+
                                 val emailText = user.email ?: "User"
                                 Toast.makeText(
                                     context.applicationContext,

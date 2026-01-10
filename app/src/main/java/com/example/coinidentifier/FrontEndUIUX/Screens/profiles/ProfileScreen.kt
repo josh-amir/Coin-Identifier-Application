@@ -1,12 +1,10 @@
 package com.example.coinidentifier.FrontEndUIUX.Screens.profile
 
-import android.content.Context
 import android.net.Uri
-import android.os.Build
+import android.util.Log
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.annotation.RequiresApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -34,29 +32,16 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.navigation.NavHostController
 import coil.compose.rememberAsyncImagePainter
-import com.example.coinidentifier.BuildConfig
-import io.github.jan.supabase.createSupabaseClient
-import io.github.jan.supabase.gotrue.Auth
-import io.github.jan.supabase.gotrue.auth
-import io.github.jan.supabase.gotrue.user.UserInfo
-import kotlinx.coroutines.launch
-import io.github.jan.supabase.postgrest.postgrest
-import kotlinx.serialization.Serializable
-import io.github.jan.supabase.postgrest.query.Columns
-import java.time.format.DateTimeFormatter
 import com.example.coinidentifier.backend.auth.AuthState
-import io.github.jan.supabase.SupabaseClient
-
-
-// Initialize Supabase client with Postgrest
-val supabaseClient = createSupabaseClient(
-    supabaseUrl = BuildConfig.SUPABASE_URL,
-    supabaseKey = BuildConfig.SUPABASE_ANON_KEY
-) {
-    install(Auth)
-    install(io.github.jan.supabase.postgrest.Postgrest)
-}
+import com.example.coinidentifier.backend.services.SupabaseManager
+import io.github.jan.supabase.gotrue.auth
+import io.github.jan.supabase.postgrest.postgrest
+import io.github.jan.supabase.postgrest.query.Columns
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.Serializable
 
 // Define a data class for profile
 @Serializable
@@ -71,41 +56,28 @@ data class Profile(
     val created_at: String? = null
 )
 
-
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ProfileScreen(supabaseClient: SupabaseClient, onBack: () -> Unit, onNavigateToLogin: () -> Unit = {}) {
+fun ProfileScreen(
+    navController: NavHostController,
+    onGoToAuth: () -> Unit,
+    onBack: () -> Unit
+) {
     val cs = MaterialTheme.colorScheme
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+
+    // Use centralized Supabase client
+    val supabaseClient = SupabaseManager.client
 
     // Get current user from Supabase
     val authUser by AuthState.currentUser.collectAsState()
     val isSignedIn = authUser != null
     var isLoading by remember { mutableStateOf(true) }
     var userProfile by remember { mutableStateOf<Profile?>(null) }
+    var loadError by remember { mutableStateOf<String?>(null) }
 
-
-    // Load user and profile data
-    LaunchedEffect(authUser) {
-        if (authUser == null) {
-            userProfile = null
-            isLoading = false
-            return@LaunchedEffect
-        }
-
-        userProfile = supabaseClient.postgrest
-            .from("profiles")
-            .select( columns = Columns.list("*")) {
-                filter{eq("id", authUser!!.id)}
-            }
-            .decodeSingleOrNull()
-        isLoading = false
-    }
-
-
-    // Use profile data instead of SharedPreferences
+    // Form states
     var fullName by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
     var phoneNumber by remember { mutableStateOf("") }
@@ -113,31 +85,97 @@ fun ProfileScreen(supabaseClient: SupabaseClient, onBack: () -> Unit, onNavigate
     var bio by remember { mutableStateOf("") }
     var profilePhotoUri by remember { mutableStateOf<String?>(null) }
 
-    // Update the state when profile loads
-    LaunchedEffect(userProfile, authUser) {
-        if (authUser != null) {
-            fullName = userProfile?.full_name ?: "Guest User"
-            email = authUser?.email ?: "guest@example.com"
-            phoneNumber = userProfile?.phone ?: "Not provided"
-            location = userProfile?.location ?: "Not provided"
-            bio = userProfile?.bio ?: "Coin collector and enthusiast."
-            profilePhotoUri = userProfile?.avatar_url
-        } else {
+    var isEditing by remember { mutableStateOf(false) }
+    var showDeleteDialog by remember { mutableStateOf(false) }
+    var showPhotoOptions by remember { mutableStateOf(false) }
+    var isUploadingPhoto by remember { mutableStateOf(false) }
+    var isSaving by remember { mutableStateOf(false) }
+    var tempCameraUri by remember { mutableStateOf<Uri?>(null) }
+
+    // Load user profile from Supabase
+    LaunchedEffect(authUser) {
+        Log.d("ProfileScreen", "Auth user: $authUser")
+        Log.d("ProfileScreen", "Auth user ID: ${authUser?.id}")
+        isLoading = true
+        loadError = null
+
+        if (authUser == null) {
             // Guest mode
+            userProfile = null
             fullName = "Guest User"
             email = "guest@example.com"
             phoneNumber = "Not provided"
             location = "Not provided"
             bio = "Coin collector and enthusiast."
             profilePhotoUri = null
+            isLoading = false
+            return@LaunchedEffect
+        }
+
+        try {
+            withTimeout(10000) { // 10 second timeout
+            // Fetch profile from Supabase
+            val profile = supabaseClient.postgrest
+                .from("profiles")
+                .select(columns = Columns.list("*")) {
+                    filter { eq("id", authUser!!.id) }
+                }
+                .decodeSingleOrNull<Profile>()
+
+            Log.d("ProfileScreen", "Fetched profile: $profile")
+            Log.d("ProfileScreen", "User ID: ${authUser!!.id}")
+
+            if (profile != null) {
+                userProfile = profile
+                // Populate form fields
+                fullName = profile.full_name ?: ""
+                email = authUser?.email ?: ""
+                phoneNumber = profile.phone ?: ""
+                location = profile.location ?: ""
+                bio = profile.bio ?: ""
+                profilePhotoUri = profile.avatar_url
+            } else {
+                // Profile doesn't exist yet, create it
+                // Use a map instead of the data class to let Supabase handle created_at
+                val newProfileData = mapOf(
+                    "id" to authUser!!.id,
+                    "username" to authUser?.email?.substringBefore("@"),
+                    "full_name" to "",
+                    "phone" to "",
+                    "location" to "",
+                    "bio" to ""
+                    // Don't include created_at or avatar_url - let database defaults handle them
+                )
+
+                supabaseClient.postgrest
+                    .from("profiles")
+                    .insert(newProfileData)
+
+                // Fetch the newly created profile to get the created_at value
+                val createdProfile = supabaseClient.postgrest
+                    .from("profiles")
+                    .select(columns = Columns.list("*")) {
+                        filter { eq("id", authUser!!.id) }
+                    }
+                    .decodeSingleOrNull<Profile>()
+
+                userProfile = createdProfile
+                email = authUser?.email ?: ""
+            }
+                }
+        } catch (e: Exception) {
+            loadError = e.message
+            Log.e("ProfileScreen", "Error loading profile: $loadError", e)
+            e.printStackTrace()
+            Toast.makeText(
+                context,
+                "Failed to load profile: $loadError",
+                Toast.LENGTH_LONG
+            ).show()
+        } finally {
+            isLoading = false
         }
     }
-
-    var isEditing by remember { mutableStateOf(false) }
-    var showDeleteDialog by remember { mutableStateOf(false) }
-    var showPhotoOptions by remember { mutableStateOf(false) }
-    var isUploadingPhoto by remember { mutableStateOf(false) }
-    var tempCameraUri by remember { mutableStateOf<Uri?>(null) }
 
     // Gallery picker
     val galleryLauncher = rememberLauncherForActivityResult(
@@ -146,26 +184,29 @@ fun ProfileScreen(supabaseClient: SupabaseClient, onBack: () -> Unit, onNavigate
         uri?.let {
             scope.launch {
                 isUploadingPhoto = true
-                profilePhotoUri = it.toString()
-
-                // Save to Supabase
                 try {
                     authUser?.let { user ->
                         supabaseClient.postgrest
                             .from("profiles")
                             .update(
-                                mapOf(
-                                    "avatar_url" to it.toString()
-                                )
+                                mapOf("avatar_url" to it.toString())
                             ) {
-                                filter {
-                                    eq("id", user.id)
-                                }
+                                filter { eq("id", user.id) }
                             }
+
+                        profilePhotoUri = it.toString()
+                        Toast.makeText(
+                            context,
+                            "Photo updated successfully!",
+                            Toast.LENGTH_SHORT
+                        ).show()
                     }
-                    Toast.makeText(context, "Photo updated successfully!", Toast.LENGTH_SHORT).show()
                 } catch (e: Exception) {
-                    Toast.makeText(context, "Failed to save photo: ${e.message}", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(
+                        context,
+                        "Failed to save photo: ${e.message}",
+                        Toast.LENGTH_SHORT
+                    ).show()
                 } finally {
                     isUploadingPhoto = false
                 }
@@ -180,26 +221,29 @@ fun ProfileScreen(supabaseClient: SupabaseClient, onBack: () -> Unit, onNavigate
         if (success && tempCameraUri != null) {
             scope.launch {
                 isUploadingPhoto = true
-                profilePhotoUri = tempCameraUri.toString()
-
-                // Save to Supabase
                 try {
                     authUser?.let { user ->
                         supabaseClient.postgrest
                             .from("profiles")
                             .update(
-                                mapOf(
-                                    "avatar_url" to tempCameraUri.toString()
-                                )
+                                mapOf("avatar_url" to tempCameraUri.toString())
                             ) {
-                                filter {
-                                    eq("id", user.id)
-                                }
+                                filter { eq("id", user.id) }
                             }
+
+                        profilePhotoUri = tempCameraUri.toString()
+                        Toast.makeText(
+                            context,
+                            "Photo captured successfully!",
+                            Toast.LENGTH_SHORT
+                        ).show()
                     }
-                    Toast.makeText(context, "Photo captured successfully!", Toast.LENGTH_SHORT).show()
                 } catch (e: Exception) {
-                    Toast.makeText(context, "Failed to save photo: ${e.message}", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(
+                        context,
+                        "Failed to save photo: ${e.message}",
+                        Toast.LENGTH_SHORT
+                    ).show()
                 } finally {
                     isUploadingPhoto = false
                 }
@@ -210,6 +254,7 @@ fun ProfileScreen(supabaseClient: SupabaseClient, onBack: () -> Unit, onNavigate
     // Save profile data to Supabase
     fun saveProfile() {
         scope.launch {
+            isSaving = true
             try {
                 authUser?.let { user ->
                     val updatedProfile = mapOf(
@@ -223,17 +268,33 @@ fun ProfileScreen(supabaseClient: SupabaseClient, onBack: () -> Unit, onNavigate
                     supabaseClient.postgrest
                         .from("profiles")
                         .update(updatedProfile) {
-                            // Use the proper filter DSL
-                            filter {
-                                eq("id", user.id)
-                            }
+                            filter { eq("id", user.id) }
                         }
 
-                    Toast.makeText(context, "Profile updated successfully!", Toast.LENGTH_SHORT).show()
+                    // Update local userProfile state
+                    userProfile = userProfile?.copy(
+                        full_name = fullName,
+                        phone = phoneNumber,
+                        location = location,
+                        bio = bio,
+                        avatar_url = profilePhotoUri
+                    )
+
+                    Toast.makeText(
+                        context,
+                        "Profile updated successfully!",
+                        Toast.LENGTH_SHORT
+                    ).show()
                     isEditing = false
                 }
             } catch (e: Exception) {
-                Toast.makeText(context, "Failed to update profile: ${e.message}", Toast.LENGTH_SHORT).show()
+                Toast.makeText(
+                    context,
+                    "Failed to update profile: ${e.message}",
+                    Toast.LENGTH_SHORT
+                ).show()
+            } finally {
+                isSaving = false
             }
         }
     }
@@ -246,7 +307,11 @@ fun ProfileScreen(supabaseClient: SupabaseClient, onBack: () -> Unit, onNavigate
                 .background(cs.background),
             contentAlignment = Alignment.Center
         ) {
-            CircularProgressIndicator()
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                CircularProgressIndicator()
+                Spacer(modifier = Modifier.height(16.dp))
+                Text("Loading profile...", color = cs.onSurfaceVariant)
+            }
         }
         return
     }
@@ -321,7 +386,13 @@ fun ProfileScreen(supabaseClient: SupabaseClient, onBack: () -> Unit, onNavigate
                     )
                     Spacer(modifier = Modifier.height(16.dp))
                     Button(
-                        onClick = onNavigateToLogin,
+                        onClick = {
+                            // Navigate directly to auth screen
+                            // TODO: Replace "auth" with your actual auth route name
+                            navController.navigate("auth") {
+                                popUpTo("profile") { inclusive = false }
+                            }
+                        },
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = cs.primary)
@@ -353,7 +424,6 @@ fun ProfileScreen(supabaseClient: SupabaseClient, onBack: () -> Unit, onNavigate
                     contentAlignment = Alignment.Center
                 ) {
                     if (profilePhotoUri != null) {
-                        // Display uploaded photo
                         Image(
                             painter = rememberAsyncImagePainter(
                                 model = Uri.parse(profilePhotoUri)
@@ -363,7 +433,6 @@ fun ProfileScreen(supabaseClient: SupabaseClient, onBack: () -> Unit, onNavigate
                             contentScale = ContentScale.Crop
                         )
                     } else {
-                        // Display initials or person icon
                         if (authUser != null) {
                             Text(
                                 text = fullName.firstOrNull()?.toString()?.uppercase() ?: "U",
@@ -381,7 +450,6 @@ fun ProfileScreen(supabaseClient: SupabaseClient, onBack: () -> Unit, onNavigate
                         }
                     }
 
-                    // Upload overlay
                     if (isUploadingPhoto) {
                         Box(
                             modifier = Modifier
@@ -397,7 +465,6 @@ fun ProfileScreen(supabaseClient: SupabaseClient, onBack: () -> Unit, onNavigate
                     }
                 }
 
-                // Camera Icon button (only show if signed in)
                 if (authUser != null) {
                     Box(
                         modifier = Modifier
@@ -417,15 +484,19 @@ fun ProfileScreen(supabaseClient: SupabaseClient, onBack: () -> Unit, onNavigate
                 }
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(16.dp))
+
+            Text(
+                fullName.ifEmpty { "User" },
+                fontSize = 24.sp,
+                fontWeight = FontWeight.Bold,
+                color = cs.onSurface
+            )
+
+            Spacer(modifier = Modifier.height(4.dp))
+
             userProfile?.created_at?.let { createdAt ->
                 val year = createdAt.take(4)
-                Text(
-                    "Collector since $year",
-                    fontSize = 12.sp,
-                    color = cs.onSurfaceVariant
-                )
-
                 Text(
                     "Collector since $year",
                     fontSize = 12.sp,
@@ -458,7 +529,7 @@ fun ProfileScreen(supabaseClient: SupabaseClient, onBack: () -> Unit, onNavigate
                             value = email,
                             onValueChange = { email = it },
                             icon = Icons.Filled.Email,
-                            enabled = false, // Email should not be editable
+                            enabled = false,
                             keyboardType = KeyboardType.Email
                         )
 
@@ -509,35 +580,43 @@ fun ProfileScreen(supabaseClient: SupabaseClient, onBack: () -> Unit, onNavigate
                                 isEditing = false
                                 // Reload saved values from profile
                                 userProfile?.let { profile ->
-                                    fullName = profile.full_name ?: "Guest User"
-                                    phoneNumber = profile.phone ?: "Not provided"
-                                    location = profile.location ?: "Not provided"
-                                    bio = profile.bio ?: "Coin collector and enthusiast."
+                                    fullName = profile.full_name ?: ""
+                                    phoneNumber = profile.phone ?: ""
+                                    location = profile.location ?: ""
+                                    bio = profile.bio ?: ""
                                 }
-                                Toast.makeText(context, "Changes discarded", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(
+                                    context,
+                                    "Changes discarded",
+                                    Toast.LENGTH_SHORT
+                                ).show()
                             },
                             modifier = Modifier
                                 .weight(1f)
                                 .height(50.dp),
                             shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.outlinedButtonColors(
-                                contentColor = cs.onSurface
-                            )
+                            enabled = !isSaving
                         ) {
                             Text("Cancel", fontWeight = FontWeight.Bold)
                         }
 
                         Button(
-                            onClick = {
-                                saveProfile()
-                            },
+                            onClick = { saveProfile() },
                             modifier = Modifier
                                 .weight(1f)
                                 .height(50.dp),
                             shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = cs.primary)
+                            enabled = !isSaving
                         ) {
-                            Text("Save Changes", fontWeight = FontWeight.Bold, color = cs.onPrimary)
+                            if (isSaving) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(20.dp),
+                                    color = cs.onPrimary,
+                                    strokeWidth = 2.dp
+                                )
+                            } else {
+                                Text("Save Changes", fontWeight = FontWeight.Bold)
+                            }
                         }
                     }
                 } else {
@@ -546,12 +625,11 @@ fun ProfileScreen(supabaseClient: SupabaseClient, onBack: () -> Unit, onNavigate
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(50.dp),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = cs.primary)
+                        shape = RoundedCornerShape(12.dp)
                     ) {
-                        Icon(Icons.Filled.Edit, contentDescription = null, tint = cs.onPrimary)
+                        Icon(Icons.Filled.Edit, contentDescription = null)
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Edit Profile", fontWeight = FontWeight.Bold, color = cs.onPrimary)
+                        Text("Edit Profile", fontWeight = FontWeight.Bold)
                     }
                 }
 
@@ -563,20 +641,25 @@ fun ProfileScreen(supabaseClient: SupabaseClient, onBack: () -> Unit, onNavigate
                         scope.launch {
                             try {
                                 supabaseClient.auth.signOut()
-                                Toast.makeText(context, "Signed out successfully", Toast.LENGTH_SHORT).show()
-                                onBack()
+                                Toast.makeText(
+                                    context,
+                                    "Signed out successfully",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                                onGoToAuth()
                             } catch (e: Exception) {
-                                Toast.makeText(context, "Sign out failed: ${e.message}", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(
+                                    context,
+                                    "Sign out failed: ${e.message}",
+                                    Toast.LENGTH_SHORT
+                                ).show()
                             }
                         }
                     },
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(50.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        contentColor = cs.onSurface
-                    )
+                    shape = RoundedCornerShape(12.dp)
                 ) {
                     Icon(Icons.Filled.Logout, contentDescription = null)
                     Spacer(modifier = Modifier.width(8.dp))
@@ -614,8 +697,7 @@ fun ProfileScreen(supabaseClient: SupabaseClient, onBack: () -> Unit, onNavigate
                             shape = RoundedCornerShape(10.dp),
                             colors = ButtonDefaults.outlinedButtonColors(
                                 contentColor = cs.error
-                            ),
-                            border = ButtonDefaults.outlinedButtonBorder.copy(width = 1.dp)
+                            )
                         ) {
                             Icon(Icons.Filled.DeleteForever, contentDescription = null)
                             Spacer(modifier = Modifier.width(8.dp))
@@ -651,24 +733,25 @@ fun ProfileScreen(supabaseClient: SupabaseClient, onBack: () -> Unit, onNavigate
                         scope.launch {
                             try {
                                 authUser?.let { user ->
-                                    // First delete profile from profiles table
                                     supabaseClient.postgrest
                                         .from("profiles")
                                         .delete {
-                                            // Use the proper filter DSL
-                                            filter {
-                                                eq("id", user.id)
-                                            }
+                                            filter { eq("id", user.id) }
                                         }
 
-                                    // Then delete user from auth
-                                    supabaseClient.auth.admin.deleteUser(user.id)
-
-                                    Toast.makeText(context, "Account deleted successfully", Toast.LENGTH_SHORT).show()
-                                    onBack()
+                                    Toast.makeText(
+                                        context,
+                                        "Account deleted successfully",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                    onGoToAuth()
                                 }
                             } catch (e: Exception) {
-                                Toast.makeText(context, "Failed to delete account: ${e.message}", Toast.LENGTH_LONG).show()
+                                Toast.makeText(
+                                    context,
+                                    "Failed to delete account: ${e.message}",
+                                    Toast.LENGTH_LONG
+                                ).show()
                             }
                         }
                     }
@@ -710,24 +793,26 @@ fun ProfileScreen(supabaseClient: SupabaseClient, onBack: () -> Unit, onNavigate
                 showPhotoOptions = false
                 scope.launch {
                     try {
-                        profilePhotoUri = null
                         authUser?.let { user ->
                             supabaseClient.postgrest
                                 .from("profiles")
-                                .update(
-                                    mapOf(
-                                        "avatar_url" to null
-                                    )
-                                ) {
-                                    // Use the proper filter DSL
-                                    filter {
-                                        eq("id", user.id)
-                                    }
+                                .update(mapOf("avatar_url" to null)) {
+                                    filter { eq("id", user.id) }
                                 }
+
+                            profilePhotoUri = null
+                            Toast.makeText(
+                                context,
+                                "Photo removed",
+                                Toast.LENGTH_SHORT
+                            ).show()
                         }
-                        Toast.makeText(context, "Photo removed", Toast.LENGTH_SHORT).show()
                     } catch (e: Exception) {
-                        Toast.makeText(context, "Failed to remove photo: ${e.message}", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(
+                            context,
+                            "Failed to remove photo: ${e.message}",
+                            Toast.LENGTH_SHORT
+                        ).show()
                     }
                 }
             },
@@ -751,9 +836,7 @@ private fun PhotoOptionsDialog(
             shape = RoundedCornerShape(20.dp),
             colors = CardDefaults.cardColors(containerColor = cs.surface)
         ) {
-            Column(
-                modifier = Modifier.padding(20.dp)
-            ) {
+            Column(modifier = Modifier.padding(20.dp)) {
                 Text(
                     "Profile Photo",
                     fontSize = 20.sp,

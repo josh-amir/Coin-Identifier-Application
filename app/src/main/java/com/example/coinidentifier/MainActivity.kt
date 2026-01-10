@@ -56,7 +56,6 @@ import com.example.coinidentifier.FrontEndUIUX.Screens.info.AudioAssistanceInfoS
 import com.example.coinidentifier.FrontEndUIUX.Screens.info.HowToUseSinsilyoScreen
 import com.example.coinidentifier.FrontEndUIUX.Screens.notifications.NotificationsScreen
 import com.example.coinidentifier.FrontEndUIUX.Screens.profile.ProfileScreen
-import com.example.coinidentifier.FrontEndUIUX.Screens.profile.supabaseClient
 
 import com.example.coinidentifier.FrontEndUIUX.Screens.scan.CameraScreen
 import com.example.coinidentifier.FrontEndUIUX.Screens.settings.DevelopersScreen
@@ -76,6 +75,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.NavHostController
+import com.example.coinidentifier.backend.services.SupabaseManager
 import com.example.coinidentifier.utils.HistoryManager
 
 class MainActivity : ComponentActivity() {
@@ -142,6 +142,7 @@ class MainActivity : ComponentActivity() {
             context.getSharedPreferences("coin_app_prefs", Context.MODE_PRIVATE)
         }
         val authManager = remember { AuthManager(context) }
+        val supabaseClient = SupabaseManager.client
 
         val settingsManager = remember { SettingsManager.getInstance(context) }
         var currentLanguage by remember { mutableStateOf(settingsManager.getCurrentLanguage()) }
@@ -365,12 +366,16 @@ class MainActivity : ComponentActivity() {
                             )
 
                             "Profile" -> ProfileScreen(
-                                supabaseClient = supabaseClient,
+                                navController = navController,
+                                onGoToAuth = {
+                                    navigationHistory.clear()
+                                    currentScreen = "auth"
+                                             },
                                 onBack = {
                                     if (navigationHistory.isNotEmpty()) {
                                         currentScreen = navigationHistory.removeAt(navigationHistory.lastIndex)
                                     } else {
-                                        currentScreen = "Home"
+                                        currentScreen = "auth"
                                     }
                                 }
                             )

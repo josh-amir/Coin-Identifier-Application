@@ -23,7 +23,7 @@ fun RedirectScreen(navController: NavHostController, targetRoute: String) {
 
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         CircularProgressIndicator()
-        Text("Redirecting...", modifier = Modifier.padding(top = 16.dp))
+        Text("Redirecting to Login Page", modifier = Modifier.padding(top = 16.dp))
     }
 }
 

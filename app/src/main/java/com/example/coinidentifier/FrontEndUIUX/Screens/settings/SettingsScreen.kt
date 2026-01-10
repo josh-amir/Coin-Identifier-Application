@@ -595,6 +595,7 @@
                     } else {
                         // Show dialog for not logged in
                         Toast.makeText(context, "Please log in to edit profile", Toast.LENGTH_SHORT).show()
+                        onGoToAuth()
                     }
                 },
             shape = RoundedCornerShape(20.dp),

@@ -3,6 +3,7 @@ package com.example.coinidentifier
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.util.Log
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -77,6 +78,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.NavHostController
 import com.example.coinidentifier.backend.services.SupabaseManager
 import com.example.coinidentifier.utils.HistoryManager
+import com.example.coinidentifier.utils.TTSHelper
 
 class MainActivity : ComponentActivity() {
 
@@ -145,6 +147,18 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    // ✅ ADD: Cleanup TTS singleton when app is destroyed
+    override fun onDestroy() {
+        super.onDestroy()
+
+        // Only shutdown TTS when the app is truly being destroyed
+        if (isFinishing) {
+            TTSHelper.getInstance(this).shutdown()
+            Log.d("MainActivity", "🔇 TTS singleton cleaned up")
+        }
+    }
+    
     @OptIn(ExperimentalMaterial3Api::class)
     @Composable
     fun MainAppScreen(navController: NavHostController, darkTheme: Boolean, onDarkThemeChange: (Boolean) -> Unit) {

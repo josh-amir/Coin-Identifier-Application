@@ -3,59 +3,175 @@ package com.example.coinidentifier.utils
 import android.content.Context
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
+import android.util.Log
 import java.util.*
 
-class TTSHelper(context: Context) {
+/**
+ * Singleton TTS Helper that persists across screens
+ * This ensures announcements complete even when navigating between screens
+ */
+class TTSHelper private constructor(context: Context) {
     private var textToSpeech: TextToSpeech? = null
     private var isInitialized = false
+    private val appContext = context.applicationContext
+
+    companion object {
+        @Volatile
+        private var INSTANCE: TTSHelper? = null
+
+        fun getInstance(context: Context): TTSHelper {
+            return INSTANCE ?: synchronized(this) {
+                INSTANCE ?: TTSHelper(context).also { INSTANCE = it }
+            }
+        }
+    }
 
     init {
-        textToSpeech = TextToSpeech(context) { status ->
+        textToSpeech = TextToSpeech(appContext) { status ->
             if (status == TextToSpeech.SUCCESS) {
                 textToSpeech?.language = Locale.US
-                // Set speech rate for consistent, clear pronunciation across all devices
-                // 0.9f is slightly slower than default but not sluggish
+                // Default speech rate
                 textToSpeech?.setSpeechRate(0.9f)
-                // Set pitch to normal for natural-sounding voice
                 textToSpeech?.setPitch(1.0f)
                 isInitialized = true
+                Log.d("TTSHelper", "✅ TTS initialized successfully")
+            } else {
+                Log.e("TTSHelper", "❌ TTS initialization failed")
             }
         }
 
         textToSpeech?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-            override fun onStart(utteranceId: String?) {}
-            override fun onDone(utteranceId: String?) {}
-            override fun onError(utteranceId: String?) {}
+            override fun onStart(utteranceId: String?) {
+                Log.d("TTSHelper", "🔊 Started: $utteranceId")
+            }
+
+            override fun onDone(utteranceId: String?) {
+                Log.d("TTSHelper", "✅ Completed: $utteranceId")
+            }
+
+            override fun onError(utteranceId: String?) {
+                Log.e("TTSHelper", "❌ Error: $utteranceId")
+            }
         })
     }
 
-    fun speak(text: String) {
+    /**
+     * Speak text with default settings
+     */
+    fun speak(text: String, utteranceId: String = "default") {
         if (isInitialized && textToSpeech != null) {
-            textToSpeech?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "coinIdentification")
+            textToSpeech?.speak(text, TextToSpeech.QUEUE_FLUSH, null, utteranceId)
+            Log.d("TTSHelper", "🔊 Speaking: $text")
+        } else {
+            Log.w("TTSHelper", "⚠️ TTS not ready, cannot speak: $text")
         }
     }
 
+    /**
+     * Speak text FASTER for quick UI states (like "Analyzing coin")
+     * This ensures the announcement completes before UI transitions
+     */
+    fun speakFast(text: String, utteranceId: String = "fast") {
+        if (isInitialized && textToSpeech != null) {
+            // Temporarily increase speech rate for faster delivery
+            textToSpeech?.setSpeechRate(1.2f)
+            textToSpeech?.speak(text, TextToSpeech.QUEUE_FLUSH, null, utteranceId)
+            Log.d("TTSHelper", "⚡ Speaking FAST: $text")
+
+            // Reset to normal speed after a delay
+            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+                textToSpeech?.setSpeechRate(0.9f)
+            }, 1000)
+        }
+    }
+
+    /**
+     * Queue announcement (doesn't interrupt current speech)
+     */
+    fun speakQueued(text: String, utteranceId: String = "queued") {
+        if (isInitialized && textToSpeech != null) {
+            textToSpeech?.speak(text, TextToSpeech.QUEUE_ADD, null, utteranceId)
+            Log.d("TTSHelper", "📋 Queued: $text")
+        }
+    }
+
+    /**
+     * Announce camera ready state
+     * Called EVERY time camera screen opens
+     */
+    fun announceCameraReady() {
+        speak(
+            "Camera ready. Position the coin in the center, then tap the capture button",
+            "camera_ready"
+        )
+    }
+
+    /**
+     * Announce coin denomination with proper pronunciation
+     */
     fun announceCoin(denomination: String) {
-        val announcement = when (denomination.lowercase()) {
-            "1 peso", "₱1", "1php" -> "One Philippine Peso"
-            "5 peso", "₱5", "5php" -> "Five Philippine Pesos"
-            "10 peso", "₱10", "10php" -> "Ten Philippine Pesos"
-            "20 peso", "₱20", "20php" -> "Twenty Philippine Pesos"
+        val denominationLower = denomination.lowercase().trim()
+
+        val announcement = when {
+            // Match "1 peso", "1php", "₱1", "one peso"
+            denominationLower.contains("1 peso") ||
+                    denominationLower == "₱1" ||
+                    denominationLower == "1php" ||
+                    denominationLower.contains("one peso") ->
+                "One Philippine Peso"
+
+            // Match "5 peso", "5php", "₱5", "five peso"
+            denominationLower.contains("5 peso") ||
+                    denominationLower == "₱5" ||
+                    denominationLower == "5php" ||
+                    denominationLower.contains("five peso") ->
+                "Five Philippine Pesos"
+
+            // Match "10 peso", "10php", "₱10", "ten peso"
+            denominationLower.contains("10 peso") ||
+                    denominationLower == "₱10" ||
+                    denominationLower == "10php" ||
+                    denominationLower.contains("ten peso") ->
+                "Ten Philippine Pesos"
+
+            // Match "20 peso", "20php", "₱20", "twenty peso"
+            denominationLower.contains("20 peso") ||
+                    denominationLower == "₱20" ||
+                    denominationLower == "20php" ||
+                    denominationLower.contains("twenty peso") ->
+                "Twenty Philippine Pesos"
+
             else -> "Coin identified: $denomination"
         }
-        speak(announcement)
+
+        Log.d("TTSHelper", "🔢 Input: '$denomination' → Speaking: '$announcement'")
+        // Use speakQueued so it doesn't interrupt "Analyzing" announcement
+        speakQueued(announcement, "coin_result")
     }
 
+    /**
+     * Stop current speech immediately
+     */
     fun stop() {
         textToSpeech?.stop()
+        Log.d("TTSHelper", "⏹️ Stopped speech")
     }
 
-    fun release() {
+    /**
+     * Check if TTS is ready to use
+     */
+    fun isReady(): Boolean = isInitialized
+
+    /**
+     * Clean up resources - should only be called when app is destroyed
+     * NOT when navigating between screens
+     */
+    fun shutdown() {
         textToSpeech?.stop()
         textToSpeech?.shutdown()
         textToSpeech = null
         isInitialized = false
+        INSTANCE = null
+        Log.d("TTSHelper", "🔇 TTS shutdown")
     }
-
-    fun isReady(): Boolean = isInitialized
 }

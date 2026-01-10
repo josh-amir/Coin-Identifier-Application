@@ -40,11 +40,11 @@
     import com.example.coinidentifier.ai.AIAssistantDialog
     import com.example.coinidentifier.backend.auth.AuthState
     import com.example.coinidentifier.utils.SettingsManager
-    // import com.example.coinidentifier.utils.HapticFeedbackHelper
+    import com.example.coinidentifier.utils.HapticFeedbackHelper
     import com.example.coinidentifier.utils.SoundHelper
     import kotlinx.coroutines.launch
     import com.example.coinidentifier.utils.HistoryManager
-    
+    import com.example.coinidentifier.utils.TTSHelper
     
     @Composable
     fun SettingsScreen(
@@ -64,9 +64,11 @@
         val isLoggedIn = prefs.getBoolean("is_logged_in", false)
         // Initialize managers
         val settingsManager = remember { SettingsManager.getInstance(context) }
-        // val hapticHelper = remember { HapticFeedbackHelper(context) }
+        val hapticHelper = remember { HapticFeedbackHelper(context) }
         val soundHelper = remember { SoundHelper(context) }
-    
+        // ✅ CHANGE: Use singleton TTSHelper
+        val ttsHelper = remember { TTSHelper.getInstance(context) }
+        
         // Collect settings state
         val soundEnabled by settingsManager.soundEnabled.collectAsState()
         val autoSaveEnabled by settingsManager.autoSaveEnabled.collectAsState()
@@ -148,7 +150,7 @@
     
             SettingsSwitchItem(
                 icon = Icons.AutoMirrored.Outlined.VolumeUp,
-                title = "Scanner Sound",
+                title = "Shutter Sound",
                 checked = soundEnabled,
                 onCheckedChange = {
                     // if (hapticFeedback) // hapticHelper.performHapticFeedback()
@@ -156,7 +158,7 @@
                     if (it) soundHelper.playScanSound()
                     Toast.makeText(
                         context,
-                        if (it) "Sound enabled" else "Sound disabled",
+                        if (it) "Shutter sound enabled" else "Shutter sound disabled",
                         Toast.LENGTH_SHORT
                     ).show()
                 }
@@ -169,6 +171,14 @@
                 onCheckedChange = {
                     // hapticHelper.performHapticFeedback()
                     settingsManager.setHapticFeedback(it)
+
+                    // ✅ ADD: Test haptic when toggled ON
+                    if (it) {
+                        val hapticHelper = HapticFeedbackHelper(context)
+                        hapticHelper.performHapticFeedback(HapticFeedbackHelper.HapticType.SUCCESS)
+                        android.util.Log.d("SettingsScreen", "📳 Haptic test triggered")
+                    }
+
                     Toast.makeText(
                         context,
                         if (it) "Haptic feedback enabled" else "Haptic feedback disabled",
@@ -183,6 +193,14 @@
                 checked = ttsEnabled,
                 onCheckedChange = {
                     settingsManager.setTTSEnabled(it)
+
+                    // ✅ FIX: Test TTS when enabled
+                    if (it) {
+                        ttsHelper.speak("Voice announcements enabled")
+                    } else {
+                        ttsHelper.stop() // Stop any ongoing speech
+                    }
+
                     Toast.makeText(
                         context,
                         if (it) "Voice announcements enabled" else "Voice announcements disabled",

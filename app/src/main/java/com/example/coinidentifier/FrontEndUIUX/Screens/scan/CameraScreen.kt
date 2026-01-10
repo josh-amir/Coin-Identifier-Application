@@ -150,6 +150,7 @@ fun CameraScreen(
     onResultReady: (imagePath: String, coinResult: CoinResult?) -> Unit = { _, _ -> },
     onNavigateToSnapHistory: () -> Unit = {},
     onClose: () -> Unit = {},
+    onAddToHistory: (CoinResult, String) -> Unit = { _, _ -> },
     viewModel: CameraViewModel = viewModel()
 ) {
 
@@ -490,13 +491,15 @@ fun CameraScreen(
                                 coinPrediction = prediction
                                 coinResult = result
 
+                                // Save to history automatically
+                                onAddToHistory(result, file.absolutePath)
+
                                 // Save in background (don't block navigation)
                                 saveCaptureToDatabaseAsync(
                                     file = file,
                                     prediction = prediction,
                                     userId = authManager.getUserId()
                                 )
-
 
                                 // Navigate with the result
                                 Log.d("CameraScreen", "✅ Navigating with prediction: ${prediction.denomination ?: prediction.coinType}")

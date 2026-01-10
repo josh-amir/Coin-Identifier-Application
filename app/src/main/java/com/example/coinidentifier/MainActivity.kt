@@ -45,7 +45,7 @@ import androidx.core.content.edit
 import androidx.navigation.NavController
 import androidx.navigation.NavHost
 import com.example.coinidentifier.FrontEndUIUX.Screens.auth.AuthScreen
-import com.example.coinidentifier.FrontEndUIUX.Screens.collection.SnapHistoryItem
+import com.example.coinidentifier.FrontEndUIUX.Screens.history.SnapHistoryItem
 import com.example.coinidentifier.FrontEndUIUX.Screens.explore.CoinDetailScreen
 import com.example.coinidentifier.FrontEndUIUX.Screens.explore.ExploreScreen
 import com.example.coinidentifier.FrontEndUIUX.Screens.explore.GuideDetailScreen
@@ -76,6 +76,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.NavHostController
+import com.example.coinidentifier.utils.HistoryManager
 
 class MainActivity : ComponentActivity() {
 
@@ -88,10 +89,12 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val navController = rememberNavController()
+
         setContent {
-            setContent {
+            CoinIdentifierTheme {
                 val navController = rememberNavController()
+                val isDark = isSystemInDarkTheme()
+                var darkTheme by remember { mutableStateOf(isDark) }
 
                 NavHost(
                     navController = navController,
@@ -107,7 +110,7 @@ class MainActivity : ComponentActivity() {
                         AuthScreen(
                             navController = navController,
                             onLoginSuccess = {
-                                Toast.makeText(LocalContext.current, "Welcome back!", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(this@MainActivity, "Welcome back!", Toast.LENGTH_SHORT).show()
                                 navController.navigate("home") { popUpTo("auth") { inclusive = true } }
                             },
                             onSkip = {
@@ -117,16 +120,10 @@ class MainActivity : ComponentActivity() {
                     }
 
                     composable("home") {
-                        MainAppScreen(navController = navController)
-                    }
-
-                    composable("settings") {
-                        SettingsScreen(
+                        MainAppScreen(
                             navController = navController,
-                            onOpenTeam = { /* handle team */ },
-                            onOpenProfile = { /* handle profile */ },
-                            darkThemeEnabled = false,
-                            onDarkThemeEnabledChange = { /* handle theme change */ }
+                            darkTheme = darkTheme,
+                            onDarkThemeChange = { darkTheme = it }
                         )
                     }
 
@@ -137,26 +134,22 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
-
-
     @OptIn(ExperimentalMaterial3Api::class)
     @Composable
-    fun MainAppScreen( navController: NavController ,darkTheme: Boolean, onDarkThemeChange: (Boolean) -> Unit) {
+    fun MainAppScreen(navController: NavHostController, darkTheme: Boolean, onDarkThemeChange: (Boolean) -> Unit) {
         val context = LocalContext.current
         val sharedPreferences = remember {
             context.getSharedPreferences("coin_app_prefs", Context.MODE_PRIVATE)
         }
         val authManager = remember { AuthManager(context) }
 
-
         val settingsManager = remember { SettingsManager.getInstance(context) }
         var currentLanguage by remember { mutableStateOf(settingsManager.getCurrentLanguage()) }
-        var currentScreen by remember { mutableStateOf("Splash") }
+        var currentScreen by remember { mutableStateOf("Home") }
 
         var selectedGuide by remember { mutableStateOf<GuideArticle?>(null) }
         var selectedCoin by remember { mutableStateOf<CoinArticle?>(null) }
         var selectedTrivia by remember { mutableStateOf<TriviaArticle?>(null) }
-        val navController = rememberNavController()
 
         var exploreTabIndex by remember { mutableStateOf(0) }
         var searchQuery by remember { mutableStateOf("") }
@@ -164,53 +157,24 @@ class MainActivity : ComponentActivity() {
         var capturedImagePath by remember { mutableStateOf<String?>(null) }
         var capturedCoinResult by remember { mutableStateOf<CoinResult?>(null) }
 
-
         // Snap History for the History screen
+        // Load real history from HistoryManager
         val snapHistory = remember {
-            mutableStateListOf(
-                SnapHistoryItem(
-                    id = 1,
-                    coinName = "1 Peso, Philippines, 2017-2019",
-                    referencePrice = "≈ $0.86",
-                    timestamp = "Today"
-                ),
-                SnapHistoryItem(
-                    id = 2,
-                    coinName = "5 Peso, Philippines, 2018-2023",
-                    referencePrice = "≈ $1.65",
-                    timestamp = "Today"
-                ),
-                SnapHistoryItem(
-                    id = 3,
-                    coinName = "10 Peso, Philippines, 2018-2023",
-                    referencePrice = "≈ $3.20",
-                    timestamp = "Today"
-                ),
-                SnapHistoryItem(
-                    id = 4,
-                    coinName = "25 Centavos, Philippines, 2018",
-                    referencePrice = "≈ $0.22",
-                    timestamp = "Yesterday"
-                ),
-                SnapHistoryItem(
-                    id = 5,
-                    coinName = "1 Peso Commemorative, Philippines, 2017",
-                    referencePrice = "≈ $1.20",
-                    timestamp = "Yesterday"
-                ),
-                SnapHistoryItem(
-                    id = 6,
-                    coinName = "5 Centavos, Philippines, 2019",
-                    referencePrice = "≈ $0.04",
-                    timestamp = "2 days ago"
-                ),
-                SnapHistoryItem(
-                    id = 7,
-                    coinName = "20 Peso, Philippines, 2019-2023",
-                    referencePrice = "≈ $6.50",
-                    timestamp = "2 days ago"
-                )
-            )
+            mutableStateListOf(*HistoryManager.loadHistory(context).toTypedArray())
+        }
+
+        // Function to add to history
+        fun addToHistory(coinResult: CoinResult, imagePath: String) {
+            val newItem = HistoryManager.addToHistory(context, coinResult, imagePath)
+            snapHistory.add(0, newItem)
+            Toast.makeText(context, "Added to history", Toast.LENGTH_SHORT).show()
+        }
+
+        // Function to delete items
+        fun deleteItems(items: List<SnapHistoryItem>) {
+            HistoryManager.deleteItems(context, items)
+            snapHistory.removeAll(items)
+            Toast.makeText(context, "Deleted ${items.size} item(s)", Toast.LENGTH_SHORT).show()
         }
 
         val navigationHistory = remember { mutableStateListOf<String>() }
@@ -284,7 +248,6 @@ class MainActivity : ComponentActivity() {
                                 },
                                 selected = currentScreen == name,
                                 onClick = {
-                                    // CLEAR ALL SELECTED ITEMS FIRST
                                     selectedGuide = null
                                     selectedCoin = null
                                     selectedTrivia = null
@@ -315,7 +278,6 @@ class MainActivity : ComponentActivity() {
                             label = { },
                             selected = currentScreen == "Scan",
                             onClick = {
-                                // CLEAR ALL SELECTED ITEMS FIRST
                                 selectedGuide = null
                                 selectedCoin = null
                                 selectedTrivia = null
@@ -359,22 +321,6 @@ class MainActivity : ComponentActivity() {
 
                     else -> {
                         when (currentScreen) {
-                            "Splash" -> SplashScreen(onAnimationFinished = { currentScreen = "Auth" })
-
-                            "Auth" -> AuthScreen(
-                                navController = navController,
-                                onLoginSuccess = {
-                                    Toast.makeText(context, "Welcome back!", Toast.LENGTH_SHORT).show()
-                                    currentScreen = "Home"
-                                    navigationHistory.clear()
-                                },
-                                onSkip = {
-                                    currentScreen = "Home"
-                                    navigationHistory.clear()
-                                }
-
-                            )
-
                             "Home" -> HomeScreenContent(
                                 onStartScan = { navigateTo("Scan") },
                                 onOpenProfile = { navigateTo("Profile") },
@@ -413,26 +359,31 @@ class MainActivity : ComponentActivity() {
                                 onCoinClick = { coin -> selectedCoin = coin },
                                 onGuideClick = { guide -> selectedGuide = guide },
                                 onTriviaClick = { trivia -> selectedTrivia = trivia },
-                                authManager = authManager,          // <-- pass instance here
+                                authManager = authManager,
                                 onNavigateToCollection = { navigateTo("History") },
                                 viewModel = null
                             )
 
-                            "Profile" -> ProfileScreen(supabaseClient = supabaseClient, onBack = {
-                                if (navigationHistory.isNotEmpty()) {
-                                    currentScreen = navigationHistory.removeAt(navigationHistory.lastIndex)
-                                } else {
-                                    currentScreen = "Home"
+                            "Profile" -> ProfileScreen(
+                                supabaseClient = supabaseClient,
+                                onBack = {
+                                    if (navigationHistory.isNotEmpty()) {
+                                        currentScreen = navigationHistory.removeAt(navigationHistory.lastIndex)
+                                    } else {
+                                        currentScreen = "Home"
+                                    }
                                 }
-                            })
+                            )
 
-                            "Notifications" -> NotificationsScreen(onBack = {
-                                if (navigationHistory.isNotEmpty()) {
-                                    currentScreen = navigationHistory.removeAt(navigationHistory.lastIndex)
-                                } else {
-                                    currentScreen = "Home"
+                            "Notifications" -> NotificationsScreen(
+                                onBack = {
+                                    if (navigationHistory.isNotEmpty()) {
+                                        currentScreen = navigationHistory.removeAt(navigationHistory.lastIndex)
+                                    } else {
+                                        currentScreen = "Home"
+                                    }
                                 }
-                            })
+                            )
 
                             "AudioAssistanceInfo" -> AudioAssistanceInfoScreen(
                                 onBack = {
@@ -474,7 +425,11 @@ class MainActivity : ComponentActivity() {
                                     capturedCoinResult = coinResult
                                     currentScreen = "ScanResult"
                                 },
-                                onClose = { currentScreen = "Home" }
+                                onAddToHistory = { coinResult, imagePath ->
+                                    addToHistory(coinResult, imagePath)
+                                },
+                                onClose = { currentScreen = "Home" },
+                                onNavigateToSnapHistory = { navigateTo("History") }
                             )
 
                             "Settings" -> SettingsScreen(
@@ -492,7 +447,6 @@ class MainActivity : ComponentActivity() {
                                 currentCurrency = currentCurrency,
                                 onCurrencyChange = { newCurrency -> currentCurrency = newCurrency },
                                 onContactSupport = { navigateTo("ContactSupport") }
-
                             )
 
                             "Team" -> DevelopersScreen(
@@ -509,11 +463,18 @@ class MainActivity : ComponentActivity() {
                                 snapHistory = snapHistory,
                                 onOpenScanner = { navigateTo("Scan") },
                                 onHistoryItemClick = { historyItem ->
-                                    Toast.makeText(
-                                        context,
-                                        "Viewing: ${historyItem.coinName}",
-                                        Toast.LENGTH_SHORT
-                                    ).show()
+                                    // Convert SnapHistoryItem back to CoinResult using helper
+                                    val coinResult = HistoryManager.toCoinResult(historyItem)
+
+                                    // Set the captured image and result
+                                    capturedImagePath = historyItem.imageUrl
+                                    capturedCoinResult = coinResult
+
+                                    // Navigate to result screen
+                                    currentScreen = "ScanResult"
+                                },
+                                onDeleteItems = { itemsToDelete ->
+                                    deleteItems(itemsToDelete)
                                 }
                             )
 
@@ -569,12 +530,6 @@ class MainActivity : ComponentActivity() {
                                         capturedCoinResult = null
                                         currentScreen = "Scan"
                                     },
-                                    onAddToCollection = {
-                                        Toast.makeText(context, "Coin saved!", Toast.LENGTH_SHORT).show()
-                                        capturedImagePath = null
-                                        capturedCoinResult = null
-                                        currentScreen = "Home"
-                                    },
                                     onBack = {
                                         capturedImagePath = null
                                         capturedCoinResult = null
@@ -597,5 +552,3 @@ class MainActivity : ComponentActivity() {
         }
     }
 }
-
-

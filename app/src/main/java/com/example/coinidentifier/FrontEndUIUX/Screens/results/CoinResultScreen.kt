@@ -1,8 +1,27 @@
 package com.example.coinidentifier
 
-import androidx.compose.animation.*
-import androidx.compose.animation.core.*
+// Android Core
+import android.Manifest
+import android.content.ContentValues
+import android.content.Context
+import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
+import android.widget.Toast
+
+// Compose Activity & Result APIs
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+
+// AndroidX Core
+import androidx.core.content.ContextCompat
+
+// Compose Foundation
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -11,11 +30,21 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+
+// Compose Animation
+import androidx.compose.animation.*
+import androidx.compose.animation.core.*
+
+// Compose Material3
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
+
+// Compose Runtime
 import androidx.compose.runtime.*
+
+// Compose UI
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -24,13 +53,28 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+
+// Project Resources
 import com.example.coinidentifier.R
+
+// Coroutines
 import kotlinx.coroutines.delay
+
+// File I/O
+import java.io.File
+import java.io.FileOutputStream
+import java.io.OutputStream
+
+import coil.compose.rememberAsyncImagePainter
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.geometry.Offset
 
 // ============================================
 // UPDATED: Added imageResources property
@@ -191,7 +235,77 @@ object MockCoinResults {
 }
 
 // ============================================
-// MAIN RESULT SCREEN (No changes needed here)
+// SCREENSHOT UTILITY FUNCTION
+// ============================================
+
+fun saveScreenshotToGallery(
+    context: Context,
+    view: android.view.View,
+    coinName: String,
+    onSuccess: () -> Unit,
+    onError: (String) -> Unit
+) {
+    try {
+        // Create bitmap from view
+        val bitmap = Bitmap.createBitmap(
+            view.width,
+            view.height,
+            Bitmap.Config.ARGB_8888
+        )
+        val canvas = Canvas(bitmap)
+        view.draw(canvas)
+
+        // Generate filename
+        val timestamp = System.currentTimeMillis()
+        val fileName = "Sinsilyo_${coinName.replace(" ", "_")}_$timestamp.jpg"
+
+        val outputStream: OutputStream?
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            // For Android 10 and above - use MediaStore
+            val values = ContentValues().apply {
+                put(MediaStore.Images.Media.DISPLAY_NAME, fileName)
+                put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
+                put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/Sinsilyo")
+            }
+
+            val uri = context.contentResolver.insert(
+                MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                values
+            )
+
+            outputStream = uri?.let { context.contentResolver.openOutputStream(it) }
+        } else {
+            // For Android 9 and below - use traditional file storage
+            val imagesDir = Environment.getExternalStoragePublicDirectory(
+                Environment.DIRECTORY_PICTURES
+            ).toString() + "/Sinsilyo"
+
+            val dir = File(imagesDir)
+            if (!dir.exists()) {
+                dir.mkdirs()
+            }
+
+            val image = File(dir, fileName)
+            outputStream = FileOutputStream(image)
+        }
+
+        outputStream?.use {
+            bitmap.compress(Bitmap.CompressFormat.JPEG, 95, it)
+            onSuccess()
+        } ?: run {
+            onError("Failed to create output stream")
+        }
+
+        bitmap.recycle()
+
+    } catch (e: Exception) {
+        onError(e.message ?: "Unknown error")
+    }
+}
+
+// ============================================
+// UPDATED: MAIN RESULT SCREEN WITH DOWNLOAD
 // ============================================
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -202,15 +316,75 @@ fun CoinResultScreen(
     capturedImagePath: String? = null,
     showLowConfidenceWarning: Boolean = false,
     onScanAgain: () -> Unit = {},
-    onAddToCollection: () -> Unit = {},
     onBack: () -> Unit = {}
 ) {
     val cs = MaterialTheme.colorScheme
+    val context = LocalContext.current
+    val view = LocalView.current
     var isVisible by remember { mutableStateOf(false) }
+    var isSaving by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         delay(100)
         isVisible = true
+    }
+
+    // Storage permission launcher for Android 9 and below
+    val storagePermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+        onResult = { granted ->
+            if (granted) {
+                Toast.makeText(context, "Permission granted! Try saving again.", Toast.LENGTH_SHORT).show()
+            } else {
+                Toast.makeText(context, "Storage permission denied", Toast.LENGTH_SHORT).show()
+            }
+        }
+    )
+
+    // Function to handle save
+    fun handleSaveResult() {
+        // Check if we need storage permission (Android 9 and below)
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            val hasPermission = ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.WRITE_EXTERNAL_STORAGE
+            ) == PackageManager.PERMISSION_GRANTED
+
+            if (!hasPermission) {
+                storagePermissionLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                return
+            }
+        }
+
+        // Start saving
+        isSaving = true
+
+        // Add small delay to show saving state
+        view.postDelayed({
+            val coinName = "${coinResult.denomination}_${coinResult.country}_${coinResult.yearsOfMinting}"
+
+            saveScreenshotToGallery(
+                context = context,
+                view = view,
+                coinName = coinName,
+                onSuccess = {
+                    isSaving = false
+                    Toast.makeText(
+                        context,
+                        "Result saved to gallery!",
+                        Toast.LENGTH_LONG
+                    ).show()
+                },
+                onError = { error ->
+                    isSaving = false
+                    Toast.makeText(
+                        context,
+                        "Failed to save: $error",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            )
+        }, 100)
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -244,20 +418,49 @@ fun CoinResultScreen(
                 }
             }
         }
+
         // Bottom buttons (only for SUCCESS)
         if (resultType == ResultType.SUCCESS) {
             BottomActionButtons(
                 onScanAgain = onScanAgain,
-                onAddToCollection = onAddToCollection
+                onSaveResult = ::handleSaveResult
             )
         }
 
-        // NEW: Low confidence warning overlay
+        // Low confidence warning overlay
         if (showLowConfidenceWarning && resultType == ResultType.SUCCESS) {
             LowConfidenceBanner()
         }
+
+        // Saving overlay
+        if (isSaving) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.7f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    CircularProgressIndicator(
+                        color = Color(0xFF4CAF50),
+                        modifier = Modifier.size(60.dp),
+                        strokeWidth = 6.dp
+                    )
+                    Text(
+                        "Saving result...",
+                        color = Color.White,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+        }
     }
 }
+
 
 @Composable
 private fun BoxScope.LowConfidenceBanner() {
@@ -271,7 +474,7 @@ private fun BoxScope.LowConfidenceBanner() {
             .padding(vertical = 12.dp, horizontal = 16.dp)
     ) {
         Text(
-            "⚠️ Low confidence: The coin may not be identified correctly.",
+            "Low confidence: The coin may not be identified correctly.",
             color = Color.White,
             fontWeight = FontWeight.Bold,
             fontSize = 14.sp,
@@ -513,7 +716,6 @@ private fun CoinImagePlaceholder(
     }
 }
 
-// Captured photo circle (no changes needed)
 @Composable
 private fun CapturedPhotoCircle(
     denomination: String,
@@ -527,22 +729,39 @@ private fun CapturedPhotoCircle(
             .border(4.dp, Color.White, CircleShape),
         contentAlignment = Alignment.Center
     ) {
-        if (imagePath != null) {
-            Box(
+        if (imagePath != null && File(imagePath).exists()) {
+            // Show the actual captured image
+            Image(
+                painter = rememberAsyncImagePainter(File(imagePath)),
+                contentDescription = "Captured coin",
                 modifier = Modifier
                     .fillMaxSize()
-                    .clip(CircleShape)
-                    .background(Color(0xFFF5F5F5)),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    denomination,
-                    fontSize = 32.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color(0xFF0038A8)
+                    .clip(CircleShape),
+                contentScale = ContentScale.Crop
+            )
+
+            // Optional: Add overlay with denomination text
+            /*Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.3f), CircleShape)
+            )
+
+            Text(
+                denomination,
+                fontSize = 32.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color.White,
+                style = MaterialTheme.typography.displaySmall.copy(
+                    shadow = Shadow(
+                        color = Color.Black,
+                        offset = Offset(2f, 2f),
+                        blurRadius = 4f
+                    )
                 )
-            }
+            )*/
         } else {
+            // Fallback when no image
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -568,7 +787,7 @@ private fun CapturedPhotoCircle(
 @Composable
 private fun ReferencePrice(price: String) {
     InfoCard(
-        icon = Icons.Filled.AttachMoney,
+        icon = Icons.Filled.Money,
         title = "Reference price",
         iconColor = Color(0xFFFFCA28)
     ) {
@@ -780,11 +999,14 @@ private fun InfoCard(
     }
 }
 
-// BOTTOM ACTION BUTTONS (No changes)
+// ============================================
+// UPDATED: BOTTOM ACTION BUTTONS WITH DOWNLOAD
+// ============================================
+
 @Composable
 private fun BoxScope.BottomActionButtons(
     onScanAgain: () -> Unit,
-    onAddToCollection: () -> Unit
+    onSaveResult: () -> Unit // Changed from onAddToCollection
 ) {
     Surface(
         modifier = Modifier
@@ -802,6 +1024,7 @@ private fun BoxScope.BottomActionButtons(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            // Scan Again FAB
             FloatingActionButton(
                 onClick = onScanAgain,
                 containerColor = cs.primary,
@@ -814,19 +1037,26 @@ private fun BoxScope.BottomActionButtons(
                 )
             }
 
+            // Download/Save Result Button
             Button(
-                onClick = onAddToCollection,
+                onClick = onSaveResult,
                 modifier = Modifier
                     .weight(1f)
                     .height(56.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = cs.secondaryContainer,
+                    containerColor = Color(0xFF4CAF50), // Green color for download
                     contentColor = Color.White
                 ),
                 shape = RoundedCornerShape(12.dp)
             ) {
+                Icon(
+                    Icons.Filled.Download,
+                    contentDescription = "Download result",
+                    modifier = Modifier.size(20.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    "Add to My coins",
+                    "Download Result",
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold
                 )

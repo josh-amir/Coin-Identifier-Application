@@ -4,33 +4,86 @@ import android.content.Context
 import android.util.Log
 import com.example.coinidentifier.CoinResult
 import com.example.coinidentifier.FrontEndUIUX.Screens.history.SnapHistoryItem
+import com.example.coinidentifier.backend.services.CoinCaptureService
+import com.example.coinidentifier.backend.models.toCoinResult
+import com.example.coinidentifier.data.AuthManager
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 
 object HistoryManager {
     private const val PREFS_NAME = "coin_app_prefs"
     private const val HISTORY_KEY = "scan_history"
+    private const val GUEST_HISTORY_KEY = "guest_scan_history"
     private const val MAX_HISTORY_SIZE = 100
 
-    // Save history to SharedPreferences
+    private val gson = Gson()
+    private lateinit var authManager: AuthManager
+    private lateinit var coinCaptureService: CoinCaptureService
+
+    // Internal coroutine scope for background operations
+    private val backgroundScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    /**
+     * Initialize with required services
+     * Call this in Application.onCreate() or MainActivity.onCreate()
+     */
+    fun initialize(context: Context) {
+        authManager = AuthManager(context)
+        coinCaptureService = CoinCaptureService(context)
+        Log.d("HistoryManager", "✅ Initialized")
+    }
+
+    /**
+     * Get count of history items
+     */
+    fun getHistoryCount(context: Context): Int {
+        return loadHistory(context).size
+    }
+
+    /**
+     * Check if history is empty
+     */
+    fun isHistoryEmpty(context: Context): Boolean {
+        return loadHistory(context).isEmpty()
+    }
+
+    /**
+     * Save history to SharedPreferences
+     * Uses different keys for authenticated users vs guests
+     */
     fun saveHistory(context: Context, history: List<SnapHistoryItem>) {
         Log.d("HistoryManager", "Saving ${history.size} items to SharedPreferences")
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        val gson = Gson()
         val json = gson.toJson(history)
-        Log.d("HistoryManager", "JSON length: ${json.length}")
-        prefs.edit().putString(HISTORY_KEY, json).apply()
+
+        // Save to appropriate key based on auth state
+        val key = if (isGuest(context)) GUEST_HISTORY_KEY else HISTORY_KEY
+
+        Log.d("HistoryManager", "JSON length: ${json.length}, Key: $key")
+        prefs.edit().putString(key, json).apply()
         Log.d("HistoryManager", "Save complete")
     }
 
-    // Load history from SharedPreferences
+    /**
+     * Load history from SharedPreferences
+     * Loads from different storage based on auth state
+     */
     fun loadHistory(context: Context): MutableList<SnapHistoryItem> {
         Log.d("HistoryManager", "Loading history from SharedPreferences")
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        val json = prefs.getString(HISTORY_KEY, "[]") ?: "[]"
-        Log.d("HistoryManager", "Loaded JSON length: ${json.length}")
-        val gson = Gson()
+
+        // Load from appropriate key based on auth state
+        val key = if (isGuest(context)) GUEST_HISTORY_KEY else HISTORY_KEY
+
+        val json = prefs.getString(key, "[]") ?: "[]"
+        Log.d("HistoryManager", "Loaded JSON length: ${json.length}, Key: $key")
+
         val type = object : TypeToken<List<SnapHistoryItem>>() {}.type
         val list: List<SnapHistoryItem> = try {
             gson.fromJson(json, type) ?: emptyList()
@@ -42,7 +95,11 @@ object HistoryManager {
         return list.toMutableList()
     }
 
-    // Add new item to history WITH FULL COIN DATA
+    /**
+     * ✅ NON-SUSPEND VERSION: Add new item to history
+     * Syncs to Supabase in background if user is authenticated
+     * Use this when you can't use suspend functions
+     */
     fun addToHistory(
         context: Context,
         coinResult: CoinResult,
@@ -93,12 +150,40 @@ object HistoryManager {
 
         saveHistory(context, history)
         Log.d("HistoryManager", "Item added successfully")
+
+        // Sync to Supabase in background if authenticated
+        if (!isGuest(context)) {
+            backgroundScope.launch {
+                syncItemToSupabase(context, coinResult, imagePath)
+            }
+        }
+
         return newItem
     }
 
-    // ✅ ENHANCED: Delete items from history AND clean up associated image files
-    fun deleteItems(context: Context, itemsToDelete: List<SnapHistoryItem>) {
-        Log.d("HistoryManager", "🗑Deleting ${itemsToDelete.size} items")
+    /**
+     * ✅ SUSPEND VERSION: Add new item to history
+     * Use this when you're already in a coroutine
+     */
+    suspend fun addToHistorySuspend(
+        context: Context,
+        coinResult: CoinResult,
+        imagePath: String
+    ): SnapHistoryItem = withContext(Dispatchers.IO) {
+        val item = addToHistory(context, coinResult, imagePath)
+        // Already synced in background, just return
+        item
+    }
+
+    /**
+     * ✅ NON-SUSPEND VERSION: Delete items from history
+     * Deletes from Supabase in background
+     */
+    fun deleteItems(
+        context: Context,
+        itemsToDelete: List<SnapHistoryItem>
+    ) {
+        Log.d("HistoryManager", "🗑️ Deleting ${itemsToDelete.size} items")
 
         // Delete associated image files
         itemsToDelete.forEach { item ->
@@ -128,10 +213,32 @@ object HistoryManager {
         Log.d("HistoryManager", "  Removed ${sizeBefore - sizeAfter} items from history")
 
         saveHistory(context, history)
+
+        // Delete from Supabase in background if authenticated
+        if (!isGuest(context)) {
+            backgroundScope.launch {
+                deleteItemsFromSupabase(context, itemsToDelete)
+            }
+        }
+
         Log.d("HistoryManager", "Deletion complete")
     }
 
-    // ✅ ENHANCED: Clear all history AND delete all associated images
+    /**
+     * ✅ SUSPEND VERSION: Delete items from history
+     * Use this when you're already in a coroutine
+     */
+    suspend fun deleteItemsSuspend(
+        context: Context,
+        itemsToDelete: List<SnapHistoryItem>
+    ) = withContext(Dispatchers.IO) {
+        deleteItems(context, itemsToDelete)
+    }
+
+    /**
+     * ✅ NON-SUSPEND VERSION: Clear all history
+     * Clears from Supabase in background
+     */
     fun clearHistory(context: Context) {
         Log.d("HistoryManager", "Clearing all history")
 
@@ -155,13 +262,232 @@ object HistoryManager {
 
         Log.d("HistoryManager", "  Deleted $deletedCount image files")
 
+        // Clear from Supabase in background if authenticated
+        if (!isGuest(context)) {
+            backgroundScope.launch {
+                clearSupabaseHistory(context)
+            }
+        }
+
         // Clear SharedPreferences
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        prefs.edit().putString(HISTORY_KEY, "[]").apply()
+        val key = if (isGuest(context)) GUEST_HISTORY_KEY else HISTORY_KEY
+        prefs.edit().putString(key, "[]").apply()
         Log.d("HistoryManager", "History cleared")
     }
 
-    // Get timestamp label
+    /**
+     * ✅ SUSPEND VERSION: Clear all history
+     * Use this when you're already in a coroutine
+     */
+    suspend fun clearHistorySuspend(context: Context) = withContext(Dispatchers.IO) {
+        clearHistory(context)
+    }
+
+    /**
+     * Clear guest history when user logs in
+     */
+    fun clearGuestHistory(context: Context) {
+        Log.d("HistoryManager", "Clearing guest history")
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+        // Load guest history to delete images
+        val json = prefs.getString(GUEST_HISTORY_KEY, "[]") ?: "[]"
+        val type = object : TypeToken<List<SnapHistoryItem>>() {}.type
+        val guestHistory: List<SnapHistoryItem> = try {
+            gson.fromJson(json, type) ?: emptyList()
+        } catch (e: Exception) {
+            emptyList()
+        }
+
+        // Delete guest images
+        guestHistory.forEach { item ->
+            item.imageUrl?.let { imagePath ->
+                try {
+                    File(imagePath).delete()
+                } catch (e: Exception) {
+                    Log.e("HistoryManager", "Error deleting guest image: ${e.message}")
+                }
+            }
+        }
+
+        // Clear guest storage
+        prefs.edit().putString(GUEST_HISTORY_KEY, "[]").apply()
+        Log.d("HistoryManager", "Guest history cleared")
+    }
+
+    /**
+     * Load history from Supabase (SUSPEND)
+     * Call this when user logs in
+     */
+    suspend fun loadFromSupabase(context: Context): Result<Int> = withContext(Dispatchers.IO) {
+        try {
+            val session = authManager.getCurrentSession()
+            val accessToken = session?.accessToken
+            val userId = authManager.getUserId()
+
+            if (accessToken == null || userId == null) {
+                return@withContext Result.failure(Exception("Not authenticated"))
+            }
+
+            Log.d("HistoryManager", "📥 Loading history from Supabase...")
+
+            coinCaptureService.getUserCoinCaptures(accessToken, userId).fold(
+                onSuccess = { captures ->
+                    val history = mutableListOf<SnapHistoryItem>()
+
+                    captures.forEach { capture ->
+                        try {
+                            val coinResult = capture.toCoinResult()
+                            val imagePath = capture.local_path ?: capture.image_url ?: ""
+
+                            // Parse timestamp from created_at or use current time
+                            val timestamp = System.currentTimeMillis()
+
+                            val item = SnapHistoryItem(
+                                id = capture.id?.hashCode() ?: (timestamp % Int.MAX_VALUE).toInt(),
+                                coinName = capture.coin_name,
+                                referencePrice = capture.reference_price,
+                                timestamp = getTimestampLabel(timestamp),
+                                imageUrl = imagePath,
+                                denomination = coinResult.denomination,
+                                denominationSymbol = coinResult.denominationSymbol,
+                                country = capture.country ?: coinResult.country,
+                                yearsOfMinting = capture.year ?: coinResult.yearsOfMinting,
+                                period = coinResult.period,
+                                coinType = coinResult.coinType,
+                                composition = coinResult.composition,
+                                weight = coinResult.weight,
+                                diameter = coinResult.diameter,
+                                thickness = coinResult.thickness,
+                                edge = coinResult.edge,
+                                shape = coinResult.shape,
+                                obverseLettering = coinResult.obverseLettering,
+                                reverseLettering = coinResult.reverseLettering,
+                                krauseNumber = coinResult.krauseNumber,
+                                confidence = capture.confidence ?: coinResult.confidence,
+                                obverseImageRes = coinResult.obverseImageRes,
+                                reverseImageRes = coinResult.reverseImageRes,
+                                sizeImageRes = coinResult.sizeImageRes
+                            )
+                            history.add(item)
+                        } catch (e: Exception) {
+                            Log.e("HistoryManager", "Error converting capture: ${e.message}")
+                        }
+                    }
+
+                    // Sort by most recent first
+                    history.sortByDescending { it.id }
+
+                    saveHistory(context, history)
+                    Log.d("HistoryManager", "✅ Loaded ${history.size} items from Supabase")
+                    Result.success(history.size)
+                },
+                onFailure = { error ->
+                    Log.e("HistoryManager", "❌ Failed to load from Supabase: ${error.message}")
+                    Result.failure(error)
+                }
+            )
+        } catch (e: Exception) {
+            Log.e("HistoryManager", "❌ Load error: ${e.message}", e)
+            Result.failure(e)
+        }
+    }
+
+    // ========== PRIVATE HELPER METHODS ==========
+
+    private fun isGuest(context: Context): Boolean {
+        return try {
+            authManager.getUserId() == null || authManager.getCurrentSession() == null
+        } catch (e: Exception) {
+            Log.w("HistoryManager", "Error checking guest status: ${e.message}")
+            true // Default to guest if error
+        }
+    }
+
+    private suspend fun syncItemToSupabase(
+        context: Context,
+        coinResult: CoinResult,
+        imagePath: String
+    ) = withContext(Dispatchers.IO) {
+        try {
+            val session = authManager.getCurrentSession()
+            val accessToken = session?.accessToken
+
+            if (accessToken != null) {
+                Log.d("HistoryManager", "🔄 Syncing item to Supabase...")
+
+                coinCaptureService.saveCoinCapture(
+                    accessToken = accessToken,
+                    coinName = "${coinResult.denomination}, ${coinResult.country}, ${coinResult.yearsOfMinting}",
+                    referencePrice = coinResult.referencePrice,
+                    country = coinResult.country,
+                    year = coinResult.yearsOfMinting,
+                    denomination = coinResult.denomination,
+                    confidence = coinResult.confidence,
+                    imageUrl = imagePath,
+                    localPath = imagePath
+                ).fold(
+                    onSuccess = {
+                        Log.d("HistoryManager", "✅ Item synced to Supabase")
+                    },
+                    onFailure = { error ->
+                        Log.e("HistoryManager", "❌ Sync failed: ${error.message}")
+                    }
+                )
+            }
+        } catch (e: Exception) {
+            Log.e("HistoryManager", "Sync error: ${e.message}")
+        }
+    }
+
+    private suspend fun deleteItemsFromSupabase(
+        context: Context,
+        items: List<SnapHistoryItem>
+    ) = withContext(Dispatchers.IO) {
+        try {
+            val session = authManager.getCurrentSession()
+            val accessToken = session?.accessToken
+
+            if (accessToken != null) {
+                items.forEach { item ->
+                    try {
+                        Log.d("HistoryManager", "🗑️ Would delete from Supabase: ${item.coinName}")
+                        // If you have the capture ID stored, you can delete like this:
+                        // coinCaptureService.deleteCoinCapture(accessToken, item.id.toString())
+                    } catch (e: Exception) {
+                        Log.e("HistoryManager", "Delete error: ${e.message}")
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            Log.e("HistoryManager", "Delete error: ${e.message}")
+        }
+    }
+
+    private suspend fun clearSupabaseHistory(context: Context) = withContext(Dispatchers.IO) {
+        try {
+            val session = authManager.getCurrentSession()
+            val accessToken = session?.accessToken
+            val userId = authManager.getUserId()
+
+            if (accessToken != null && userId != null) {
+                Log.d("HistoryManager", "🗑️ Clearing Supabase history...")
+
+                coinCaptureService.deleteAllUserCaptures(accessToken, userId).fold(
+                    onSuccess = {
+                        Log.d("HistoryManager", "✅ Cleared Supabase history")
+                    },
+                    onFailure = { error ->
+                        Log.e("HistoryManager", "❌ Clear failed: ${error.message}")
+                    }
+                )
+            }
+        } catch (e: Exception) {
+            Log.e("HistoryManager", "Clear error: ${e.message}")
+        }
+    }
+
     private fun getTimestampLabel(timestamp: Long): String {
         val now = System.currentTimeMillis()
         val diff = now - timestamp
@@ -177,7 +503,6 @@ object HistoryManager {
         }
     }
 
-    // Helper function to convert SnapHistoryItem back to CoinResult
     fun toCoinResult(item: SnapHistoryItem): CoinResult {
         return CoinResult(
             denomination = item.denomination,

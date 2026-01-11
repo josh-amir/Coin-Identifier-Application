@@ -76,11 +76,17 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.NavHostController
+import com.example.coinidentifier.backend.auth.AuthFlowHandler
+import com.example.coinidentifier.backend.auth.AuthState
 import com.example.coinidentifier.backend.services.SupabaseManager
 import com.example.coinidentifier.utils.HistoryManager
 import com.example.coinidentifier.utils.TTSHelper
 
 class MainActivity : ComponentActivity() {
+
+
+    private lateinit var authManager: AuthManager
+    private lateinit var authFlowHandler: AuthFlowHandler
 
     override fun attachBaseContext(newBase: Context) {
         val settingsManager = SettingsManager.getInstance(newBase)
@@ -92,11 +98,19 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+
+        authManager = AuthManager(this)
+        authFlowHandler = AuthFlowHandler(this)
+        HistoryManager.initialize(this)
+
         setContent {
             val context = LocalContext.current
             val prefs = remember {
                 context.getSharedPreferences("coin_app_prefs", Context.MODE_PRIVATE)
+
             }
+
+
 
             val navController = rememberNavController()
             val systemDark = isSystemInDarkTheme()
@@ -183,6 +197,8 @@ class MainActivity : ComponentActivity() {
         var capturedImagePath by remember { mutableStateOf<String?>(null) }
         var capturedCoinResult by remember { mutableStateOf<CoinResult?>(null) }
 
+
+
         // Snap History for the History screen
         // Load real history from HistoryManager
         val snapHistory = remember {
@@ -190,20 +206,20 @@ class MainActivity : ComponentActivity() {
         }
 
         // Function to add to history
-        fun addToHistory(coinResult: CoinResult, imagePath: String) {
+         fun addToHistory(coinResult: CoinResult, imagePath: String) {
             val newItem = HistoryManager.addToHistory(context, coinResult, imagePath)
             snapHistory.add(0, newItem)
             Toast.makeText(context, "Added to history", Toast.LENGTH_SHORT).show()
         }
 
         // Function to delete items
-        fun deleteItems(items: List<SnapHistoryItem>) {
+         fun deleteItems(items: List<SnapHistoryItem>) {
             HistoryManager.deleteItems(context, items)
             snapHistory.removeAll(items)
             Toast.makeText(context, "Deleted ${items.size} item(s)", Toast.LENGTH_SHORT).show()
         }
 
-        fun clearAllHistory() {
+         fun clearAllHistory() {
             HistoryManager.clearHistory(context)
             snapHistory.clear() // Clear the UI list
             Toast.makeText(context, "History cleared", Toast.LENGTH_SHORT).show()
@@ -400,7 +416,10 @@ class MainActivity : ComponentActivity() {
                                 navController = navController,
                                 onGoToAuth = {
                                     navigationHistory.clear()
-                                    currentScreen = "auth"
+                                    AuthState.UserAuthState.clearSkippedLogin()
+                                    navController.navigate("auth") {
+                                        popUpTo("home") { inclusive = true }
+                                    }
                                              },
                                 onBack = {
                                     if (navigationHistory.isNotEmpty()) {
@@ -497,10 +516,13 @@ class MainActivity : ComponentActivity() {
                             )
 
                             "History" -> HistoryScreen(
+
                                 snapHistory = snapHistory,
                                 onOpenScanner = { navigateTo("Scan") },
                                 onHistoryItemClick = { historyItem ->
+
                                     navigationHistory.add("History")
+
 
                                     // Convert SnapHistoryItem back to CoinResult using helper
                                     val coinResult = HistoryManager.toCoinResult(historyItem)
@@ -509,12 +531,20 @@ class MainActivity : ComponentActivity() {
                                     capturedImagePath = historyItem.imageUrl
                                     capturedCoinResult = coinResult
 
+                                    AuthState.onClearHistory = {
+                                        snapHistory.clear() // Clear the history list
+
+                                        // Also clear from SharedPreferences/database if you persist it
+                                        val prefs = context.getSharedPreferences("coin_app_prefs", Context.MODE_PRIVATE)
+                                        prefs.edit().remove("history_data").apply()
+                                    }
                                     // Navigate to result screen
                                     currentScreen = "ScanResult"
                                 },
                                 onDeleteItems = { itemsToDelete ->
                                     deleteItems(itemsToDelete)
                                 }
+
                             )
 
                             "Search" -> {

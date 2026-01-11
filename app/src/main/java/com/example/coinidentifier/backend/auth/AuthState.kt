@@ -14,6 +14,9 @@ object AuthState {
     private val _currentUser = MutableStateFlow<AuthUser?>(null)
     val currentUser: StateFlow<AuthUser?> = _currentUser
 
+    // ✅ NEW: Callback for clearing history
+    var onClearHistory: (() -> Unit)? = null
+
     fun setUser(user: AuthUser?) {
         _currentUser.value = user
         if (user != null) {
@@ -24,6 +27,16 @@ object AuthState {
     fun clear() {
         _currentUser.value = null
         UserAuthState.reset()
+        // ✅ Clear history when user signs out
+        onClearHistory?.invoke()
+    }
+
+    // ✅ Clear user function
+    fun clearUser() {
+        _currentUser.value = null
+        UserAuthState.isLoggedIn.value = false
+        // ✅ Clear history when clearing user
+        onClearHistory?.invoke()
     }
 
     object UserAuthState {
@@ -32,6 +45,20 @@ object AuthState {
 
         fun isAuthenticated(): Boolean {
             return isLoggedIn.value || hasSkippedLogin.value
+        }
+
+        // ✅ Set skipped login state
+        fun setSkippedLogin(skipped: Boolean) {
+            hasSkippedLogin.value = skipped
+            // ✅ Clear history when skipping login
+            if (skipped) {
+                onClearHistory?.invoke()
+            }
+        }
+
+        // ✅ Clear skipped login state
+        fun clearSkippedLogin() {
+            hasSkippedLogin.value = false
         }
 
         fun reset() {

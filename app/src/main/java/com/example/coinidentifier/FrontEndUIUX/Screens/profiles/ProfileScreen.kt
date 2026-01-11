@@ -1,5 +1,6 @@
 package com.example.coinidentifier.FrontEndUIUX.Screens.profile
 
+import android.content.Context
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -31,6 +32,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.core.content.edit
 import androidx.navigation.NavHostController
 import coil.compose.rememberAsyncImagePainter
 import com.example.coinidentifier.BuildConfig
@@ -416,8 +418,8 @@ fun ProfileScreen(
                     Spacer(modifier = Modifier.height(16.dp))
                     Button(
                         onClick = {
-                            // Navigate directly to auth screen
-                            // TODO: Replace "auth" with your actual auth route name
+                            AuthState.UserAuthState.clearSkippedLogin()
+
                             navController.navigate("auth") {
                                 popUpTo("profile") { inclusive = false }
                             }
@@ -670,12 +672,19 @@ fun ProfileScreen(
                         scope.launch {
                             try {
                                 supabaseClient.auth.signOut()
+                                AuthState.clearUser()
+                                AuthState.UserAuthState.setSkippedLogin(true)
+                                val prefs = context.getSharedPreferences("coin_app_prefs", Context.MODE_PRIVATE)
+                                prefs.edit {
+                                    putBoolean("is_logged_in", false)
+                                    remove("user_email")
+                                }
                                 Toast.makeText(
                                     context,
                                     "Signed out successfully",
                                     Toast.LENGTH_SHORT
                                 ).show()
-                                onGoToAuth()
+                                onBack()
                             } catch (e: Exception) {
                                 Toast.makeText(
                                     context,

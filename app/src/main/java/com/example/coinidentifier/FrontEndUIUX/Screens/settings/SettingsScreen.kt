@@ -548,8 +548,7 @@
                     if (isLoggedIn) {
                         onOpenProfile()
                     } else if (hasSkippedLogin) {
-                        // Redirect to AuthScreen
-                        onGoToAuth()
+                       onOpenProfile()
                     } else {
                         // Show dialog for not logged in
                         Toast.makeText(context, "Please log in to edit profile", Toast.LENGTH_SHORT).show()

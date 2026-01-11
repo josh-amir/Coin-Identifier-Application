@@ -10,7 +10,7 @@ import java.util.*
  * Singleton TTS Helper that persists across screens
  * This ensures announcements complete even when navigating between screens
  */
-class TTSHelper private constructor(context: Context) {
+class TTSHelper(context: Context) {
     private var textToSpeech: TextToSpeech? = null
     private var isInitialized = false
     private val appContext = context.applicationContext
@@ -161,6 +161,18 @@ class TTSHelper private constructor(context: Context) {
      * Check if TTS is ready to use
      */
     fun isReady(): Boolean = isInitialized
+
+    fun release() {
+        try {
+            textToSpeech?.stop()
+            textToSpeech?.shutdown()
+            textToSpeech = null
+            isInitialized = false
+            Log.d("TTSHelper", "🔇 TTS released")
+        } catch (e: Exception) {
+            Log.e("TTSHelper", "❌ Error releasing TTS: ${e.message}")
+        }
+    }
 
     /**
      * Clean up resources - should only be called when app is destroyed

@@ -193,9 +193,13 @@ fun AuthMenu(onLoginClick: () -> Unit, onSignUpClick: () -> Unit, onSkipClick: (
             color = Color.Gray,
             fontSize = 14.sp,
             modifier = Modifier.clickable {
+                AuthState.onClearHistory?.invoke()
+
                 AuthState.UserAuthState.hasSkippedLogin.value = true
+
                 onSkipClick()
             }.padding(8.dp)
+
         )
     }
 }

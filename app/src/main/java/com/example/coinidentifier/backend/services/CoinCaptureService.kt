@@ -18,6 +18,7 @@ import io.ktor.client.engine.okhttp.*
 import io.ktor.client.plugins.contentnegotiation.*
 import io.ktor.serialization.kotlinx.json.*
 
+
 @Serializable
 data class CoinCapture(
     val id: String? = null,
@@ -30,7 +31,24 @@ data class CoinCapture(
     val confidence: Float? = null,
     val image_url: String? = null,
     val local_path: String? = null,
-    val collection_id: String? = null,
+
+    // ✅ ADD ALL EXTENDED FIELDS FROM SUPABASE SCHEMA
+    val denomination_symbol: String? = null,
+    val period: String? = null,
+    val coin_type: String? = null,
+    val composition: String? = null,
+    val weight: String? = null,
+    val diameter: String? = null,
+    val thickness: String? = null,
+    val edge: String? = null,
+    val shape: String? = null,
+    val obverse_lettering: String? = null,
+    val reverse_lettering: String? = null,
+    val krause_number: String? = null,
+    val obverse_image_res: Int? = null,
+    val reverse_image_res: Int? = null,
+    val size_image_res: Int? = null,
+
     val created_at: String? = null,
     val updated_at: String? = null
 )
@@ -45,12 +63,30 @@ data class InsertCoinCaptureRequest(
     val confidence: Float? = null,
     val image_url: String,
     val local_path: String? = null,
-    val collection_id: String? = null
+
+    // ✅ ADD ALL EXTENDED FIELDS
+    val denomination_symbol: String? = null,
+    val period: String? = null,
+    val coin_type: String? = null,
+    val composition: String? = null,
+    val weight: String? = null,
+    val diameter: String? = null,
+    val thickness: String? = null,
+    val edge: String? = null,
+    val shape: String? = null,
+    val obverse_lettering: String? = null,
+    val reverse_lettering: String? = null,
+    val krause_number: String? = null,
+    val obverse_image_res: Int? = null,
+    val reverse_image_res: Int? = null,
+    val size_image_res: Int? = null
 )
 
 class CoinCaptureService(private val context: Context) {
     companion object {
         private const val TAG = "CoinCaptureService"
+        private val client = SupabaseManager.client
+        private const val TABLE_NAME = "scan_history"
     }
 
     private val client = HttpClient(OkHttp) {
@@ -76,9 +112,16 @@ class CoinCaptureService(private val context: Context) {
         confidence: Float?,
         imageUrl: String,
         localPath: String?,
-        collectionId: String? = null
+        coinResult: CoinResult? = null
     ): Result<CoinCapture> = withContext(Dispatchers.IO) {
         try {
+            val userId = SupabaseManager.auth.currentUserOrNull()?.id
+                ?: return@withContext Result.failure(Exception("User not authenticated"))
+
+            Log.d(TAG, "💾 Saving coin capture to scan_history...")
+            Log.d(TAG, "  User ID: $userId")
+            Log.d(TAG, "  Coin: $coinName")
+
             val request = InsertCoinCaptureRequest(
                 coin_name = coinName,
                 reference_price = referencePrice,
@@ -88,8 +131,27 @@ class CoinCaptureService(private val context: Context) {
                 confidence = confidence,
                 image_url = imageUrl,
                 local_path = localPath,
-                collection_id = collectionId
+
+                // ✅ POPULATE FROM COINRESULT IF AVAILABLE
+                denomination_symbol = coinResult?.denominationSymbol,
+                period = coinResult?.period,
+                coin_type = coinResult?.coinType,
+                composition = coinResult?.composition,
+                weight = coinResult?.weight,
+                diameter = coinResult?.diameter,
+                thickness = coinResult?.thickness,
+                edge = coinResult?.edge,
+                shape = coinResult?.shape,
+                obverse_lettering = coinResult?.obverseLettering,
+                reverse_lettering = coinResult?.reverseLettering,
+                krause_number = coinResult?.krauseNumber,
+                obverse_image_res = coinResult?.obverseImageRes,
+                reverse_image_res = coinResult?.reverseImageRes,
+                size_image_res = coinResult?.sizeImageRes
             )
+
+
+
 
             Log.d(TAG, "📤 Saving capture: $coinName")
 
@@ -214,9 +276,37 @@ class CoinCaptureService(private val context: Context) {
 }
 
 /**
- * Extension function to convert CoinCapture to CoinResult
+ * ✅ UPDATED: Extension function to convert CoinCapture to CoinResult
  */
 fun CoinCapture.toCoinResult(): CoinResult {
+    // Try to restore from stored extended fields first
+    if (this.denomination_symbol != null && this.denomination_symbol != "?") {
+        return CoinResult(
+            denomination = this.denomination ?: "Unknown",
+            denominationSymbol = this.denomination_symbol,
+            country = this.country ?: "Philippines",
+            yearsOfMinting = this.year ?: "Unknown",
+            period = this.period ?: "Unknown",
+            coinType = this.coin_type ?: "Unknown",
+            composition = this.composition ?: "Unknown",
+            weight = this.weight ?: "Unknown",
+            diameter = this.diameter ?: "Unknown",
+            thickness = this.thickness ?: "Unknown",
+            edge = this.edge ?: "Unknown",
+            shape = this.shape ?: "Round",
+            obverseLettering = this.obverse_lettering ?: "Unknown",
+            reverseLettering = this.reverse_lettering ?: "Unknown",
+            krauseNumber = this.krause_number ?: "Unknown",
+            isNGC = true,
+            confidence = this.confidence ?: 0.95f,
+            referencePrice = this.reference_price,
+            obverseImageRes = this.obverse_image_res,
+            reverseImageRes = this.reverse_image_res,
+            sizeImageRes = this.size_image_res
+        )
+    }
+
+    // Fallback to mock data matching
     return when {
         this.coin_name.contains("1", ignoreCase = true)
                 || this.coin_name.contains("one", ignoreCase = true)
@@ -282,6 +372,7 @@ fun CoinCapture.toCoinResult(): CoinResult {
         }
     }
 }
+
 
 private fun getDenominationSymbol(coinName: String): String {
     return when {

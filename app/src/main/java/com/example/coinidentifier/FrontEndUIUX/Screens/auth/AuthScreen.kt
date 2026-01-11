@@ -47,6 +47,8 @@ import com.example.coinidentifier.backend.services.HistorySyncService
 import com.example.coinidentifier.backend.services.SupabaseAuthService
 import kotlinx.coroutines.launch
 import com.example.coinidentifier.backend.services.AuthManager
+import com.example.coinidentifier.backend.services.SupabaseManager
+import com.example.coinidentifier.utils.HistoryManager
 
 @OptIn(ExperimentalAnimationApi::class)
 @Composable
@@ -56,6 +58,8 @@ fun AuthScreen(
     onSkip: () -> Unit
 ) {
     var authMode by remember { mutableStateOf("menu") } // menu, login, signup
+
+
 
     Column(
         modifier = Modifier
@@ -127,6 +131,7 @@ fun AuthScreen(
 // --- 1. MENU SCREEN ---
 @Composable
 fun AuthMenu(onLoginClick: () -> Unit, onSignUpClick: () -> Unit, onSkipClick: () -> Unit) {
+    val context = LocalContext.current
     Column(
         modifier = Modifier.fillMaxSize(),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -193,9 +198,10 @@ fun AuthMenu(onLoginClick: () -> Unit, onSignUpClick: () -> Unit, onSkipClick: (
             color = Color.Gray,
             fontSize = 14.sp,
             modifier = Modifier.clickable {
-                AuthState.onClearHistory?.invoke()
 
                 AuthState.UserAuthState.hasSkippedLogin.value = true
+                // ✅ Trigger UI list clear
+                AuthState.onClearHistoryList?.invoke()
 
                 onSkipClick()
             }.padding(8.dp)
@@ -278,8 +284,6 @@ fun LoginForm(onBack: () -> Unit, onGoToSignUp: () -> Unit, onSubmit: () -> Unit
                                     apply()
                                 }
 
-
-
                                 // Update AuthState (this will automatically set isLoggedIn = true)
                                 AuthState.setUser(user)
                                 AuthState.UserAuthState.hasSkippedLogin.value = false
@@ -298,15 +302,33 @@ fun LoginForm(onBack: () -> Unit, onGoToSignUp: () -> Unit, onSubmit: () -> Unit
                                     syncService.syncFromCloud().fold(
                                         onSuccess = { count ->
                                             Log.d("Auth", "✅ Synced $count captures from cloud")
+
+                                            // ✅ TRIGGER UI REFRESH
+                                            // This will reload the history list in SnapHistoryScreen
+                                            AuthState.onHistorySynced?.invoke()
+
+                                            Toast.makeText(
+                                                context.applicationContext,
+                                                "Welcome back! Synced $count items from cloud",
+                                                Toast.LENGTH_SHORT
+                                            ).show()
                                         },
                                         onFailure = { error ->
                                             Log.e("Auth", "⚠️ Sync failed: ${error.message}")
-                                            // Don't block login if sync fails
+                                            Toast.makeText(
+                                                context.applicationContext,
+                                                "Welcome back, ${user.email ?: "User"}!",
+                                                Toast.LENGTH_SHORT
+                                            ).show()
                                         }
                                     )
                                 } catch (e: Exception) {
                                     Log.e("Auth", "⚠️ Sync error: ${e.message}")
-                                    // Don't block login if sync fails
+                                    Toast.makeText(
+                                        context.applicationContext,
+                                        "Welcome back, ${user.email ?: "User"}!",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
                                 }
 
 
@@ -444,6 +466,17 @@ fun SignUpForm(onBack: () -> Unit, onGoToLogin: () -> Unit, onSubmit: () -> Unit
                         val result = SupabaseAuthService.signUp(email, password)
                         result.fold(
                             onSuccess = { user ->
+
+                                val session = SupabaseManager.auth.currentSessionOrNull()
+                                if (session == null) {
+                                    errorMessage = "Failed to get session"
+                                    isLoading = false
+                                    return@fold
+                                }
+                                Log.d("Auth", "✅ Session obtained:")
+                                Log.d("Auth", "  Access Token: ${session.accessToken.take(50)}...")
+                                Log.d("Auth", "  Refresh Token: ${session.refreshToken?.take(50)}...")
+
                                 // Update sign-in state in SharedPreferences
                                 val prefs = context.getSharedPreferences("coin_app_prefs", Context.MODE_PRIVATE)
                                 prefs.edit().apply {
@@ -458,48 +491,57 @@ fun SignUpForm(onBack: () -> Unit, onGoToLogin: () -> Unit, onSubmit: () -> Unit
                                 AuthState.setUser(user)
                                 AuthState.UserAuthState.hasSkippedLogin.value = false
 
+                                // ✅ SAVE REAL TOKENS from Supabase session
+                                val authManager = AuthManager(context)
+                                authManager.saveSession(
+                                    userId = user.id,
+                                    email = user.email,
+                                    accessToken = session.accessToken,  // ✅ Real token
+                                    refreshToken = session.refreshToken  // ✅ Real refresh token
+                                )
+
+                                Log.d("Auth", "✅ Session saved to AuthManager")
+
+
+                                // ✅ SYNC FROM CLOUD
                                 try {
                                     val syncService = HistorySyncService(context)
                                     syncService.syncFromCloud().fold(
                                         onSuccess = { count ->
                                             Log.d("Auth", "✅ Synced $count captures from cloud")
+
+                                            // Trigger UI refresh
+                                            AuthState.onHistorySynced?.invoke()
+
+                                            Toast.makeText(
+                                                context.applicationContext,
+                                                "Welcome back! Synced $count items from cloud",
+                                                Toast.LENGTH_SHORT
+                                            ).show()
                                         },
                                         onFailure = { error ->
                                             Log.e("Auth", "⚠️ Sync failed: ${error.message}")
+                                            Toast.makeText(
+                                                context.applicationContext,
+                                                "Welcome back, ${user.email ?: "User"}!",
+                                                Toast.LENGTH_SHORT
+                                            ).show()
                                         }
                                     )
                                 } catch (e: Exception) {
                                     Log.e("Auth", "⚠️ Sync error: ${e.message}")
+                                    Toast.makeText(
+                                        context.applicationContext,
+                                        "Welcome back, ${user.email ?: "User"}!",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
                                 }
 
-
-                                try {
-                                    val syncService = HistorySyncService(context)
-                                    syncService.syncFromCloud().fold(
-                                        onSuccess = { count ->
-                                            Log.d("Auth", "✅ Synced $count captures from cloud")
-                                        },
-                                        onFailure = { error ->
-                                            Log.e("Auth", "⚠️ Sync failed: ${error.message}")
-                                            // Don't block login if sync fails
-                                        }
-                                    )
-                                } catch (e: Exception) {
-                                    Log.e("Auth", "⚠️ Sync error: ${e.message}")
-                                    // Don't block login if sync fails
-                                }
-
-                                val emailText = user.email ?: "User"
-                                Toast.makeText(
-                                    context.applicationContext,
-                                    "Account created! Welcome, $emailText!",
-                                    Toast.LENGTH_SHORT
-                                ).show()
+                                isLoading = false
                                 onSubmit()
-                                return@fold
                             },
                             onFailure = { error ->
-                                errorMessage = error.message ?: "Sign up failed"
+                                errorMessage = error.message ?: "Login failed"
                                 isLoading = false
                             }
                         )
@@ -517,10 +559,9 @@ fun SignUpForm(onBack: () -> Unit, onGoToLogin: () -> Unit, onSubmit: () -> Unit
             if (isLoading) {
                 CircularProgressIndicator(modifier = Modifier.size(24.dp), color = CoinTextDark)
             } else {
-                Text("Sign Up", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = CoinTextDark)
+                Text("Sign In", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = CoinTextDark)
             }
         }
-
         Spacer(modifier = Modifier.height(24.dp))
 
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {

@@ -15,6 +15,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Locale
 
 object HistoryManager {
     private const val PREFS_NAME = "coin_app_prefs"
@@ -23,7 +25,7 @@ object HistoryManager {
     private const val MAX_HISTORY_SIZE = 100
 
     private val gson = Gson()
-    private lateinit var authManager: AuthManager
+    lateinit var authManager: AuthManager
     private lateinit var coinCaptureService: CoinCaptureService
 
     // Internal coroutine scope for background operations
@@ -237,10 +239,10 @@ object HistoryManager {
 
     /**
      * ✅ NON-SUSPEND VERSION: Clear all history
-     * Clears from Supabase in background
+     * Clears from Supabase in background if authenticated
      */
-    fun clearHistory(context: Context) {
-        Log.d("HistoryManager", "Clearing all history")
+    fun clearHistory(context: Context, clearCloudData: Boolean = false) {
+        Log.d("HistoryManager", "Clearing all history (clearCloud: $clearCloudData)")
 
         // Load history to get image paths
         val history = loadHistory(context)
@@ -262,8 +264,8 @@ object HistoryManager {
 
         Log.d("HistoryManager", "  Deleted $deletedCount image files")
 
-        // Clear from Supabase in background if authenticated
-        if (!isGuest(context)) {
+        // Clear from Supabase in background if authenticated AND clearCloudData is true
+        if (!isGuest(context) && clearCloudData) {
             backgroundScope.launch {
                 clearSupabaseHistory(context)
             }
@@ -280,8 +282,50 @@ object HistoryManager {
      * ✅ SUSPEND VERSION: Clear all history
      * Use this when you're already in a coroutine
      */
-    suspend fun clearHistorySuspend(context: Context) = withContext(Dispatchers.IO) {
-        clearHistory(context)
+    suspend fun clearHistorySuspend(context: Context, clearCloudData: Boolean = false) = withContext(Dispatchers.IO) {
+        clearHistory(context, clearCloudData)
+    }
+
+    /**
+     * ✅ NEW: Clear ALL local data (guest + authenticated)
+     * Called when user signs out or skips login
+     */
+    fun clearAllLocalData(context: Context) {
+        Log.d("HistoryManager", "🧹 Clearing ALL local data (guest + authenticated)")
+
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+        // Load both guest and authenticated history to delete images
+        val guestHistory = loadHistoryFromKey(context, GUEST_HISTORY_KEY)
+        val authHistory = loadHistoryFromKey(context, HISTORY_KEY)
+
+        val allHistory = guestHistory + authHistory
+
+        // Delete all images
+        var deletedCount = 0
+        allHistory.forEach { item ->
+            item.imageUrl?.let { imagePath ->
+                try {
+                    val imageFile = File(imagePath)
+                    if (imageFile.exists() && imageFile.delete()) {
+                        deletedCount++
+                    }
+                } catch (e: Exception) {
+                    Log.e("HistoryManager", "Error deleting image: ${e.message}")
+                }
+            }
+        }
+
+        Log.d("HistoryManager", "  Deleted $deletedCount total image files")
+
+        // Clear both storage keys
+        prefs.edit().apply {
+            putString(GUEST_HISTORY_KEY, "[]")
+            putString(HISTORY_KEY, "[]")
+            apply()
+        }
+
+        Log.d("HistoryManager", "✅ All local data cleared")
     }
 
     /**
@@ -292,32 +336,32 @@ object HistoryManager {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
         // Load guest history to delete images
-        val json = prefs.getString(GUEST_HISTORY_KEY, "[]") ?: "[]"
-        val type = object : TypeToken<List<SnapHistoryItem>>() {}.type
-        val guestHistory: List<SnapHistoryItem> = try {
-            gson.fromJson(json, type) ?: emptyList()
-        } catch (e: Exception) {
-            emptyList()
-        }
+        val guestHistory = loadHistoryFromKey(context, GUEST_HISTORY_KEY)
 
         // Delete guest images
+        var deletedCount = 0
         guestHistory.forEach { item ->
             item.imageUrl?.let { imagePath ->
                 try {
-                    File(imagePath).delete()
+                    if (File(imagePath).delete()) {
+                        deletedCount++
+                    }
                 } catch (e: Exception) {
                     Log.e("HistoryManager", "Error deleting guest image: ${e.message}")
                 }
             }
         }
 
+        Log.d("HistoryManager", "  Deleted $deletedCount guest images")
+
         // Clear guest storage
         prefs.edit().putString(GUEST_HISTORY_KEY, "[]").apply()
         Log.d("HistoryManager", "Guest history cleared")
     }
 
+
     /**
-     * Load history from Supabase (SUSPEND)
+     * Load history from Supabase scan_history table (SUSPEND)
      * Call this when user logs in
      */
     suspend fun loadFromSupabase(context: Context): Result<Int> = withContext(Dispatchers.IO) {
@@ -330,7 +374,7 @@ object HistoryManager {
                 return@withContext Result.failure(Exception("Not authenticated"))
             }
 
-            Log.d("HistoryManager", "📥 Loading history from Supabase...")
+            Log.d("HistoryManager", "📥 Loading history from Supabase scan_history...")
 
             coinCaptureService.getUserCoinCaptures(accessToken, userId).fold(
                 onSuccess = { captures ->
@@ -341,34 +385,40 @@ object HistoryManager {
                             val coinResult = capture.toCoinResult()
                             val imagePath = capture.local_path ?: capture.image_url ?: ""
 
-                            // Parse timestamp from created_at or use current time
-                            val timestamp = System.currentTimeMillis()
+                            // Parse timestamp from created_at
+                            val timestamp = try {
+                                val dateFormat = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US)
+                                capture.created_at?.let { dateFormat.parse(it)?.time }
+                                    ?: System.currentTimeMillis()
+                            } catch (e: Exception) {
+                                System.currentTimeMillis()
+                            }
 
                             val item = SnapHistoryItem(
                                 id = capture.id?.hashCode() ?: (timestamp % Int.MAX_VALUE).toInt(),
                                 coinName = capture.coin_name,
-                                referencePrice = capture.reference_price,
+                                referencePrice = capture.reference_price ?: "Unknown",
                                 timestamp = getTimestampLabel(timestamp),
                                 imageUrl = imagePath,
-                                denomination = coinResult.denomination,
-                                denominationSymbol = coinResult.denominationSymbol,
+                                denomination = capture.denomination ?: coinResult.denomination,
+                                denominationSymbol = capture.denomination_symbol ?: coinResult.denominationSymbol,
                                 country = capture.country ?: coinResult.country,
                                 yearsOfMinting = capture.year ?: coinResult.yearsOfMinting,
-                                period = coinResult.period,
-                                coinType = coinResult.coinType,
-                                composition = coinResult.composition,
-                                weight = coinResult.weight,
-                                diameter = coinResult.diameter,
-                                thickness = coinResult.thickness,
-                                edge = coinResult.edge,
-                                shape = coinResult.shape,
-                                obverseLettering = coinResult.obverseLettering,
-                                reverseLettering = coinResult.reverseLettering,
-                                krauseNumber = coinResult.krauseNumber,
-                                confidence = capture.confidence ?: coinResult.confidence,
-                                obverseImageRes = coinResult.obverseImageRes,
-                                reverseImageRes = coinResult.reverseImageRes,
-                                sizeImageRes = coinResult.sizeImageRes
+                                period = capture.period ?: coinResult.period,
+                                coinType = capture.coin_type ?: coinResult.coinType,
+                                composition = capture.composition ?: coinResult.composition,
+                                weight = capture.weight ?: coinResult.weight,
+                                diameter = capture.diameter ?: coinResult.diameter,
+                                thickness = capture.thickness ?: coinResult.thickness,
+                                edge = capture.edge ?: coinResult.edge,
+                                shape = capture.shape ?: coinResult.shape,
+                                obverseLettering = capture.obverse_lettering ?: coinResult.obverseLettering,
+                                reverseLettering = capture.reverse_lettering ?: coinResult.reverseLettering,
+                                krauseNumber = capture.krause_number ?: coinResult.krauseNumber,
+                                confidence = capture.confidence?.toFloat() ?: coinResult.confidence,
+                                obverseImageRes = capture.obverse_image_res ?: coinResult.obverseImageRes,
+                                reverseImageRes = capture.reverse_image_res ?: coinResult.reverseImageRes,
+                                sizeImageRes = capture.size_image_res ?: coinResult.sizeImageRes
                             )
                             history.add(item)
                         } catch (e: Exception) {
@@ -393,7 +443,6 @@ object HistoryManager {
             Result.failure(e)
         }
     }
-
     // ========== PRIVATE HELPER METHODS ==========
 
     private fun isGuest(context: Context): Boolean {
@@ -402,6 +451,21 @@ object HistoryManager {
         } catch (e: Exception) {
             Log.w("HistoryManager", "Error checking guest status: ${e.message}")
             true // Default to guest if error
+        }
+    }
+
+    /**
+     * ✅ NEW: Load history from specific storage key
+     */
+    private fun loadHistoryFromKey(context: Context, key: String): List<SnapHistoryItem> {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val json = prefs.getString(key, "[]") ?: "[]"
+        val type = object : TypeToken<List<SnapHistoryItem>>() {}.type
+        return try {
+            gson.fromJson(json, type) ?: emptyList()
+        } catch (e: Exception) {
+            Log.e("HistoryManager", "Error parsing JSON from $key: ${e.message}")
+            emptyList()
         }
     }
 

@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.util.Log
 import com.example.coinidentifier.BuildConfig
+import io.github.jan.supabase.gotrue.auth
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.storage.storage
 import kotlinx.coroutines.Dispatchers
@@ -31,6 +32,10 @@ class SupabaseService(context: Context) {
     suspend fun uploadImage(localImagePath: String, userId: String): String {
         return withContext(Dispatchers.IO) {
             try {
+                val session = client.auth.currentSessionOrNull()
+                if (session == null) {
+                    throw Exception("User not authenticated")
+                }
                 Log.d(TAG, "=== Starting upload ===")
                 Log.d(TAG, "Image path: $localImagePath")
                 Log.d(TAG, "User ID: $userId")

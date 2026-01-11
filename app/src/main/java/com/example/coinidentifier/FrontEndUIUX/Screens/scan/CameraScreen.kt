@@ -64,6 +64,7 @@ import com.example.coinidentifier.backend.services.CoinCaptureService
 import com.example.coinidentifier.backend.services.LocalCoinStorage
 import com.example.coinidentifier.data.CoinAnalysisService
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.coinidentifier.utils.HistoryManager
 
 
 // ============================================
@@ -162,6 +163,10 @@ fun CameraScreen(
 
     androidx.activity.compose.BackHandler(onBack = onClose)
 
+    val session = remember { HistoryManager.authManager.getCurrentSession() }
+    val accessToken = session?.accessToken?.takeIf { it.isNotBlank() && it.split(".").size == 3 } ?: ""
+    val isAuthenticated = accessToken.isNotBlank()
+
     // Settings Manager
     val settingsManager = remember { SettingsManager.getInstance(context) }
     val soundHelper = remember { SoundHelper(context) }
@@ -172,13 +177,18 @@ fun CameraScreen(
     val supabaseService = remember { SupabaseService(context) }
     val authManager = remember { AuthManager(context) }
     val coinAnalysisService = remember { CoinAnalysisService(context) }
-    val session by remember { mutableStateOf(authManager.getCurrentSession()) }
-    val accessToken = session?.accessToken ?: ""
 
     val showGrid by settingsManager.showGrid.collectAsState()
     val soundEnabled by settingsManager.soundEnabled.collectAsState()
     val hapticEnabled by settingsManager.hapticFeedback.collectAsState()
     val ttsEnabled by settingsManager.ttsEnabled.collectAsState()
+
+    LaunchedEffect(Unit) {
+        Log.d("CameraScreen", "Session: ${session != null}")
+        Log.d("CameraScreen", "Access Token Length: ${accessToken.length}")
+        Log.d("CameraScreen", "Access Token Parts: ${accessToken.split(".").size}")
+        Log.d("CameraScreen", "Is Authenticated: $isAuthenticated")
+    }
 
     // Cleanup sound resources
     DisposableEffect(Unit) {
@@ -301,9 +311,22 @@ fun CameraScreen(
                 Log.d("CameraScreen", "✅ Upload completed: ${state.url}")
                 uploadProgress = 1.0f
 
+                viewModel.resetUploadState()
+
                 // Now save metadata to database
                 scope.launch {
                     try {
+                        if (accessToken.isBlank() || accessToken.split(".").size != 3) {
+                            Log.w("CameraScreen", "⚠️ Invalid or missing token, saving locally only")
+                            coinPrediction?.let { prediction ->
+                                capturedImagePath?.let { path ->
+                                    val coinName = "${prediction.denomination ?: prediction.coinType}, ${prediction.country}, ${prediction.year}"
+                                    val referencePrice = prediction.estimatedValue ?: "$0.67-$1.06"
+                                    saveToDatabaseLocally(path, coinName, referencePrice, prediction)
+                                }
+                            }
+                            return@launch
+                        }
                         val coinCaptureService = CoinCaptureService(context)
                         val coinName = "${coinPrediction?.denomination ?: coinPrediction?.coinType}, ${coinPrediction?.country}, ${coinPrediction?.year}"
                         val referencePrice = coinPrediction?.estimatedValue ?: "$0.67-$1.06"
@@ -318,7 +341,7 @@ fun CameraScreen(
                             confidence = coinPrediction?.confidence ?: 0f,
                             imageUrl = state.url,
                             localPath = capturedImagePath ?: "",
-                            collectionId = null
+                            coinResult = coinResult
                         )
 
                         saveResult.fold(
@@ -348,6 +371,7 @@ fun CameraScreen(
             }
             is com.example.coinidentifier.backend.models.UploadState.Error -> {
                 Log.e("CameraScreen", "❌ Upload error: ${state.message}")
+                viewModel.resetUploadState()
 
                 // Fall back to local save
                 coinPrediction?.let { prediction ->
@@ -585,7 +609,7 @@ fun CameraScreen(
                 ProcessingOverlay()
             }
 
-            // Upload Status Overlay
+            """ // Upload Status Overlay
             when (uploadState) {
                 UploadState.UPLOADING -> UploadProgressOverlay(progress = uploadProgress)
                 UploadState.SUCCESS -> UploadSuccessOverlay()
@@ -593,7 +617,7 @@ fun CameraScreen(
                 UploadState.FAILED -> UploadFailedOverlay()
                 else -> {}
             }
-
+             """
             // Snap Tips Dialog
             if (showSnapTips) {
                 SnapTipsDialog(onDismiss = { showSnapTips = false })
@@ -1330,45 +1354,6 @@ fun GridOverlay(modifier: Modifier = Modifier) {
 // ============================================
 // NEW UPLOAD STATUS COMPONENTS FROM SECOND FILE
 // ============================================
-
-@Composable
-fun UploadProgressOverlay(progress: Float) {
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.7f)),
-        contentAlignment = Alignment.Center
-    ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            Box(
-                modifier = Modifier.size(100.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                CircularProgressIndicator(
-                    progress = { progress },
-                    modifier = Modifier.size(100.dp),
-                    strokeWidth = 8.dp,
-                    color = Color(0xFF4CAF50)
-                )
-                Text(
-                    text = "${(progress * 100).toInt()}%",
-                    color = Color.White,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-            Text(
-                "Uploading to cloud...",
-                color = Color.White,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Bold
-            )
-        }
-    }
-}
 
 @Composable
 fun UploadSuccessOverlay() {

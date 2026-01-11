@@ -38,6 +38,7 @@ import coil.compose.rememberAsyncImagePainter
 import com.example.coinidentifier.BuildConfig
 import com.example.coinidentifier.backend.auth.AuthState
 import com.example.coinidentifier.backend.services.SupabaseManager
+import com.example.coinidentifier.utils.HistoryManager
 import io.github.jan.supabase.gotrue.auth
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Columns
@@ -684,6 +685,7 @@ fun ProfileScreen(
                                     "Signed out successfully",
                                     Toast.LENGTH_SHORT
                                 ).show()
+
                                 onBack()
                             } catch (e: Exception) {
                                 Toast.makeText(

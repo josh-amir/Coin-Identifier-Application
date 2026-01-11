@@ -1,6 +1,8 @@
 package com.example.coinidentifier.backend.services
 
+import android.content.Context
 import com.example.coinidentifier.backend.auth.AuthState
+import com.example.coinidentifier.utils.HistoryManager
 import io.github.jan.supabase.gotrue.auth
 import io.github.jan.supabase.gotrue.providers.builtin.Email
 
@@ -78,10 +80,39 @@ object SupabaseAuthService {
     /**
      * Sign out the current user
      */
-    suspend fun signOut(): Result<Unit> {
+    /**
+     * Sign out the current user
+     * @param clearCloudData - If true, deletes history from Supabase (PERMANENT!)
+     *                       - If false, only clears local cache (cloud backup preserved)
+     */
+    suspend fun signOut(context: Context, clearCloudData: Boolean = false): Result<Unit> {
         return try {
+            // Sign out from Supabase
             SupabaseManager.auth.signOut()
-            AuthState.clear()
+
+
+            // Clear history (local only or local + cloud)
+            if (clearCloudData) {
+                HistoryManager.clearHistorySuspend(
+                    context,
+                    clearCloudData = true
+                )
+            } else {
+                HistoryManager.clearAllLocalData(context)
+            }
+
+            // Clear local session from SharedPreferences
+            val prefs = context.getSharedPreferences("coin_app_prefs", Context.MODE_PRIVATE)
+            prefs.edit().apply {
+                remove("is_logged_in")
+                remove("user_email")
+                remove("user_full_name")
+                apply()
+            }
+
+            // Clear auth state and history
+            AuthState.clear(clearCloudData)
+
             Result.success(Unit)
         } catch (e: Exception) {
             Result.failure(Exception("Sign out failed: ${e.message}"))

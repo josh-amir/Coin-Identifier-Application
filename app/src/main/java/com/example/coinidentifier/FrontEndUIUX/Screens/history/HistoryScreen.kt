@@ -34,6 +34,10 @@ import androidx.compose.ui.layout.ContentScale
 import coil.compose.rememberAsyncImagePainter
 import java.io.File
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.ui.platform.LocalContext
+import com.example.coinidentifier.backend.auth.AuthState
+import com.example.coinidentifier.utils.HistoryManager
+import java.util.Collections.emptyList
 
 // ============================================
 // DATA CLASS - Moved here from CollectionScreen
@@ -92,6 +96,21 @@ fun HistoryScreen(
     var selectionMode by remember { mutableStateOf(false) }
     var selectedItems by remember { mutableStateOf<Set<SnapHistoryItem>>(emptySet()) }
     var showDeleteDialog by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    var historyItems by remember { mutableStateOf(HistoryManager.loadHistory(context)) }
+
+
+    LaunchedEffect(Unit) {
+        AuthState.onHistorySynced = {
+            // Reload history when sync completes
+            historyItems = HistoryManager.loadHistory(context)
+        }
+
+        AuthState.onClearHistoryList = {
+            // Clear history when user signs out or skips login
+            historyItems = emptyList()
+        }
+    }
 
     // Filter and search history
     val filteredHistory = remember(snapHistory, searchQuery, selectedFilter) {

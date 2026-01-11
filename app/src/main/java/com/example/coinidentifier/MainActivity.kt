@@ -30,6 +30,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.internal.composableLambda
 import androidx.compose.runtime.mutableStateListOf
@@ -102,6 +103,13 @@ class MainActivity : ComponentActivity() {
         authManager = AuthManager(this)
         authFlowHandler = AuthFlowHandler(this)
         HistoryManager.initialize(this)
+        // ✅ Initialize HistoryManager
+        com.example.coinidentifier.utils.HistoryManager.initialize(this)
+
+        // ✅ Register callback for clearing history
+        AuthState.onClearAllLocalData = {
+            com.example.coinidentifier.utils.HistoryManager.clearAllLocalData(this)
+        }
 
         setContent {
             val context = LocalContext.current
@@ -120,6 +128,32 @@ class MainActivity : ComponentActivity() {
             var darkTheme by remember { mutableStateOf(savedDarkMode) }
 
             CoinIdentifierTheme(darkTheme = darkTheme) {
+                val snapHistory = remember { mutableStateListOf<SnapHistoryItem>() }
+
+                // ✅ Load history on startup
+                LaunchedEffect(Unit) {
+                    val loaded = HistoryManager.loadHistory(this@MainActivity)
+                    snapHistory.clear()
+                    snapHistory.addAll(loaded)
+                }
+
+                // ✅ Register callbacks for clearing history
+                LaunchedEffect(Unit) {
+                    // Callback to clear ALL local data
+                    AuthState.onClearAllLocalData = {
+                        HistoryManager.clearAllLocalData(this@MainActivity)
+                    }
+
+                    // Callback to clear UI list and reload
+                    AuthState.onClearHistoryList = {
+                        snapHistory.clear()
+                        // Reload from storage (will be empty after clear)
+                        val reloaded = HistoryManager.loadHistory(this@MainActivity)
+                        snapHistory.addAll(reloaded)
+                    }
+                }
+
+
                 NavHost(
                     navController = navController,
                     startDestination = "splash"
@@ -531,7 +565,7 @@ class MainActivity : ComponentActivity() {
                                     capturedImagePath = historyItem.imageUrl
                                     capturedCoinResult = coinResult
 
-                                    AuthState.onClearHistory = {
+                                    AuthState.onClearHistoryList = {
                                         snapHistory.clear() // Clear the history list
 
                                         // Also clear from SharedPreferences/database if you persist it

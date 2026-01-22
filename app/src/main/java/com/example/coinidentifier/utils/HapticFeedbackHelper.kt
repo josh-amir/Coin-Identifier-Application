@@ -23,8 +23,20 @@ class HapticFeedbackHelper(private val context: Context) {
             val effect = when (type) {
                 HapticType.CLICK -> VibrationEffect.createOneShot(10, VibrationEffect.DEFAULT_AMPLITUDE)
                 HapticType.LONG_PRESS -> VibrationEffect.createOneShot(50, VibrationEffect.DEFAULT_AMPLITUDE)
-                HapticType.SUCCESS -> VibrationEffect.createWaveform(longArrayOf(0, 50, 50, 50), -1)
-                HapticType.ERROR -> VibrationEffect.createWaveform(longArrayOf(0, 100, 50, 100), -1)
+                // ✅ ENHANCED: Stronger, more noticeable success pattern
+                HapticType.SUCCESS -> VibrationEffect.createWaveform(
+                    longArrayOf(0, 100, 50, 100, 50, 100), // Longer vibrations with pauses
+                    intArrayOf(0, 200, 0, 200, 0, 200),    // Stronger amplitude
+                    -1
+                )
+                // ✅ ENHANCED: Distinct error pattern
+                HapticType.ERROR -> VibrationEffect.createWaveform(
+                    longArrayOf(0, 150, 100, 150),
+                    intArrayOf(0, 255, 0, 255),
+                    -1
+                )
+                // ✅ NEW: Strong capture feedback
+                HapticType.CAPTURE -> VibrationEffect.createOneShot(80, 255) // Max amplitude, longer duration
             }
             vibrator.vibrate(effect)
         } else {
@@ -32,7 +44,9 @@ class HapticFeedbackHelper(private val context: Context) {
             vibrator.vibrate(when (type) {
                 HapticType.CLICK -> 10
                 HapticType.LONG_PRESS -> 50
-                HapticType.SUCCESS, HapticType.ERROR -> 100
+                HapticType.CAPTURE -> 80  // ✅ NEW: Stronger capture
+                HapticType.SUCCESS -> 150
+                HapticType.ERROR -> 200
             })
         }
     }
@@ -40,7 +54,8 @@ class HapticFeedbackHelper(private val context: Context) {
     enum class HapticType {
         CLICK,
         LONG_PRESS,
-        SUCCESS,
+        CAPTURE,   // ✅ NEW: For camera capture
+        SUCCESS,   // ✅ For successful coin identification
         ERROR
     }
 }

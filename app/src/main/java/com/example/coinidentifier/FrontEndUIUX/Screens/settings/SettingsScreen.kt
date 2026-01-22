@@ -81,11 +81,12 @@
         var showAboutDialog by remember { mutableStateOf(false) }
         var showAIAssistantDialog by remember { mutableStateOf(false) }
         var showSignOutDialog by remember { mutableStateOf(false) }
-    
-        // Cleanup
+
+        // ✅ CHANGE: Only cleanup soundHelper, NOT ttsHelper (it's a singleton)
         DisposableEffect(Unit) {
             onDispose {
                 soundHelper.release()
+                // ❌ DON'T dispose ttsHelper here - it's a singleton
             }
         }
     

@@ -64,17 +64,15 @@ import com.example.coinidentifier.backend.services.CoinCaptureService
 import com.example.coinidentifier.backend.services.LocalCoinStorage
 import com.example.coinidentifier.data.CoinAnalysisService
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.example.coinidentifier.utils.HistoryManager
-
 
 // ============================================
-// DATA CLASSES
+// DATA CLASSES - SIMPLIFIED
 // ============================================
 
-enum class FocusState {
-    SEARCHING,      // "Focus on the coin"
-    FOCUSED,        // "Nailed it! Now take a shot"
-    CAPTURING       // Taking photo
+enum class CameraState {
+    IDLE,           // Ready to capture
+    CAPTURING,      // Taking photo
+    ANALYZING       // Processing image
 }
 
 enum class UploadState {
@@ -82,67 +80,58 @@ enum class UploadState {
 }
 
 // ============================================
-// MAIN CAMERA SCREEN
+// MAIN CAMERA SCREEN - SIMPLIFIED
 // ============================================
+
 fun CoinPrediction?.toCoinResult(): CoinResult {
     if (this == null) {
         return MockCoinResults.getNotNGC().copy(confidence = 0f)
     }
 
-    // Normalize strings for matching
     val coinTypeLower = this.coinType.lowercase().trim()
     val denominationLower = this.denomination?.lowercase()?.trim() ?: ""
-
-    // Combined search string
     val searchStr = "$coinTypeLower $denominationLower"
 
     Log.d("CoinPrediction", "Matching: coinType='$coinTypeLower', denomination='$denominationLower'")
 
-    // Match to mock results
     val matchedResult = when {
-        // 1 Peso - but NOT 10 or 20
         (searchStr.contains(Regex("\\b1\\b")) &&
                 !searchStr.contains("10") &&
                 !searchStr.contains("20")) ||
                 searchStr.contains("one peso") -> {
-            Log.d("CoinPrediction", "✅ Matched: 1 Peso")
+            Log.d("CoinPrediction", "âœ… Matched: 1 Peso")
             MockCoinResults.getOnePeso()
         }
 
-        // 5 Peso
         searchStr.contains(Regex("\\b5\\b")) ||
                 searchStr.contains("five peso") -> {
-            Log.d("CoinPrediction", "✅ Matched: 5 Peso")
+            Log.d("CoinPrediction", "âœ… Matched: 5 Peso")
             MockCoinResults.getFivePeso()
         }
 
-        // 10 Peso
         searchStr.contains("10") ||
                 searchStr.contains("ten peso") -> {
-            Log.d("CoinPrediction", "✅ Matched: 10 Peso")
+            Log.d("CoinPrediction", "âœ… Matched: 10 Peso")
             MockCoinResults.getTenPeso()
         }
 
-        // 20 Peso
         searchStr.contains("20") ||
                 searchStr.contains("twenty peso") -> {
-            Log.d("CoinPrediction", "✅ Matched: 20 Peso")
+            Log.d("CoinPrediction", "âœ… Matched: 20 Peso")
             MockCoinResults.getTwentyPeso()
         }
 
         else -> {
-            Log.w("CoinPrediction", "⚠️ No match found for: '$searchStr'")
+            Log.w("CoinPrediction", "âš ï¸ No match found for: '$searchStr'")
             MockCoinResults.getNotNGC()
         }
     }
 
-    // ✅ RETURN WITH UPDATED VALUES BUT PRESERVE DRAWABLE RESOURCES
     return matchedResult.copy(
         confidence = this.confidence,
         referencePrice = this.estimatedValue ?: matchedResult.referencePrice,
         country = this.country ?: matchedResult.country,
         yearsOfMinting = this.year ?: matchedResult.yearsOfMinting,
-        // Drawable resources are automatically preserved from matchedResult
     )
 }
 
@@ -163,38 +152,30 @@ fun CameraScreen(
 
     androidx.activity.compose.BackHandler(onBack = onClose)
 
-    val session = remember { HistoryManager.authManager.getCurrentSession() }
-    val accessToken = session?.accessToken?.takeIf { it.isNotBlank() && it.split(".").size == 3 } ?: ""
-    val isAuthenticated = accessToken.isNotBlank()
-
     // Settings Manager
     val settingsManager = remember { SettingsManager.getInstance(context) }
     val soundHelper = remember { SoundHelper(context) }
-    val ttsHelper = remember { TTSHelper(context) }
+    // ✅ CHANGE: Use singleton TTSHelper (persists across screens)
+    val ttsHelper = remember { TTSHelper.getInstance(context) }
     val hapticHelper = remember { HapticFeedbackHelper(context) }
 
     // Initialize services
     val supabaseService = remember { SupabaseService(context) }
     val authManager = remember { AuthManager(context) }
     val coinAnalysisService = remember { CoinAnalysisService(context) }
+    val session by remember { mutableStateOf(authManager.getCurrentSession()) }
+    val accessToken = session?.accessToken ?: ""
 
     val showGrid by settingsManager.showGrid.collectAsState()
     val soundEnabled by settingsManager.soundEnabled.collectAsState()
     val hapticEnabled by settingsManager.hapticFeedback.collectAsState()
     val ttsEnabled by settingsManager.ttsEnabled.collectAsState()
 
-    LaunchedEffect(Unit) {
-        Log.d("CameraScreen", "Session: ${session != null}")
-        Log.d("CameraScreen", "Access Token Length: ${accessToken.length}")
-        Log.d("CameraScreen", "Access Token Parts: ${accessToken.split(".").size}")
-        Log.d("CameraScreen", "Is Authenticated: $isAuthenticated")
-    }
-
-    // Cleanup sound resources
+    // ✅ CHANGE: Don't dispose TTSHelper (it's a singleton)
     DisposableEffect(Unit) {
         onDispose {
             soundHelper.release()
-            ttsHelper.release()
+            // ❌ DON'T call ttsHelper.release() here - it's a singleton
         }
     }
 
@@ -215,19 +196,29 @@ fun CameraScreen(
         )
     }
 
-    // Camera states
+    // ✅ FIX: Announce camera ready EVERY time screen opens (not just first time)
+    LaunchedEffect(ttsEnabled) {
+        if (ttsEnabled) {
+            delay(800)  // Wait for camera to initialize
+            ttsHelper.announceCameraReady()  // "Camera ready"
+            delay(1200)  // Wait for first message to finish
+            ttsHelper.announcePositioning()  // "Position the coin in the center..."
+            Log.d("CameraScreen", "🔊 Camera announcements completed")
+        }
+    }
+
+
+    // Camera states - SIMPLIFIED
     var imageCapture by remember { mutableStateOf<ImageCapture?>(null) }
-    var focusState by remember { mutableStateOf(FocusState.SEARCHING) }
+    var cameraState by remember { mutableStateOf(CameraState.IDLE) }
     var capturedImagePath by remember { mutableStateOf<String?>(null) }
     var isFlashOn by remember { mutableStateOf(false) }
     var showSnapTips by remember { mutableStateOf(false) }
-    var isProcessing by remember { mutableStateOf(false) }
     var uploadState by remember { mutableStateOf(UploadState.IDLE) }
     var showAuthRequired by remember { mutableStateOf(false) }
     var uploadProgress by remember { mutableStateOf(0f) }
     var coinPrediction by remember { mutableStateOf<CoinPrediction?>(null) }
     var coinResult by remember { mutableStateOf<CoinResult?>(null) }
-    var isAnalyzing by remember { mutableStateOf(false) }
 
     // Show tips only on first launch
     LaunchedEffect(Unit) {
@@ -238,12 +229,16 @@ fun CameraScreen(
             delay(500)
             showSnapTips = true
         }
-
-        // Mock focus detection
-        focusState = FocusState.SEARCHING
-        delay(2000)
-        focusState = FocusState.FOCUSED
     }
+
+    // âœ… ANNOUNCE ONCE when camera opens
+    /*LaunchedEffect(Unit) {
+        if (ttsEnabled) {
+            delay(1500)  // Longer delay to ensure camera is fully ready
+            ttsHelper.speak("Position the coin in the center, then tap the capture button")
+            Log.d("CameraScreen", "ðŸ“¢ TTS: Announced camera ready")
+        }
+    }*/
 
     // Permission launchers
     val cameraPermissionLauncher = rememberLauncherForActivityResult(
@@ -285,12 +280,12 @@ fun CameraScreen(
                 localPath = localPath
             )
 
-            Log.d("CameraScreen", "✅ Saved locally")
+            Log.d("CameraScreen", "âœ… Saved locally")
             uploadState = UploadState.LOCAL_ONLY
             delay(1500)
             uploadState = UploadState.IDLE
         } catch (e: Exception) {
-            Log.e("CameraScreen", "❌ Local save failed: ${e.message}")
+            Log.e("CameraScreen", "âŒ Local save failed: ${e.message}")
             uploadState = UploadState.FAILED
             delay(1500)
             uploadState = UploadState.IDLE
@@ -303,30 +298,16 @@ fun CameraScreen(
     LaunchedEffect(vmUploadState) {
         when (val state = vmUploadState) {
             is com.example.coinidentifier.backend.models.UploadState.Loading -> {
-                Log.d("CameraScreen", "⏳ Uploading...")
+                Log.d("CameraScreen", "â³ Uploading...")
                 uploadState = UploadState.UPLOADING
                 uploadProgress = 0.5f
             }
             is com.example.coinidentifier.backend.models.UploadState.Success -> {
-                Log.d("CameraScreen", "✅ Upload completed: ${state.url}")
+                Log.d("CameraScreen", "âœ… Upload completed: ${state.url}")
                 uploadProgress = 1.0f
 
-                viewModel.resetUploadState()
-
-                // Now save metadata to database
                 scope.launch {
                     try {
-                        if (accessToken.isBlank() || accessToken.split(".").size != 3) {
-                            Log.w("CameraScreen", "⚠️ Invalid or missing token, saving locally only")
-                            coinPrediction?.let { prediction ->
-                                capturedImagePath?.let { path ->
-                                    val coinName = "${prediction.denomination ?: prediction.coinType}, ${prediction.country}, ${prediction.year}"
-                                    val referencePrice = prediction.estimatedValue ?: "$0.67-$1.06"
-                                    saveToDatabaseLocally(path, coinName, referencePrice, prediction)
-                                }
-                            }
-                            return@launch
-                        }
                         val coinCaptureService = CoinCaptureService(context)
                         val coinName = "${coinPrediction?.denomination ?: coinPrediction?.coinType}, ${coinPrediction?.country}, ${coinPrediction?.year}"
                         val referencePrice = coinPrediction?.estimatedValue ?: "$0.67-$1.06"
@@ -340,20 +321,19 @@ fun CameraScreen(
                             denomination = coinPrediction?.denomination ?: coinPrediction?.coinType,
                             confidence = coinPrediction?.confidence ?: 0f,
                             imageUrl = state.url,
-                            localPath = capturedImagePath ?: "",
-                            coinResult = coinResult
+                            localPath = capturedImagePath ?: ""
                         )
 
                         saveResult.fold(
                             onSuccess = {
                                 uploadState = UploadState.SUCCESS
-                                Log.d("CameraScreen", "✅ Metadata saved to database")
+                                Log.d("CameraScreen", "âœ… Metadata saved to database")
                                 delay(1500)
                                 uploadState = UploadState.IDLE
                                 viewModel.resetUploadState()
                             },
                             onFailure = { error ->
-                                Log.e("CameraScreen", "❌ Metadata save failed: ${error.message}")
+                                Log.e("CameraScreen", "âŒ Metadata save failed: ${error.message}")
                                 uploadState = UploadState.FAILED
                                 delay(1500)
                                 uploadState = UploadState.IDLE
@@ -361,7 +341,7 @@ fun CameraScreen(
                             }
                         )
                     } catch (e: Exception) {
-                        Log.e("CameraScreen", "❌ Error saving metadata: ${e.message}")
+                        Log.e("CameraScreen", "âŒ Error saving metadata: ${e.message}")
                         uploadState = UploadState.FAILED
                         delay(1500)
                         uploadState = UploadState.IDLE
@@ -370,10 +350,8 @@ fun CameraScreen(
                 }
             }
             is com.example.coinidentifier.backend.models.UploadState.Error -> {
-                Log.e("CameraScreen", "❌ Upload error: ${state.message}")
-                viewModel.resetUploadState()
+                Log.e("CameraScreen", "âŒ Upload error: ${state.message}")
 
-                // Fall back to local save
                 coinPrediction?.let { prediction ->
                     capturedImagePath?.let { path ->
                         val coinName = "${prediction.denomination ?: prediction.coinType}, ${prediction.country}, ${prediction.year}"
@@ -389,7 +367,6 @@ fun CameraScreen(
         }
     }
 
-    // NEW: Separate save function that runs in background
     fun saveCaptureToDatabaseAsync(
         file: File,
         prediction: CoinPrediction,
@@ -403,16 +380,14 @@ fun CameraScreen(
                 Log.d("CameraScreen", "Background save started for: $coinName")
 
                 if (userId != null) {
-                    // User is signed in - use ViewModel to upload
-                    Log.d("CameraScreen", "📤 Uploading via ViewModel...")
+                    Log.d("CameraScreen", "ðŸ”¤ Uploading via ViewModel...")
                     viewModel.uploadImage(file.absolutePath, userId)
                 } else {
-                    // Not signed in - save locally
                     saveToDatabaseLocally(file.absolutePath, coinName, referencePrice, prediction)
                     showAuthRequired = true
                 }
             } catch (e: Exception) {
-                Log.e("CameraScreen", "❌ Save error: ${e.message}", e)
+                Log.e("CameraScreen", "âŒ Save error: ${e.message}", e)
                 uploadState = UploadState.FAILED
                 delay(1500)
                 uploadState = UploadState.IDLE
@@ -421,10 +396,10 @@ fun CameraScreen(
     }
 
     fun capturePhoto() {
-        if (focusState == FocusState.FOCUSED && imageCapture != null) {
-            // Trigger haptic feedback
+        if (imageCapture != null && cameraState == CameraState.IDLE) {
+            // ✅ CHANGED: Use stronger CAPTURE haptic instead of CLICK
             if (hapticEnabled) {
-                hapticHelper.performHapticFeedback(HapticFeedbackHelper.HapticType.CLICK)
+                hapticHelper.performHapticFeedback(HapticFeedbackHelper.HapticType.CAPTURE)
             }
 
             // Play camera shutter sound
@@ -432,12 +407,7 @@ fun CameraScreen(
                 soundHelper.playScanSound()
             }
 
-            // Trigger TTS feedback if enabled
-            if (ttsEnabled) {
-                ttsHelper.speak("Coin focused. Capturing image.")
-            }
-
-            focusState = FocusState.CAPTURING
+            cameraState = CameraState.CAPTURING
 
             val storageDir = context.getExternalFilesDir(Environment.DIRECTORY_PICTURES)
             val saveDir = storageDir?.takeIf { it.exists() || it.mkdirs() } ?: context.cacheDir
@@ -454,40 +424,54 @@ fun CameraScreen(
                     override fun onImageSaved(output: ImageCapture.OutputFileResults) {
                         if (!file.exists()) {
                             Log.e("CameraScreen", "File doesn't exist after save!")
-                            focusState = FocusState.FOCUSED
+                            cameraState = CameraState.IDLE
                             return
                         }
 
                         Log.d("CameraScreen", "✅ File saved successfully: ${file.length()} bytes")
-                        focusState = FocusState.FOCUSED
                         capturedImagePath = file.absolutePath
 
                         scope.launch {
                             try {
-                                isAnalyzing = true
-                                isProcessing = true
-                                delay(100)
+                                // ✅ CHANGE STATE TO ANALYZING
+                                cameraState = CameraState.ANALYZING
+
+                                // ✅ FIX: Use speakFast for quick announcement
+                                if (ttsEnabled) {
+                                    ttsHelper.speakFast("Analyzing coin")
+                                    Log.d("CameraScreen", "🔊 TTS: Analyzing coin (FAST)")
+                                }
+
+                                // ✅ ADD: Minimum delay to let announcement play
+                                delay(800)
 
                                 if (!file.canRead() || file.length() == 0L) {
                                     Log.e("CameraScreen", "❌ Invalid File")
-                                    isAnalyzing = false
-                                    isProcessing = false
+                                    cameraState = CameraState.IDLE
+
+                                    if (ttsEnabled) {
+                                        ttsHelper.speak("Unable to process image. Please try again.")
+                                    }
+
                                     onResultReady(file.absolutePath, MockCoinResults.getNotNGC())
                                     return@launch
                                 }
 
                                 val fileSize = file.length()
-                                Log.d("CameraScreen", "📁 Analyzing saved file: ${file.name} (${fileSize} bytes)")
+                                Log.d("CameraScreen", "📄 Analyzing saved file: ${file.name} (${fileSize} bytes)")
 
                                 // Analyze the saved file
                                 Log.d("CameraScreen", "🔍 Starting analysis on saved JPG file...")
                                 val prediction = coinAnalysisService.analyzeCoin(file.absolutePath)
 
-                                isAnalyzing = false
-                                isProcessing = false
-
                                 if (prediction == null) {
                                     Log.e("CameraScreen", "❌ Analysis returned null")
+                                    cameraState = CameraState.IDLE
+
+                                    if (ttsEnabled) {
+                                        ttsHelper.speak("Coin not recognized. Please try again with better lighting.")
+                                    }
+
                                     onResultReady(file.absolutePath, MockCoinResults.getNotNGC())
                                     return@launch
                                 }
@@ -505,6 +489,9 @@ fun CameraScreen(
                                 // Convert to CoinResult
                                 val result = prediction.toCoinResult()
 
+                                coinPrediction = prediction
+                                coinResult = result
+
                                 Log.d("CameraScreen", "========== MAPPED RESULT ==========")
                                 Log.d("CameraScreen", "denomination: '${result.denomination}'")
                                 Log.d("CameraScreen", "denominationSymbol: '${result.denominationSymbol}'")
@@ -512,8 +499,35 @@ fun CameraScreen(
                                 Log.d("CameraScreen", "referencePrice: '${result.referencePrice}'")
                                 Log.d("CameraScreen", "====================================")
 
-                                coinPrediction = prediction
-                                coinResult = result
+                                // ✅ NEW: Haptic feedback when result is ready
+                                if (hapticEnabled) {
+                                    if (result.isNGC && result.confidence >= 0.5f) {
+                                        // Success haptic for valid coin
+                                        hapticHelper.performHapticFeedback(HapticFeedbackHelper.HapticType.SUCCESS)
+                                    } else {
+                                        // Error haptic for unrecognized coin
+                                        hapticHelper.performHapticFeedback(HapticFeedbackHelper.HapticType.ERROR)
+                                    }
+                                }
+
+                                // ✅ FIX: TTS announcement BEFORE navigation
+                                // Using speakQueued so it doesn't interrupt the "Analyzing" message
+                                if (ttsEnabled) {
+                                    Log.d("CameraScreen", "🔊 TTS Enabled - Announcing result")
+                                    if (result.isNGC && result.confidence >= 0.5f) {
+                                        Log.d("CameraScreen", "🔢 Announcing: ${result.denomination}")
+                                        // Queue the announcement - it will play even after navigation
+                                        ttsHelper.announceCoin(result.denomination)
+                                    } else if (!result.isNGC) {
+                                        Log.d("CameraScreen", "🔢 Announcing: Not NGC")
+                                        ttsHelper.speakQueued("This coin is not from the new generation currency series.")
+                                    } else {
+                                        Log.d("CameraScreen", "🔢 Announcing: Low confidence")
+                                        ttsHelper.speakQueued("Coin recognition uncertain. Please try again.")
+                                    }
+                                } else {
+                                    Log.d("CameraScreen", "🔇 TTS Disabled")
+                                }
 
                                 // Save to history automatically
                                 onAddToHistory(result, file.absolutePath)
@@ -525,23 +539,35 @@ fun CameraScreen(
                                     userId = authManager.getUserId()
                                 )
 
-                                // Navigate with the result
+                                // ✅ ADD: Small delay to ensure TTS starts before navigation
+                                delay(200)
+
+                                // Reset state and navigate - TTS will continue in background
+                                cameraState = CameraState.IDLE
+
                                 Log.d("CameraScreen", "✅ Navigating with prediction: ${prediction.denomination ?: prediction.coinType}")
                                 onResultReady(file.absolutePath, result)
 
                             } catch (e: Exception) {
                                 Log.e("CameraScreen", "❌ Critical error: ${e.message}", e)
-                                isAnalyzing = false
-                                isProcessing = false
+                                cameraState = CameraState.IDLE
                                 uploadState = UploadState.IDLE
+
+                                if (ttsEnabled) {
+                                    ttsHelper.speak("An error occurred. Please try again.")
+                                }
+
                                 onResultReady(file.absolutePath, MockCoinResults.getNotNGC())
                             }
                         }
                     }
 
                     override fun onError(exc: ImageCaptureException) {
-                        focusState = FocusState.FOCUSED
+                        cameraState = CameraState.IDLE
                         Log.e("CameraScreen", "❌ Capture failed: ${exc.message}", exc)
+                        if (ttsEnabled) {
+                            ttsHelper.speak("Image capture failed. Please try again.")
+                        }
                     }
                 }
             )
@@ -577,20 +603,9 @@ fun CameraScreen(
                 modifier = Modifier.align(Alignment.TopCenter)
             )
 
-            // Simple Instructions
-            Text(
-                text = "Align coin in center",
-                color = Color.White,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Medium,
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .padding(top = 50.dp)
-            )
-
-            // Square Focus Frame with Status
-            FocusFrame(
-                focusState = focusState,
+            // âœ… SIMPLIFIED FOCUS FRAME
+            SimpleFocusFrame(
+                cameraState = cameraState,
                 modifier = Modifier
                     .align(Alignment.Center)
                     .offset(y = (-40).dp)
@@ -601,23 +616,26 @@ fun CameraScreen(
                 onCaptureClick = { capturePhoto() },
                 onNavigateToSnapHistory = onNavigateToSnapHistory,
                 onSnapTipsClick = { showSnapTips = true },
+                isEnabled = cameraState == CameraState.IDLE,
                 modifier = Modifier.align(Alignment.BottomCenter)
             )
 
-            // Processing Overlay
-            if (isProcessing || isAnalyzing) {
-                ProcessingOverlay()
+            // Analyzing Overlay with fade animation
+            AnimatedVisibility(
+                visible = cameraState == CameraState.ANALYZING,
+                enter = fadeIn(animationSpec = tween(300)),
+                exit = fadeOut(animationSpec = tween(300))
+            ) {
+                AnalyzingOverlay()
             }
 
-            """ // Upload Status Overlay
+            // Upload Status Overlay
             when (uploadState) {
                 UploadState.UPLOADING -> UploadProgressOverlay(progress = uploadProgress)
                 UploadState.SUCCESS -> UploadSuccessOverlay()
-                UploadState.LOCAL_ONLY -> UploadLocalOverlay()
-                UploadState.FAILED -> UploadFailedOverlay()
                 else -> {}
             }
-             """
+
             // Snap Tips Dialog
             if (showSnapTips) {
                 SnapTipsDialog(onDismiss = { showSnapTips = false })
@@ -628,7 +646,6 @@ fun CameraScreen(
                 AuthRequiredDialog(
                     onDismiss = { showAuthRequired = false },
                     onSignIn = {
-                        // Navigate to sign in screen
                         showAuthRequired = false
                     }
                 )
@@ -646,28 +663,26 @@ fun CameraScreen(
 }
 
 // ============================================
-// CAMERA PREVIEW COMPONENT
+// SIMPLIFIED CAMERA PREVIEW (NO DETECTION)
 // ============================================
 
 @Composable
 fun CameraPreview(
     isFlashOn: Boolean,
-    onImageCaptureReady: (ImageCapture) -> Unit,  // NEW: Pass image capture to parent
+    onImageCaptureReady: (ImageCapture) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     var camera by remember { mutableStateOf<androidx.camera.core.Camera?>(null) }
 
-    // Create image capture once
     val imageCapture = remember {
         ImageCapture.Builder()
             .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
-            .setJpegQuality(95)  // Add this for high quality (Python default)
+            .setJpegQuality(95)
             .build()
     }
 
-    // Notify parent that image capture is ready
     LaunchedEffect(imageCapture) {
         onImageCaptureReady(imageCapture)
     }
@@ -703,7 +718,7 @@ fun CameraPreview(
                         lifecycleOwner,
                         cameraSelector,
                         preview,
-                        imageCapture  // Add image capture use case
+                        imageCapture
                     )
                     camera?.cameraControl?.enableTorch(isFlashOn)
                 } catch (exc: Exception) {
@@ -768,59 +783,40 @@ fun TopControlsBar(
 }
 
 // ============================================
-// FOCUS FRAME
+// âœ… SIMPLIFIED FOCUS FRAME
 // ============================================
 
 @Composable
-fun FocusFrame(
-    focusState: FocusState,
+fun SimpleFocusFrame(
+    cameraState: CameraState,
     modifier: Modifier = Modifier
 ) {
     val cs = MaterialTheme.colorScheme
-
-    val infiniteTransition = rememberInfiniteTransition(label = "focus")
-    val alpha by infiniteTransition.animateFloat(
-        initialValue = 0.5f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1000),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "alpha"
-    )
 
     Column(
         modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         // Status Message
-        AnimatedContent(
-            targetState = focusState,
-            transitionSpec = {
-                fadeIn() + slideInVertically() togetherWith fadeOut() + slideOutVertically()
+        Surface(
+            color = when (cameraState) {
+                CameraState.IDLE -> Color.White.copy(alpha = 0.9f)
+                CameraState.CAPTURING -> cs.primary.copy(alpha = 0.95f)
+                CameraState.ANALYZING -> Color(0xFFFFCA28).copy(alpha = 0.95f)
             },
-            label = "focusStatus"
-        ) { state ->
-            Surface(
-                color = when (state) {
-                    FocusState.SEARCHING -> Color.White.copy(alpha = 0.9f)
-                    FocusState.FOCUSED -> Color(0xFF4CAF50).copy(alpha = 0.95f) // Green background
-                    FocusState.CAPTURING -> cs.primary.copy(alpha = 0.95f)
+            shape = RoundedCornerShape(20.dp)
+        ) {
+            Text(
+                text = when (cameraState) {
+                    CameraState.IDLE -> "Position coin in center"
+                    CameraState.CAPTURING -> "Capturing..."
+                    CameraState.ANALYZING -> "Analyzing coin..."
                 },
-                shape = RoundedCornerShape(20.dp)
-            ) {
-                Text(
-                    text = when (state) {
-                        FocusState.SEARCHING -> "Focus on the coin"
-                        FocusState.FOCUSED -> "Nailed it! Now take a shot"
-                        FocusState.CAPTURING -> "Capturing..."
-                    },
-                    color = if (state == FocusState.SEARCHING) Color.Black else Color.White,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 14.sp,
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp)
-                )
-            }
+                color = if (cameraState == CameraState.IDLE) Color.Black else Color.White,
+                fontWeight = FontWeight.Bold,
+                fontSize = 14.sp,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp)
+            )
         }
 
         Spacer(modifier = Modifier.height(24.dp))
@@ -830,10 +826,10 @@ fun FocusFrame(
             contentAlignment = Alignment.Center
         ) {
             CornerBrackets(
-                color = when (focusState) {
-                    FocusState.SEARCHING -> Color.White.copy(alpha = alpha)
-                    FocusState.FOCUSED -> Color(0xFF4CAF50) // Green brackets
-                    FocusState.CAPTURING -> cs.primary
+                color = when (cameraState) {
+                    CameraState.IDLE -> Color.White
+                    CameraState.CAPTURING -> cs.primary
+                    CameraState.ANALYZING -> Color(0xFFFFCA28)
                 }
             )
 
@@ -948,6 +944,7 @@ fun BottomControlsBar(
     onCaptureClick: () -> Unit,
     onNavigateToSnapHistory: () -> Unit,
     onSnapTipsClick: () -> Unit,
+    isEnabled: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     Row(
@@ -987,8 +984,8 @@ fun BottomControlsBar(
             modifier = Modifier
                 .size(68.dp)
                 .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.primary)
-                .clickable(onClick = onCaptureClick),
+                .background(if (isEnabled) MaterialTheme.colorScheme.primary else Color.Gray)
+                .clickable(enabled = isEnabled, onClick = onCaptureClick),
             contentAlignment = Alignment.Center
         ) {
             Box(
@@ -1028,7 +1025,7 @@ fun BottomControlsBar(
 }
 
 // ============================================
-// SNAP TIPS DIALOG
+// REMAINING UI COMPONENTS (unchanged)
 // ============================================
 
 @Composable
@@ -1233,40 +1230,6 @@ fun TipItemWithImageSmall(
 }
 
 @Composable
-fun ProcessingOverlay() {
-    val cs = MaterialTheme.colorScheme
-
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.8f)),
-        contentAlignment = Alignment.Center
-    ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            CircularProgressIndicator(
-                color = cs.primary,
-                modifier = Modifier.size(60.dp),
-                strokeWidth = 6.dp
-            )
-            Text(
-                "Analyzing coin...",
-                color = Color.White,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold
-            )
-            Text(
-                "Please wait",
-                color = Color.White.copy(alpha = 0.7f),
-                fontSize = 14.sp
-            )
-        }
-    }
-}
-
-@Composable
 fun PermissionDeniedScreen(onRequestPermission: () -> Unit) {
     val cs = MaterialTheme.colorScheme
 
@@ -1315,10 +1278,6 @@ fun PermissionDeniedScreen(onRequestPermission: () -> Unit) {
     }
 }
 
-// ============================================
-// GRID OVERLAY COMPONENT
-// ============================================
-
 @Composable
 fun GridOverlay(modifier: Modifier = Modifier) {
     Box(
@@ -1351,9 +1310,44 @@ fun GridOverlay(modifier: Modifier = Modifier) {
     )
 }
 
-// ============================================
-// NEW UPLOAD STATUS COMPONENTS FROM SECOND FILE
-// ============================================
+@Composable
+fun UploadProgressOverlay(progress: Float) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.7f)),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Box(
+                modifier = Modifier.size(100.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                CircularProgressIndicator(
+                    progress = { progress },
+                    modifier = Modifier.size(100.dp),
+                    strokeWidth = 8.dp,
+                    color = Color(0xFF4CAF50)
+                )
+                Text(
+                    text = "${(progress * 100).toInt()}%",
+                    color = Color.White,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+            Text(
+                "Uploading to cloud...",
+                color = Color.White,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
+    }
+}
 
 @Composable
 fun UploadSuccessOverlay() {
@@ -1397,88 +1391,6 @@ fun UploadSuccessOverlay() {
 }
 
 @Composable
-fun UploadLocalOverlay() {
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.7f)),
-        contentAlignment = Alignment.Center
-    ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(80.dp)
-                    .clip(CircleShape)
-                    .background(Color(0xFF2196F3)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.Save,
-                    contentDescription = "Local",
-                    tint = Color.White,
-                    modifier = Modifier.size(40.dp)
-                )
-            }
-            Text(
-                "Saved locally",
-                color = Color.White,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold
-            )
-            Text(
-                "Sign in to upload images to the cloud",
-                color = Color.White.copy(alpha = 0.8f),
-                fontSize = 14.sp
-            )
-        }
-    }
-}
-
-@Composable
-fun UploadFailedOverlay() {
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.7f)),
-        contentAlignment = Alignment.Center
-    ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(80.dp)
-                    .clip(CircleShape)
-                    .background(Color(0xFFF44336)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.Error,
-                    contentDescription = "Error",
-                    tint = Color.White,
-                    modifier = Modifier.size(40.dp)
-                )
-            }
-            Text(
-                "Upload failed",
-                color = Color.White,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold
-            )
-            Text(
-                "Image saved locally only",
-                color = Color.White.copy(alpha = 0.8f),
-                fontSize = 14.sp
-            )
-        }
-    }
-}
-
-@Composable
 fun AuthRequiredDialog(
     onDismiss: () -> Unit,
     onSignIn: () -> Unit
@@ -1502,9 +1414,9 @@ fun AuthRequiredDialog(
                     fontSize = 14.sp,
                     color = cs.onSurfaceVariant
                 )
-                Text("• Access from any device", fontSize = 14.sp, color = cs.onSurfaceVariant)
-                Text("• Never lose your coin collection", fontSize = 14.sp, color = cs.onSurfaceVariant)
-                Text("• Get AI-powered coin identification", fontSize = 14.sp, color = cs.onSurfaceVariant)
+                Text("â€¢ Access from any device", fontSize = 14.sp, color = cs.onSurfaceVariant)
+                Text("â€¢ Never lose your coin collection", fontSize = 14.sp, color = cs.onSurfaceVariant)
+                Text("â€¢ Get AI-powered coin identification", fontSize = 14.sp, color = cs.onSurfaceVariant)
             }
         },
         confirmButton = {
@@ -1528,4 +1440,36 @@ fun AuthRequiredDialog(
             }
         }
     )
+}
+
+@Composable
+fun AnalyzingOverlay() {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.8f)),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            CircularProgressIndicator(
+                color = Color(0xFFFFCA28),
+                modifier = Modifier.size(60.dp),
+                strokeWidth = 6.dp
+            )
+            Text(
+                "Analyzing coin...",
+                color = Color.White,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                "Please wait",
+                color = Color.White.copy(alpha = 0.7f),
+                fontSize = 14.sp
+            )
+        }
+    }
 }

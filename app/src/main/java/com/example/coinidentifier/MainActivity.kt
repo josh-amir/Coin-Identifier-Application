@@ -111,6 +111,12 @@ class MainActivity : ComponentActivity() {
             com.example.coinidentifier.utils.HistoryManager.clearAllLocalData(this)
         }
 
+        // Initialize TTS early
+        val settingsManager = SettingsManager.getInstance(this)
+        if (settingsManager.ttsEnabled.value) {
+            TTSHelper.getInstance(this)
+        }
+
         setContent {
             val context = LocalContext.current
             val prefs = remember {

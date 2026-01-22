@@ -96,13 +96,21 @@ class TTSHelper(context: Context) {
     }
 
     /**
-     * Announce camera ready state
-     * Called EVERY time camera screen opens
+     * ✅ FIXED: Announce camera ready in TWO parts with proper sequencing
+     * Part 1: "Camera ready"
+     * Part 2: "Position the coin in the center, then tap the capture button"
      */
     fun announceCameraReady() {
-        speak(
-            "Camera ready. Position the coin in the center, then tap the capture button",
-            "camera_ready"
+        speak("Camera ready", "camera_ready")
+    }
+
+    /**
+     * Announce positioning instructions (queued after camera ready)
+     */
+    fun announcePositioning() {
+        speakQueued(
+            "Position the coin in the center, then tap the capture button",
+            "camera_instructions"
         )
     }
 
@@ -144,7 +152,7 @@ class TTSHelper(context: Context) {
             else -> "Coin identified: $denomination"
         }
 
-        Log.d("TTSHelper", "🔢 Input: '$denomination' → Speaking: '$announcement'")
+        Log.d("TTSHelper", "📢 Input: '$denomination' → Speaking: '$announcement'")
         // Use speakQueued so it doesn't interrupt "Analyzing" announcement
         speakQueued(announcement, "coin_result")
     }

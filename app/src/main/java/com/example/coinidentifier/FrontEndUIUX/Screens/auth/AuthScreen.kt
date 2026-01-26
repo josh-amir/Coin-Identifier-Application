@@ -201,7 +201,7 @@ fun AuthMenu(onLoginClick: () -> Unit, onSignUpClick: () -> Unit, onSkipClick: (
 
                 AuthState.UserAuthState.hasSkippedLogin.value = true
                 // ✅ Trigger UI list clear
-                AuthState.onClearHistoryList?.invoke()
+                //AuthState.onClearHistoryList?.invoke()
 
                 onSkipClick()
             }.padding(8.dp)
@@ -274,8 +274,19 @@ fun LoginForm(onBack: () -> Unit, onGoToSignUp: () -> Unit, onSubmit: () -> Unit
                         val result = SupabaseAuthService.signIn(email, password)
                         result.fold(
                             onSuccess = { user ->
+                                // ✅ GET REAL SESSION FIRST
+                                val session = SupabaseManager.auth.currentSessionOrNull()
+                                if (session == null) {
+                                    errorMessage = "Failed to get session"
+                                    isLoading = false
+                                    return@fold
+                                }
 
-                                // Update sign-in state in SharedPreferences
+                                Log.d("Auth", "✅ Session obtained:")
+                                Log.d("Auth", "  Access Token: ${session.accessToken.take(50)}...")
+                                Log.d("Auth", "  Refresh Token: ${session.refreshToken?.take(50)}...")
+
+                                // Update preferences
                                 val prefs = context.getSharedPreferences("coin_app_prefs", Context.MODE_PRIVATE)
                                 prefs.edit().apply {
                                     putBoolean("is_logged_in", true)
@@ -284,29 +295,28 @@ fun LoginForm(onBack: () -> Unit, onGoToSignUp: () -> Unit, onSubmit: () -> Unit
                                     apply()
                                 }
 
-                                // Update AuthState (this will automatically set isLoggedIn = true)
+                                // Update AuthState
                                 AuthState.setUser(user)
                                 AuthState.UserAuthState.hasSkippedLogin.value = false
 
+                                // ✅ SAVE REAL TOKENS (not fake ones)
                                 val authManager = AuthManager(context)
                                 authManager.saveSession(
                                     userId = user.id,
                                     email = user.email,
-                                    accessToken = "valid_token_${System.currentTimeMillis()}", // Replace with actual token from Supabase
-                                    refreshToken = null // Add if available from Supabase
+                                    accessToken = session.accessToken,      // ✅ Real token
+                                    refreshToken = session.refreshToken     // ✅ Real refresh token
                                 )
 
+                                Log.d("Auth", "✅ Session saved with real tokens")
 
+                                // ✅ Sync from cloud
                                 try {
                                     val syncService = HistorySyncService(context)
                                     syncService.syncFromCloud().fold(
                                         onSuccess = { count ->
                                             Log.d("Auth", "✅ Synced $count captures from cloud")
-
-                                            // ✅ TRIGGER UI REFRESH
-                                            // This will reload the history list in SnapHistoryScreen
                                             AuthState.onHistorySynced?.invoke()
-
                                             Toast.makeText(
                                                 context.applicationContext,
                                                 "Welcome back! Synced $count items from cloud",
@@ -331,22 +341,13 @@ fun LoginForm(onBack: () -> Unit, onGoToSignUp: () -> Unit, onSubmit: () -> Unit
                                     ).show()
                                 }
 
-
-                                val emailText = user.email ?: "User"
-                                Toast.makeText(
-                                    context.applicationContext,
-                                    "Welcome back, $emailText!",
-                                    Toast.LENGTH_SHORT
-                                ).show()
+                                isLoading = false
                                 onSubmit()
-                                return@fold
-
                             },
                             onFailure = { error ->
                                 errorMessage = error.message ?: "Login failed"
                                 isLoading = false
                             }
-
                         )
 
                     } catch (e: Exception) {

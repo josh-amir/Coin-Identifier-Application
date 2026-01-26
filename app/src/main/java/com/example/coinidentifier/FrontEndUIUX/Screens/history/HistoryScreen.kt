@@ -1,5 +1,6 @@
 package com.example.coinidentifier.FrontEndUIUX.Screens.history
 
+import android.util.Log
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -100,18 +101,20 @@ fun HistoryScreen(
     var historyItems by remember { mutableStateOf(HistoryManager.loadHistory(context)) }
 
 
+    // ✅ ADD THIS: Register sync callback
     LaunchedEffect(Unit) {
         AuthState.onHistorySynced = {
             // Reload history when sync completes
             historyItems = HistoryManager.loadHistory(context)
+            Log.d("HistoryScreen", "🔄 History reloaded after cloud sync")
         }
 
         AuthState.onClearHistoryList = {
             // Clear history when user signs out or skips login
             historyItems = emptyList()
+            Log.d("HistoryScreen", "🗑️ History cleared")
         }
     }
-
     // Filter and search history
     val filteredHistory = remember(snapHistory, searchQuery, selectedFilter) {
         snapHistory.filter { item ->

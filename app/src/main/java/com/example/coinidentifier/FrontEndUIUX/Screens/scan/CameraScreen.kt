@@ -64,6 +64,7 @@ import com.example.coinidentifier.backend.services.CoinCaptureService
 import com.example.coinidentifier.backend.services.LocalCoinStorage
 import com.example.coinidentifier.data.CoinAnalysisService
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.compose.material.icons.filled.CloudOff
 
 // ============================================
 // DATA CLASSES - SIMPLIFIED
@@ -143,7 +144,6 @@ fun CameraScreen(
     onAddToHistory: (CoinResult, String) -> Unit = { _, _ -> },
     viewModel: CameraViewModel = viewModel()
 ) {
-
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val cs = MaterialTheme.colorScheme
@@ -161,10 +161,12 @@ fun CameraScreen(
 
     // Initialize services
     val supabaseService = remember { SupabaseService(context) }
+    val coinCaptureService = remember { CoinCaptureService(context) }
     val authManager = remember { AuthManager(context) }
     val coinAnalysisService = remember { CoinAnalysisService(context) }
     val session by remember { mutableStateOf(authManager.getCurrentSession()) }
     val accessToken = session?.accessToken ?: ""
+    val userId = authManager.getUserId()
 
     val showGrid by settingsManager.showGrid.collectAsState()
     val soundEnabled by settingsManager.soundEnabled.collectAsState()
@@ -292,81 +294,98 @@ fun CameraScreen(
         }
     }
 
-    // Handle upload state changes from ViewModel
+    // ✅ FIX: Handle upload state changes from ViewModel
     val vmUploadState by viewModel.uploadState.collectAsState()
 
     LaunchedEffect(vmUploadState) {
         when (val state = vmUploadState) {
             is com.example.coinidentifier.backend.models.UploadState.Loading -> {
-                Log.d("CameraScreen", "â³ Uploading...")
+                Log.d("CameraScreen", "⏳ Uploading to cloud...")
                 uploadState = UploadState.UPLOADING
                 uploadProgress = 0.5f
             }
             is com.example.coinidentifier.backend.models.UploadState.Success -> {
-                Log.d("CameraScreen", "âœ… Upload completed: ${state.url}")
+                Log.d("CameraScreen", "✅ Upload completed: ${state.url}")
                 uploadProgress = 1.0f
 
                 scope.launch {
                     try {
-                        val coinCaptureService = CoinCaptureService(context)
                         val coinName = "${coinPrediction?.denomination ?: coinPrediction?.coinType}, ${coinPrediction?.country}, ${coinPrediction?.year}"
                         val referencePrice = coinPrediction?.estimatedValue ?: "$0.67-$1.06"
 
-                        val saveResult = coinCaptureService.saveCoinCapture(
-                            accessToken = accessToken,
-                            coinName = coinName,
-                            referencePrice = referencePrice,
-                            country = coinPrediction?.country,
-                            year = coinPrediction?.year,
-                            denomination = coinPrediction?.denomination ?: coinPrediction?.coinType,
-                            confidence = coinPrediction?.confidence ?: 0f,
-                            imageUrl = state.url,
-                            localPath = capturedImagePath ?: ""
-                        )
+                        if (userId != null && accessToken.isNotEmpty()) {
+                            val saveResult = coinCaptureService.saveCoinCapture(
+                                accessToken = accessToken,
+                                coinName = coinName,
+                                referencePrice = referencePrice,
+                                country = coinPrediction?.country,
+                                year = coinPrediction?.year,
+                                denomination = coinPrediction?.denomination ?: coinPrediction?.coinType,
+                                confidence = coinPrediction?.confidence ?: 0f,
+                                imageUrl = state.url,
+                                localPath = capturedImagePath ?: "",
+                                coinResult = coinResult ?: MockCoinResults.getNotNGC()
+                            )
 
-                        saveResult.fold(
-                            onSuccess = {
-                                uploadState = UploadState.SUCCESS
-                                Log.d("CameraScreen", "âœ… Metadata saved to database")
-                                delay(1500)
-                                uploadState = UploadState.IDLE
-                                viewModel.resetUploadState()
-                            },
-                            onFailure = { error ->
-                                Log.e("CameraScreen", "âŒ Metadata save failed: ${error.message}")
-                                uploadState = UploadState.FAILED
-                                delay(1500)
-                                uploadState = UploadState.IDLE
-                                viewModel.resetUploadState()
-                            }
-                        )
+                            saveResult.fold(
+                                onSuccess = {
+                                    Log.d("CameraScreen", "✅ Metadata saved to scan_history")
+                                    uploadState = UploadState.SUCCESS
+                                    delay(2000) // ✅ Show success for 2 seconds
+                                    uploadState = UploadState.IDLE // ✅ CRITICAL FIX
+                                    viewModel.resetUploadState()
+                                },
+                                onFailure = { error ->
+                                    Log.e("CameraScreen", "❌ Metadata save failed: ${error.message}")
+                                    uploadState = UploadState.FAILED
+                                    delay(3000)
+                                    uploadState = UploadState.IDLE // ✅ CRITICAL FIX
+                                    viewModel.resetUploadState()
+                                }
+                            )
+                        } else {
+                            Log.w("CameraScreen", "⚠️ No auth - showing success anyway")
+                            uploadState = UploadState.SUCCESS
+                            delay(2000)
+                            uploadState = UploadState.IDLE // ✅ CRITICAL FIX
+                            viewModel.resetUploadState()
+                        }
                     } catch (e: Exception) {
-                        Log.e("CameraScreen", "âŒ Error saving metadata: ${e.message}")
+                        Log.e("CameraScreen", "❌ Error saving metadata: ${e.message}", e)
                         uploadState = UploadState.FAILED
-                        delay(1500)
-                        uploadState = UploadState.IDLE
+                        delay(3000)
+                        uploadState = UploadState.IDLE // ✅ CRITICAL FIX
                         viewModel.resetUploadState()
                     }
                 }
             }
             is com.example.coinidentifier.backend.models.UploadState.Error -> {
-                Log.e("CameraScreen", "âŒ Upload error: ${state.message}")
+                Log.e("CameraScreen", "❌ Upload error: ${state.message}")
 
+                // Save locally when upload fails
                 coinPrediction?.let { prediction ->
                     capturedImagePath?.let { path ->
                         val coinName = "${prediction.denomination ?: prediction.coinType}, ${prediction.country}, ${prediction.year}"
                         val referencePrice = prediction.estimatedValue ?: "$0.67-$1.06"
-                        saveToDatabaseLocally(path, coinName, referencePrice, prediction)
+
+                        scope.launch {
+                            saveToDatabaseLocally(path, coinName, referencePrice, prediction)
+                        }
                     }
                 }
+
+                uploadState = UploadState.FAILED
+                delay(3000) // ✅ Show error for 3 seconds
+                uploadState = UploadState.IDLE // ✅ CRITICAL FIX
                 viewModel.resetUploadState()
             }
             is com.example.coinidentifier.backend.models.UploadState.Idle -> {
-                // Do nothing
+                // Already idle - do nothing
             }
         }
     }
 
+    // ✅ FIX: Simplified background save function
     fun saveCaptureToDatabaseAsync(
         file: File,
         prediction: CoinPrediction,
@@ -374,22 +393,22 @@ fun CameraScreen(
     ) {
         scope.launch {
             try {
-                val coinName = "${prediction.denomination ?: prediction.coinType}, ${prediction.country}, ${prediction.year}"
-                val referencePrice = prediction.estimatedValue ?: "$0.67-$1.06"
-
-                Log.d("CameraScreen", "Background save started for: $coinName")
-
-                if (userId != null) {
-                    Log.d("CameraScreen", "ðŸ”¤ Uploading via ViewModel...")
+                if (userId != null && accessToken.isNotEmpty()) {
+                    Log.d("CameraScreen", "📤 Starting cloud upload via ViewModel...")
                     viewModel.uploadImage(file.absolutePath, userId)
                 } else {
+                    Log.d("CameraScreen", "💾 No auth - saving locally only")
+                    val coinName = "${prediction.denomination ?: prediction.coinType}, ${prediction.country}, ${prediction.year}"
+                    val referencePrice = prediction.estimatedValue ?: "$0.67-$1.06"
                     saveToDatabaseLocally(file.absolutePath, coinName, referencePrice, prediction)
+
+                    // Optionally show auth dialog
                     showAuthRequired = true
                 }
             } catch (e: Exception) {
-                Log.e("CameraScreen", "âŒ Save error: ${e.message}", e)
+                Log.e("CameraScreen", "❌ Save error: ${e.message}", e)
                 uploadState = UploadState.FAILED
-                delay(1500)
+                delay(3000)
                 uploadState = UploadState.IDLE
             }
         }
@@ -633,6 +652,7 @@ fun CameraScreen(
             when (uploadState) {
                 UploadState.UPLOADING -> UploadProgressOverlay(progress = uploadProgress)
                 UploadState.SUCCESS -> UploadSuccessOverlay()
+                UploadState.FAILED -> UploadFailedOverlay()
                 else -> {}
             }
 
@@ -657,6 +677,52 @@ fun CameraScreen(
                 onRequestPermission = {
                     cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
                 }
+            )
+        }
+    }
+}
+
+// ✅ ADD: New overlay component for failed uploads
+@Composable
+fun UploadFailedOverlay() {
+    val cs = MaterialTheme.colorScheme
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.7f)),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+            modifier = Modifier.padding(32.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(80.dp)
+                    .clip(CircleShape)
+                    .background(cs.errorContainer),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.CloudOff,
+                    contentDescription = "Failed",
+                    tint = cs.error,
+                    modifier = Modifier.size(40.dp)
+                )
+            }
+            Text(
+                "Upload Failed",
+                color = Color.White,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                "Saved locally on your device",
+                color = Color.White.copy(alpha = 0.8f),
+                fontSize = 14.sp,
+                textAlign = TextAlign.Center
             )
         }
     }

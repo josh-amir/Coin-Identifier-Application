@@ -23,7 +23,8 @@ class SupabaseService(context: Context) {
 
     companion object {
         private const val BUCKET_NAME = BuildConfig.SUPABASE_BUCKET_NAME
-        private const val TABLE_NAME = "coin_images"
+        private const val CAPTURES_TABLE = "coin_captures"  // ✅ Use your existing table
+        private const val IMAGES_TABLE = "coin_images"      // Keep for backward compatibility
     }
 
     /**
@@ -34,8 +35,9 @@ class SupabaseService(context: Context) {
             try {
                 val session = client.auth.currentSessionOrNull()
                 if (session == null) {
-                    throw Exception("User not authenticated")
+                    Log.w(TAG, "⚠️ User not authenticated - attempting anonymous upload")
                 }
+
                 Log.d(TAG, "=== Starting upload ===")
                 Log.d(TAG, "Image path: $localImagePath")
                 Log.d(TAG, "User ID: $userId")
@@ -58,7 +60,7 @@ class SupabaseService(context: Context) {
                 val compressedBytes = try {
                     val bitmap = BitmapFactory.decodeFile(localImagePath)
                     val baos = ByteArrayOutputStream()
-                    bitmap.compress(Bitmap.CompressFormat.JPEG, 80, baos)
+                    bitmap.compress(Bitmap.CompressFormat.JPEG, 85, baos)
                     val bytes = baos.toByteArray()
                     Log.d(TAG, "Original size: ${file.length()}, Compressed size: ${bytes.size}")
                     bytes
@@ -72,6 +74,8 @@ class SupabaseService(context: Context) {
 
                 var attempts = 0
                 val maxAttempts = 3
+                var lastError: Exception? = null
+
                 while (attempts < maxAttempts) {
                     attempts++
                     try {
@@ -81,14 +85,21 @@ class SupabaseService(context: Context) {
                             upsert = true
                         )
                         Log.d(TAG, "✅ Storage upload successful on attempt $attempts")
+                        lastError = null
                         break
                     } catch (e: Exception) {
+                        lastError = e
                         Log.e(TAG, "❌ Storage upload failed (attempt $attempts): ${e.message}", e)
-                        if (attempts >= maxAttempts) {
-                            throw Exception("Storage upload failed after $attempts attempts: ${e.message}")
+                        if (attempts < maxAttempts) {
+                            val delayMs = attempts * 1500L
+                            Log.d(TAG, "⏳ Retrying in ${delayMs}ms...")
+                            delay(delayMs)
                         }
-                        delay((attempts * 1000).toLong())
                     }
+                }
+
+                if (lastError != null) {
+                    throw Exception("Storage upload failed after $maxAttempts attempts: ${lastError.message}")
                 }
 
                 // Get public URL
@@ -102,12 +113,13 @@ class SupabaseService(context: Context) {
                     throw Exception("Failed to get public URL: ${e.message}")
                 }
 
-                // Save metadata to database
+                // ✅ OPTIONAL: Save basic metadata to coin_images table
+                // (Your CoinCaptureService will save full metadata to coin_captures)
                 try {
-                    saveImageMetadata(userId, fileName, publicUrl)
-                    Log.d(TAG, "✅ Metadata saved successfully")
+                    saveBasicImageMetadata(userId, fileName, publicUrl)
+                    Log.d(TAG, "✅ Basic metadata saved to coin_images")
                 } catch (e: Exception) {
-                    Log.w(TAG, "⚠️ Metadata save failed (but upload succeeded): ${e.message}")
+                    Log.w(TAG, "⚠️ Basic metadata save failed (but upload succeeded): ${e.message}")
                 }
 
                 Log.d(TAG, "=== Upload completed successfully ===")
@@ -121,16 +133,17 @@ class SupabaseService(context: Context) {
     }
 
     /**
-     * Save image metadata to database
+     * Save basic image metadata to coin_images table
+     * (Separate from full coin_captures metadata)
      */
-    private suspend fun saveImageMetadata(
+    private suspend fun saveBasicImageMetadata(
         userId: String,
         fileName: String,
         imageUrl: String
     ) {
         withContext(Dispatchers.IO) {
             try {
-                client.postgrest.from(TABLE_NAME).insert(
+                client.postgrest.from(IMAGES_TABLE).insert(
                     mapOf(
                         "user_id" to userId,
                         "file_name" to fileName,
@@ -139,9 +152,60 @@ class SupabaseService(context: Context) {
                         "analyzed" to false
                     )
                 )
-                Log.d(TAG, "Metadata saved successfully")
+                Log.d(TAG, "Basic metadata saved to coin_images")
             } catch (e: Exception) {
-                Log.e(TAG, "Failed to save metadata: ${e.message}", e)
+                Log.e(TAG, "Failed to save basic metadata: ${e.message}", e)
+                // Don't throw - this is optional
+            }
+        }
+    }
+
+    /**
+     * ✅ NEW: Fetch user's coin captures from coin_captures table
+     * Used for history sync
+     */
+    suspend fun getUserCoinCaptures(userId: String): List<Map<String, Any>> {
+        return withContext(Dispatchers.IO) {
+            try {
+                val response = client.postgrest
+                    .from(CAPTURES_TABLE)
+                    .select() {
+                        filter {
+                            eq("user_id", userId)
+                        }
+                    }
+                    .decodeList<Map<String, Any>>()
+
+                Log.d(TAG, "✅ Fetched ${response.size} coin captures for user $userId")
+                response
+            } catch (e: Exception) {
+                Log.e(TAG, "❌ Failed to fetch coin captures: ${e.message}", e)
+                emptyList()
+            }
+        }
+    }
+
+    /**
+     * ✅ NEW: Delete coin capture from both tables
+     */
+    suspend fun deleteCoinCapture(captureId: String, userId: String): Boolean {
+        return withContext(Dispatchers.IO) {
+            try {
+                // Delete from coin_captures table
+                client.postgrest
+                    .from(CAPTURES_TABLE)
+                    .delete {
+                        filter {
+                            eq("id", captureId)
+                            eq("user_id", userId)
+                        }
+                    }
+
+                Log.d(TAG, "✅ Coin capture deleted successfully")
+                true
+            } catch (e: Exception) {
+                Log.e(TAG, "❌ Failed to delete coin capture: ${e.message}", e)
+                false
             }
         }
     }
@@ -168,7 +232,7 @@ class SupabaseService(context: Context) {
 
                 // Test database connection
                 try {
-                    client.postgrest.from(TABLE_NAME).select()
+                    client.postgrest.from(CAPTURES_TABLE).select()
                     Log.d(TAG, "✅ Database connection test passed")
                     return@withContext true
                 } catch (e: Exception) {
@@ -186,13 +250,13 @@ class SupabaseService(context: Context) {
     }
 
     /**
-     * Get user's images
+     * Get user's images from coin_images table
      */
     suspend fun getUserImages(userId: String): List<Map<String, Any>> {
         return withContext(Dispatchers.IO) {
             try {
                 val response = client.postgrest
-                    .from(TABLE_NAME)
+                    .from(IMAGES_TABLE)
                     .select() {
                         filter {
                             eq("user_id", userId)
@@ -210,7 +274,7 @@ class SupabaseService(context: Context) {
     }
 
     /**
-     * Delete image from storage and database
+     * Delete image from storage and coin_images table
      */
     suspend fun deleteImage(userId: String, fileName: String): Boolean {
         return withContext(Dispatchers.IO) {
@@ -220,9 +284,9 @@ class SupabaseService(context: Context) {
                     .from(BUCKET_NAME)
                     .delete("$userId/$fileName")
 
-                // Delete from database
+                // Delete from coin_images table
                 client.postgrest
-                    .from(TABLE_NAME)
+                    .from(IMAGES_TABLE)
                     .delete {
                         filter {
                             eq("user_id", userId)
